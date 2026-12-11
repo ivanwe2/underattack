@@ -1,0 +1,272 @@
+# P0: Setup
+
+**Status: in progress** (started 2026-12-12). The running log below is condensed into the standard
+sections when the phase closes.
+
+Homelab specifics (container IDs, IPs, hostnames) are in the gitignored `CLAUDE.local.md`. This note
+uses placeholders: `<CTID>` for the ml-lab container ID, `<IP>` for its address, `<GW>` for the gateway.
+
+## Goal and outcome
+
+Goal: a reproducible dev environment with a working GPU, an empty repo skeleton, and the datasets on disk.
+Outcome: (fill in at the end of the phase)
+
+## Progress
+
+| Plan step | What | Status |
+|---|---|---|
+| 0 | First commit of the starter docs, pushed | done (`5fc1edb`) |
+| 1 | Create the ml-lab LXC with both GPUs (the step 2 explainer was given first) | done (snapshot `gpu-ok`) |
+| 3 | Tools in ml-lab | |
+| 4 | Repo skeleton, `.gitattributes`, CI, `uv lock` | |
+| 5 | GPU check (torch `sm_120`, matmul on both GPUs) | |
+| 6 | Dataset download script, run, checksums recorded | |
+| 7 | CI green | |
+
+## Running log
+
+### 2026-12-12, session 1
+
+**Step 0, first commit.**
+- The starter docs were not committed yet (the session prompt assumed they were). Committed them as
+  `docs: add project plan, decisions, datasets and agent context`.
+- Before committing: `git check-ignore -v CLAUDE.local.md` matched `.gitignore`, and a search of the
+  committed files for IPs, hostnames and container IDs found none.
+- Git printed `LF will be replaced by CRLF` for every file. Cause: Git for Windows sets
+  `core.autocrlf=true` system-wide. `git ls-files --eol` shows the repo stores LF (`i/lf`), but a fresh
+  Windows checkout would get CRLF in the working tree, which breaks shell scripts run on Linux. Fixed in
+  step 4 with a `.gitattributes` that forces LF.
+
+**Step 1, discovery on the Proxmox host (read-only).**
+- Proxmox VE 9.2.10, kernel 7.0.14-12-pve, NVIDIA driver 595.71.05 on both RTX 5060 Ti.
+- The LLM container was stopped, so both GPUs showed about 0 MiB used. The `/dev/nvidia*` nodes still
+  existed: the host creates them at boot, so a GPU container doesn't depend on the LLM container.
+- The LLM container's GPU entries are seven plain `devN:` lines (no uid/gid/mode options):
+  `nvidia0`, `nvidia1`, `nvidiactl`, `nvidia-uvm`, `nvidia-uvm-tools`, `nvidia-caps/nvidia-cap1`,
+  `nvidia-caps/nvidia-cap2`. Its extra TUN device and `keyctl` feature are for Tailscale and Docker and
+  are not needed in ml-lab.
+- Thin pool `local-lvm` at 86% with about 111 GiB free and heavily overcommitted (virtual disks add up
+  to more than the pool). The directory storage `local` sits on the host's root filesystem and is too
+  small for a 40 GB disk.
+- The container inventory in `CLAUDE.local.md` was out of date (three listed containers no longer
+  exist, three unlisted guests do). Updated it.
+- `pct exec` into the LLM container failed because it was stopped, so how its driver userspace was
+  installed is still unknown. Checked another way in step 1d.
+- Host clock matched the laptop's UTC time: no clock skew tonight.
+
+**Step 1b, IP check.** `ping` got no reply and `ip neigh` showed `INCOMPLETE` for the chosen address:
+nothing on the network holds it. Ping alone proves little (firewalls drop it); the ARP answer is the real
+test. Remaining assumption: stopped VMs with a static IP set inside their own OS can't be seen this way
+(not confirmed for three stopped VMs).
+
+**Step 1c, create.** `pct create` from the Debian 13.6 template with the choices below, then
+`pct set <CTID> --dev0 /dev/nvidia0 ... --dev6 /dev/nvidia-caps/nvidia-cap2`, not started yet:
+
+```bash
+pct create <CTID> local:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst \
+  --hostname ml-lab --tags underattack \
+  --ostype debian --unprivileged 1 --features nesting=1 \
+  --cores 8 --memory 8192 --swap 1024 \
+  --rootfs local-lvm:40 \
+  --net0 name=eth0,bridge=vmbr0,ip=<IP>/24,gw=<GW>,type=veth \
+  --nameserver "1.1.1.1 9.9.9.9" --searchdomain home.arpa \
+  --ssh-public-keys /root/<laptop-key>.pub \
+  --onboot 1
+
+pct set <CTID> \
+  --dev0 /dev/nvidia0 --dev1 /dev/nvidia1 --dev2 /dev/nvidiactl \
+  --dev3 /dev/nvidia-uvm --dev4 /dev/nvidia-uvm-tools \
+  --dev5 /dev/nvidia-caps/nvidia-cap1 --dev6 /dev/nvidia-caps/nvidia-cap2
+```
+
+- The new 40 GB volume showed Data 2.04% (about 0.8 GB: the unpacked 528 MiB template plus filesystem
+  metadata). That's thin provisioning: space is used only when written.
+- LVM printed two warnings. (1) Thin-pool autoextend is off. (2) The sum of all thin volume sizes,
+  snapshots included, is 1.94 TiB, more than the pool and even the whole volume group. Neither blocks
+  ml-lab; both describe the host's existing overcommit. Autoextend would help little anyway: by
+  arithmetic the volume group has only about 16 GiB unallocated; `vgs` confirmed `VFree 16.00g`.
+  Parked (see below).
+
+**Step 1d, first start.**
+- The GPU device files exist inside with the host's major:minor numbers (195:0, 195:1, 195:255 for the
+  cards and `nvidiactl`, 504:x for `nvidia-uvm`, 507:x for the caps), so they reach the same host driver.
+- **Their mode differs from the host:** `crw-rw---- root root` (0660) inside, `crw-rw-rw-` (0666) on
+  the host. A `devN:` entry without options creates the file as root:root 0660. So inside the container
+  only root can open the GPUs (expected at the time; step 1f-a showed it isn't that simple).
+- The first check ran right after `pct start`: `systemctl is-system-running` said `starting`, `eth0` was
+  `DOWN` and DNS failed. The container hadn't finished booting. A minute later SSH from the laptop
+  worked, which proves `eth0` came up with its address. Checks after a start should wait for boot:
+  `systemctl is-system-running --wait`.
+- SSH from the laptop with the key works. The ED25519 host key fingerprint matched the one `pct create`
+  printed (first-connection trust checked, not assumed).
+- Re-checked after boot with `systemctl is-system-running --wait`: `running`, no failed units, `eth0` up,
+  DNS and internet work. (Lessons learned L1.)
+- **Surprise: ml-lab also got a global IPv6 address** from the ISP's prefix through SLAAC (router
+  advertisements), although we only configured IPv4. The test ping to `deb.debian.org` went over IPv6.
+  Whether that address is reachable from the internet depends on the modem's IPv6 firewall, which has
+  not been checked. Decision deferred to the hardening sub-step; the same question applies to the k3s
+  nodes in P4 (Juice Shop must stay LAN-only).
+
+**Step 1d, how the driver was installed elsewhere (read-only).**
+- Host: NVIDIA's `.run` installer (`NVIDIA-Linux-x86_64-595.71.05.run` in root's home), open kernel
+  module 595.71.05. The host also has the CUDA 13.2 toolkit from NVIDIA's Debian 13 apt repo.
+- LLM container: the same `.run` file in root's home, no NVIDIA driver packages from apt, plus the CUDA
+  13.2 and 13.3 toolkits and NCCL from NVIDIA's apt repo (needed there to compile llama.cpp with `nvcc`).
+- ml-lab will use the same `.run` file with `--no-kernel-module`, and **no CUDA toolkit**: PyTorch
+  wheels bundle the CUDA runtime, cuBLAS and cuDNN, and only need `libcuda` from the driver.
+- Seen in the mounted container's files: everything is owned by host UID 100000, and one directory by
+  101000. That is the unprivileged mapping in action: container UID 0 is host UID 100000, container
+  UID 1000 is host UID 101000.
+
+**Step 1e-a, preparing the driver install.**
+- The LLM container's installer log records its command line: `./nvidia-installer --no-kernel-modules`
+  (interactive ncurses UI, no `--silent`; kernel module type answered "MIT/GPL", which doesn't matter
+  when no module is installed). Copying those exact flags instead of guessing them.
+- Copied the host's `.run` into ml-lab with `pct push` (no download). SHA-256 on both sides:
+  `36203b8960b7e49c8a42f6ba1f5863cde34a05e93d2b24b798af06dd846f6b82` for
+  `NVIDIA-Linux-x86_64-595.71.05.run`.
+- `apt update && apt full-upgrade -y` on the fresh container. Disk after upgrade: 1.1 GB used of 40 GB.
+- The LLM container was running by now (it was stopped at discovery time).
+
+**Step 1e-b, driver install.**
+- The LLM container's installer answers: kernel module type MIT/GPL, 32-bit compatibility libraries
+  No, `nvidia-xconfig` No. ml-lab was installed with the same command (its answers: to be confirmed
+  from its own installer log):
+
+  ```bash
+  cd /root && ./NVIDIA-Linux-x86_64-595.71.05.run --no-kernel-modules
+  ```
+- `nvidia-smi` in ml-lab: both RTX 5060 Ti, `Driver Version: 595.71.05`, `libcuda.so.595.71.05`
+  installed. Disk went from 1.1 to 2.0 GB.
+- **`CUDA Version: 13.2`**, not 13.3 as the notes said. That's the newest CUDA this driver supports.
+  Constraint for step 4: pick PyTorch wheels built for CUDA 13.2 or older. (PyTorch wheels contain
+  compiled code for `sm_120`, so CUDA minor-version compatibility would probably cover a 13.3 wheel too,
+  but "probably" isn't worth the risk.)
+- **Prediction confirmed:** with the LLM container's model loaded, ml-lab sees about 15 GB used on each
+  GPU but `No running processes found`. The llama-server process lives in the other container's PID
+  namespace, so ml-lab can see the memory use but not the process.
+- GPU 1 shows `Disp.A On`: the host's console display runs on that card.
+
+**Step 1f-a/b, non-root user and GPU permissions.**
+- Created user `ivan` (sudo, SSH key copied from root with `install -m 600`). Key login from the laptop
+  works; `id` shows the groups `sudo` and `video`.
+- **Prediction was wrong.** Before any fix, `su - ivan -c nvidia-smi` printed a full GPU table, so a
+  user outside the files' group could already use the GPUs although the device files were
+  `crw-rw---- root root`. Why is under investigation (hypothesis: the setuid helper `nvidia-modprobe`,
+  which the driver library calls when it can't open a device file, changes the files' permissions).
+- Applied the planned change anyway: `gid=44` (`video`) on `dev0`–`dev4`, then `pct shutdown` /
+  `pct start`. Result: the five files are `crw-rw---- root video`, the two `nvidia-caps` files stay
+  `root root`, and `nvidia-smi` works as `ivan`. So the caps files aren't needed for `nvidia-smi`
+  (CUDA is checked in step 5).
+
+  ```bash
+  pct set <CTID> --dev0 /dev/nvidia0,gid=44 --dev1 /dev/nvidia1,gid=44 --dev2 /dev/nvidiactl,gid=44 \
+    --dev3 /dev/nvidia-uvm,gid=44 --dev4 /dev/nvidia-uvm-tools,gid=44
+  ```
+
+**Step 1f-b', testing the hypothesis.**
+- `/usr/bin/nvidia-modprobe` is setuid root (`-rwsr-xr-x`). `/proc/driver/nvidia/params` says
+  `ModifyDeviceFiles: 1`, `DeviceFileUID: 0`, `DeviceFileGID: 0`, `DeviceFileMode: 438` (decimal for
+  octal 0666).
+- Even before the test user ran anything, the files were already `crw-rw-rw- root root` again. The only
+  thing that had run since the restart was `nvidia-smi` as `ivan`. So the helper resets the files to
+  the driver defaults whenever any NVIDIA program starts, even for a user who already has access. The
+  modification time didn't change: permissions and owner were changed in place.
+- A throwaway user in neither `video` nor `sudo` could list both GPUs (`nvidia-smi -L`, exit 0).
+- Hypothesis confirmed. Lessons learned L2.
+- ml-lab's own installer answers match the LLM container's (MIT/GPL, no 32-bit libraries, no
+  `nvidia-xconfig`), and the log has no errors. `sudo` works for `ivan`.
+
+**Step 1f-b'', decision: accept 0666.** ml-lab has one human user, and the unprivileged container is the
+real security boundary. Went back to plain `devN` lines, like the LLM container, so the config doesn't
+claim a restriction that the driver undoes. `ivan` stays in `video` (harmless; needed if group-only
+access is ever enforced by removing the setuid bit).
+- The container was running, so `pct set` stored the change in a `[pve:pending]` section of the config
+  file: `grep '^dev'` showed the old `gid=44` lines *and* the new plain ones. Device changes apply at the
+  next full start (`pct shutdown` + `pct start`); `pct pending <CTID>` lists what's waiting.
+
+**Step 1f-c, SSH hardening and listeners.**
+- `ss -tulpn`: postfix listens only on `127.0.0.1:25` and `[::1]:25` (local mail, e.g. from cron), so it
+  stays. SSH listens on `*:22`, every IPv4 and IPv6 address, and is the only service reachable from the
+  network. The listening socket is shared by `sshd` and `systemd` (PID 1): SSH is socket-activated
+  through `ssh.socket` on Debian 13.
+- The main `sshd_config` has `Include /etc/ssh/sshd_config.d/*.conf` at line 12 and sets only
+  `KbdInteractiveAuthentication no`. `PasswordAuthentication` was unset, so the default (yes) applied:
+  from creating `ivan` until this step, SSH would have accepted `ivan`'s password.
+- Wrote `/etc/ssh/sshd_config.d/10-hardening.conf` (`PermitRootLogin no`, `PasswordAuthentication no`,
+  `KbdInteractiveAuthentication no`). `sshd -t` passed, but **`systemctl reload ssh` killed the SSH
+  server**: `ssh.service` failed with exit 255. Afterwards `sshd -T` said
+  `Missing privilege separation directory: /run/sshd`. The open SSH session survived (each session is
+  its own process).
+- Root cause from `journalctl -u ssh.service`: `Received SIGHUP; restarting.` then
+  `fatal: Cannot bind any address.` systemd (`ssh.socket`) holds port 22 and hands it to sshd at start;
+  the in-place restart on reload tried to open port 22 itself and couldn't. The `/run/sshd` error came
+  later: systemd deletes a service's runtime folder when the service stops. Lessons learned L3.
+- Fixed with `sudo systemctl restart ssh.service`. `sshd -T` then showed `permitrootlogin no`,
+  `passwordauthentication no`, `kbdinteractiveauthentication no`, `pubkeyauthentication yes`.
+- Tested from the laptop: a password-only login as `ivan` and a key login as `root` both get
+  `Permission denied (publickey).`; key login as `ivan` works.
+
+**Step 1f-d, IPv6 decision: no change in ml-lab.** After 1f-c the only service reachable from the
+network is SSH with key login, which is safe even if inbound IPv6 isn't filtered. Turning IPv6 off inside
+an LXC container needs a workaround (boot-time network settings from `/etc/sysctl.d/` are skipped in
+containers). Whether the modem filters inbound IPv6 stays an open question, to be answered before P4.
+
+**Step 1g, restart test and snapshot.**
+- `pct pending` showed the `gid=44` lines as `cur` and the plain lines as `new`. After `pct shutdown` /
+  `pct start` (and `systemctl is-system-running --wait` → `running`), only the plain lines remain.
+- After the restart: both GPUs visible to `ivan`, device files `crw-rw-rw- root root` again once
+  `nvidia-smi` had run (L2 confirmed on a clean boot), password login still refused.
+- `pct snapshot <CTID> gpu-ok`: Proxmox froze the container's filesystem for a consistent snapshot and
+  created a thin snapshot volume (same LVM overcommit warnings as at create time). The config file now has
+  a `[gpu-ok]` section: hand edits must go above it.
+- **Step 1 done.** About 1 hour from discovery to snapshot, including two surprises (L2, L3).
+
+**Process change.** Ivan allowed Claude to commit and push with Conventional Commits; CLAUDE.md working
+agreement 5 was updated (`b47cc5a`). Both commits are on GitHub.
+
+**Step 1, decisions** (choices, not D-numbers; the D-level decision is D4):
+- ID: the next number after the highest one in use, not the lowest free one. Proxmox names disks and
+  backups by ID, so a recycled ID can be confused with a deleted guest's leftovers.
+- Disk: 40 GB thin volume on `local-lvm`. Expected real use is about 15 GB.
+- Unprivileged container with `nesting=1` (Debian 13's systemd needs it). No `keyctl`, no TUN.
+- 8 cores, 8192 MB RAM, 1024 MB swap. A container's RAM setting is a ceiling, not a reservation.
+- `onboot=1` with no startup order: the GPU device nodes exist from host boot.
+- GPU entries copied 1:1 from the LLM container (known to work), including the two `nvidia-caps` nodes.
+
+## Decisions
+
+(D-numbers added to `docs/decisions.md` during this phase)
+
+## Results
+
+(fill in)
+
+## What broke and why
+
+(fill in; each real incident also goes into `docs/lessons-learned.md`)
+
+## Concepts learned
+
+Ivan writes this section. Prompts:
+- In your own words: what is the difference between giving a GPU to a VM with VFIO and sharing it with
+  an LXC container? Why does the container need the exact same driver version as the host?
+- Why can two containers both use the GPUs, but not both fill VRAM?
+- Why does `nvidia-smi` working not prove that CUDA works?
+- What does a thin pool's "overcommitted" mean, and what happens when it reaches 100%?
+
+## Open questions and parked ideas
+
+- **IPv6 exposure:** guests get global IPv6 addresses by SLAAC. Is inbound IPv6 filtered by the modem?
+  To test from outside the LAN (for example a phone on mobile data). Must be answered for the k3s
+  nodes in P4 before Juice Shop goes up.
+- The ubuntu-dev VM has a snapshot from 29 Sep 2026 that pins old blocks in the thin pool. Deleting it
+  may free space (Ivan's call, outside this project).
+- An older Debian 13 template (13.1-2) is still in `local`; it can be removed.
+- The thin pool has no early warning. An alert at about 90% Data% (for example node-exporter on the
+  host scraped by the cluster's Prometheus) would catch it before writes fail. Homelab work, not this
+  project.
+
+## Handoff
+
+(fill in at the end of the phase)
