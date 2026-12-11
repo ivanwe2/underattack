@@ -1,0 +1,25 @@
+# Local-only context: IPs, container IDs, host specifics
+CLAUDE.local.md
+.claude/settings.local.json
+
+# Datasets and models (download scripts and checksums are committed instead)
+data/
+models/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Go
+/bin/
+*.test
+*.out
+
+# Secrets and local config
+.env
+.env.*
+kubeconfig*
+*.kubeconfig
+sealed-secrets-key*.yaml

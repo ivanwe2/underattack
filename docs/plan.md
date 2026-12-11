@@ -1,0 +1,551 @@
+# Plan: web-app attack detector (АГДИН + ПАКП)
+
+Status: planned 2026-12-10. Target: done by 2026-12-31.
+Working repo name: `attack-detector` (rename freely).
+
+## 1. Goal
+
+Build and evaluate a detector that reads web-server access logs and reports the probability that an app is
+under attack. The project should:
+
+- Satisfy **АГДИН**: a classifier trained with fastai on a dataset, using the course's tabular workflow
+  (lessons 5-6, book chapter 9).
+- Satisfy **ПАКП**: a security-focused detector with a threat model, attack lab, and honest evaluation of
+  false positives and blind spots.
+- Be a **portfolio project** for a Go-engineer career: Go services on the critical path, a clear README,
+  reproducible results.
+- Teach: Go (concurrency, streaming, client-go, Prometheus instrumentation, testing), fastai tabular
+  modelling, and ML evaluation.
+
+**Headline result we're aiming for:** "A model trained on public datasets scored X on them, dropped to Y on
+traffic from my own lab, and recovered to Z after adding N% lab data. Brute force was invisible per request
+but caught at the window level."
+
+## 2. Architecture
+
+```
+            OFFLINE (training)                                  ONLINE (lab / live)
+
+ CSIC 2010 ─┐                                         Traefik pods (JSON access log on stdout)
+ SR-BH 2020 ┼─> Go featurize ─> features.csv.gz              │  client-go log stream (2 pods, fan-in)
+ lab logs  ─┘   (internal/features)   │                      ▼
+                                      ▼               Go tailer: parse -> internal/features (same code)
+                          Python (ml/): fastai                │  batches of feature vectors
+                          tabular_learner + RF                ▼
+                          calibrate, export ──────────> Python model service (FastAPI): p(attack) per request
+                          model + features.json               │
+                                                              ▼
+                                                      Go tailer: 1-min windows (per app, per client)
+                                                      window model (logistic regression, coefficients JSON)
+                                                              │
+                                                              ▼
+                                                      Prometheus metrics -> Grafana panel
+```
+
+**Languages:**
+- **Go** owns feature extraction, traffic generation, log streaming, windowing and metrics.
+- **Python** owns training, evaluation and model serving, because fastai is Python-only.
+- **YAML** for the lab manifests (synced by Argo CD).
+
+## 3. Scope
+
+**In:**
+- NSL-KDD warm-up
+- Go featurizer
+- Public-data training and evaluation
+- Juice Shop lab
+- Go traffic generator
+- Attack Jobs
+- Labeled lab dataset
+- Lab evaluation and retraining
+- Model service
+- Go tailer with Prometheus and Grafana
+- Per-phase docs and README
+
+**Out:** see the Parking lot (section 9). Decisions behind the scope are in `docs/decisions.md`.
+
+## 4. Budget and calendar
+
+- About 14 sessions of 2-3 h over three weeks (about 4-5 sessions a week over the holidays).
+- About a quarter of each build session is reserved for discussion.
+- Each phase ends with a 30-45 min documentation block. P4 shares its block with P5, and P7 with P8.
+
+| Week | Dates | Phases | Sessions (incl. docs) |
+|---|---|---|---|
+| 1 | Fri 11 – Thu 17 Dec | P0, P1, P2 | 4.75 |
+| 2 | Fri 18 – Thu 24 Dec | P3, P4, P5 | 4.75 |
+| 3 | Fri 25 – Thu 31 Dec | P6, P7, P8, P9 | 4.75 |
+
+Total: about 14 sessions.
+
+**Checkpoint, Thu 24 Dec:** if P5 isn't finished, apply cuts 1 and 2 (section 8) immediately.
+
+## 5. Phase table
+
+| # | Phase | Est. sessions (incl. docs) | Tier | Status | Actual |
+|---|---|---|---|---|---|
+| P0 | Setup: ml-lab, repo, GPU check, downloads | 1.25 | Must | ☐ | |
+| P1 | fastai warm-up on NSL-KDD | 1.25 | Must (cut 4) | ☐ | |
+| P2 | Go featurizer + dataset parsers | 2.25 | Must | ☐ | |
+| P3 | Train and evaluate on public data | 1.75 | Must | ☐ | |
+| P4 | Lab target on k3s (Juice Shop, Traefik JSON logs) | 0.75 | Must | ☐ | |
+| P5 | Go traffic generator + attack Jobs → lab dataset | 2.25 | Must | ☐ | |
+| P6 | Evaluate on lab data, retrain | 1.25 | Must | ☐ | |
+| P7 | Model service | 0.5 | Should (cut 2) | ☐ | |
+| P8 | Go tailer, windows, Prometheus, Grafana | 2.25 | Should (cuts 1, 3) | ☐ | |
+| P9 | Wrap-up: README, results, report outline | 0.75 | Must | ☐ | |
+
+---
+
+## 6. Phases in detail
+
+Each phase lists:
+- **Goal**
+- **Steps**, each tagged with an owner:
+  - **[Claude]**: Claude scaffolds and explains.
+  - **[Ivan]**: Ivan writes the code; Claude reviews.
+  - **[Together]**: decided or run jointly.
+- **Discussion topics**
+- **Done when**
+- **Document**
+
+### P0: Setup (1.25 sessions)
+
+**Goal:** a reproducible dev environment with a working GPU, an empty repo skeleton, and the datasets on disk.
+
+1. **[Together] Create `ml-lab` LXC on Proxmox.**
+   - **Pick IDs:** check `pct list` and `qm list` for the next free CT ID, and pick a free static IP in
+     the static range (see `CLAUDE.local.md`; check with `ping` and `arp`). Record both in
+     `CLAUDE.local.md`.
+   - **Disk:** check thin-pool headroom first with `lvs` (see the disk note in `CLAUDE.local.md`).
+     40 GB is enough: PyTorch with its CUDA libraries is several GB, and the datasets are under 1 GB.
+   - **Size:** Debian 13, 8 vCPU, 8 GB RAM (raise later if needed; the host has 32 GB shared with k3s and
+     the LLM container).
+   - **GPU:** copy the LLM container's GPU device entries (`dev0:` ... syntax; the config path is in
+     `CLAUDE.local.md`), placed above any snapshot marker. Install the same NVIDIA driver version as the
+     host, userspace only (replicate the LLM container's method).
+   - **Check:** `nvidia-smi` shows both GPUs inside the container.
+2. **[Claude] Explain** LXC GPU sharing (device nodes, host kernel driver) vs VFIO passthrough, and why
+   both containers can see the GPUs but must not both fill VRAM.
+3. **[Together] Tooling in ml-lab:**
+   - `uv`
+   - Python 3.12
+   - current stable Go (check go.dev)
+   - git, `kubectl` with a copied kubeconfig
+   - VS Code Remote SSH from Windows
+4. **[Claude] Repo skeleton** as in CLAUDE.md:
+   - `go mod init github.com/ivanwe2/<repo>`
+   - `ml/pyproject.toml` with pinned fastai 2.8.x and a PyTorch CUDA 12.8+ (or 13.x) wheel index
+   - `.gitignore` is already in the starter (`CLAUDE.local.md`, `data/`, `models/`, `.venv/`, kubeconfigs,
+     `.env`). Check `git check-ignore -v CLAUDE.local.md` before the first commit.
+   - Clone `homelab-k8s` next to this repo and launch Claude Code with `claude --add-dir ../homelab-k8s`
+   - empty `docs/` files, `README.md` with a status table
+   - a trivial test in Go and in Python
+   - a GitHub Actions workflow running `go test`, `go vet` and `pytest`
+5. **[Together] GPU check:**
+   - Unload the llama-swap model.
+   - Run the torch check from CLAUDE.md; `sm_120` must be in the arch list.
+   - Run a 10-second matmul on `cuda:0` and `cuda:1`.
+6. **[Claude] Download script** `scripts/download_datasets.sh`:
+   - Fetches NSL-KDD, CSIC 2010 and SR-BH 2020 into `data/raw/` and writes SHA-256 checksums.
+   - Sources are in `docs/datasets.md`; record the exact mirror and version used.
+7. **[Ivan]** creates the public GitHub repo and makes the first commit.
+
+**Discussion topics:**
+- why uv and lockfiles
+- Go module layout (`cmd/` vs `internal/`, why `internal/` is not importable from outside)
+- monorepo with two toolchains
+
+**Done when:**
+- CI is green.
+- The GPU check passes on both GPUs.
+- All three datasets are in `data/raw/` with checksums recorded.
+
+**Document:** `docs/phases/P0-setup.md` (include the exact LXC config and driver steps; they're
+re-usable for the January GPU-node work).
+
+### P1: fastai warm-up on NSL-KDD (1.25 sessions)
+
+**Goal:** learn the fastai tabular pipeline on the dataset the professor named, and get a baseline to cite.
+
+1. **[Claude] Concept primer** (20 min):
+   - TabularPandas and its procs (Categorify, FillMissing, Normalize)
+   - categorical embeddings
+   - `tabular_learner`, `lr_find`, `fit_one_cycle`
+   - why random forests are a strong tabular baseline
+
+   Reference: course lesson 5 ("Why you should use a framework") and 6 (Random forests); fastbook chapter 9.
+2. **[Ivan] Notebook `ml/notebooks/01_nslkdd.ipynb`:**
+   - Load KDDTrain+ and KDDTest+ with column names.
+   - Map labels to binary and to 5 classes (normal, DoS, Probe, R2L, U2R).
+   - Drop the difficulty column.
+3. **[Ivan]** Random forest baseline (scikit-learn), then `tabular_learner`. Same features, evaluated on
+   KDDTest+ (the official test file, not a random split).
+4. **[Together]** Results table:
+   - precision, recall, F1 per class
+   - confusion matrix
+   - training time CPU vs GPU, measured
+
+   Explain why R2L/U2R are weak (few training examples; KDDTest+ contains attack types absent from training).
+
+**Discussion topics:**
+- why accuracy misleads on imbalanced data
+- what the KDD'99 duplicate problem was
+- why a 1998 dataset is a weak final benchmark
+
+**Done when:** `reports/results.md` has the NSL-KDD table, and the notebook runs top to bottom.
+
+**Document:** `docs/phases/P1-nslkdd.md`. "Concepts learned" matters most here (fastai vocabulary).
+
+### P2: Go featurizer + dataset parsers (2.25 sessions)
+
+**Goal:** one Go implementation that turns any request source into the same feature vector. It is used
+offline now and online in P8.
+
+1. **[Claude] Concept primer:**
+   - Go packages and `internal/`
+   - structs and interfaces
+   - `bufio.Scanner`, `encoding/csv`, `net/url`
+   - table-driven tests, golden files, `go test -bench`
+2. **[Together] Common schema** in `internal/schema`:
+   ```go
+   type Request struct {
+       Time       time.Time // zero if unknown
+       Client     string    // IP or source id
+       Method     string
+       Path       string    // raw, not decoded; internal/features decodes
+       Query      string    // raw query string, without '?'
+       Status     int       // 0 if unknown; NOT a model feature (window layer only)
+       Label      int       // 0 benign, 1 attack, -1 unknown
+       AttackType string    // dataset-specific class, optional
+       Source     string    // dataset name or lab source id
+   }
+   ```
+3. **[Claude] Parsers**, each with golden-file tests, implementing a `Parser` interface:
+   - **`internal/parse/csic`:** the raw HTTP request text files. Take the method plus path and query from
+     the request line. Bodies are parsed but not used (D7).
+   - **`internal/parse/srbh`:** CSV. Keep method/path/query and the label columns; drop all response
+     fields (leakage, D7).
+   - **`internal/parse/traefik`:** JSON access-log lines. Used in P5; stub it now with a test fixture.
+4. **[Ivan] `internal/features`**, the core of the project:
+   - **Decoding:** URL-decode once and count double encodings separately.
+   - **Lengths:** path, query, total; number of parameters; path depth.
+   - **Character classes:** counts and ratios of digits, uppercase, non-alphanumerics, and specific
+     characters (`' " < > ; ( ) % = & | \``), plus percent-encoded sequences.
+   - **Entropy:** Shannon entropy of the query.
+   - **Keyword hits** (case-insensitive, after decoding):
+     - SQL: `union`, `select`, `or 1=1`, `sleep(`, `--`, `/*`
+     - XSS: `<script`, `onerror=`, `javascript:`, `<iframe`
+     - traversal: `../`, `/etc/passwd`, `win.ini`
+     - command: `;`, `|`, backticks, `$(`
+   - **Method:** one-hot (GET, POST, PUT, DELETE, other).
+   - **Determinism:** same input, same output; no maps iterated in output order.
+   - Write `features.json` with ordered names and a `schema_version`.
+   - Claude proposes the function signatures and table-driven test cases first. Ivan implements them.
+5. **[Claude] `cmd/featurize`:** subcommands per source (`csic`, `srbh`, `traefik`), writing
+   `data/processed/<source>.features.csv.gz` with label columns at the end.
+6. **[Together]** Benchmark the featurizer on SR-BH (`go test -bench` plus a full-file timing) and record it.
+7. **[Claude]** Write `docs/features.md`: every feature with a one-line rationale and the attack class it
+   targets.
+
+**Discussion topics:**
+- interfaces in Go vs C#
+- error handling style
+- why one feature implementation matters (training-serving skew)
+- which features are easy for an attacker to evade (ПАКП material)
+
+**Done when:**
+- Feature files exist for CSIC and SR-BH.
+- `go test ./...` and `go vet ./...` are green.
+- `docs/features.md` and `features.json` exist.
+
+**Document:** `docs/phases/P2-featurizer.md`.
+
+### P3: Train and evaluate on public data (1.75 sessions)
+
+**Goal:** the best per-request model on public data, with honest metrics and a cross-dataset result.
+
+1. **[Claude] Concept primer:**
+   - dedupe-then-split
+   - stratified vs time splits
+   - PR-AUC
+   - choosing a threshold
+   - calibration (reliability diagram; temperature scaling for the NN, isotonic for the RF)
+2. **[Together] Splits:**
+   - **CSIC:** its official training file has only normal traffic (it was built for anomaly detection).
+     Combine all files, dedupe, then do a stratified 80/20 split.
+   - **SR-BH:** dedupe; split by day if a timestamp column exists (verify in P2), otherwise stratified.
+   - Record row counts after each step.
+3. **[Ivan] `ml/src/detector_ml/train.py`** (command-line program with a YAML/CLI config):
+   - Load the feature CSV and build TabularPandas (all features continuous, plus the method one-hot).
+   - Train a random forest and `tabular_learner`.
+   - Save each model with `features.json` and library versions into `models/<name>/`.
+4. **[Claude] `evaluate.py`:** metrics table, PR curve, reliability diagram, results in
+   `reports/results.json` and `reports/results.md`.
+5. **[Together] Experiments:**
+   - train CSIC → test CSIC
+   - train SR-BH → test SR-BH
+   - train CSIC → test SR-BH
+   - train SR-BH → test CSIC
+   - train both → test each
+
+   Optional: SR-BH attack-type (CAPEC) multi-class.
+6. **[Together]** Pick the model for the lab (expected: the RF or NN trained on both) and calibrate it.
+7. **[Claude]** A `Dockerfile` for training, so the same image can run as a k8s GPU Job in January (D14).
+   Build only; no cluster work.
+
+**Discussion topics:**
+- why cross-dataset scores drop (dataset artifacts, different apps)
+- false-positive cost in a SOC
+- what calibration means for "% probability"
+
+**Done when:**
+- The results table covers all five experiments.
+- The chosen model is exported with `features.json`.
+- CPU vs GPU training time is recorded.
+
+**Document:** `docs/phases/P3-public-training.md`.
+
+### P4: Lab target on k3s (0.75 sessions; documented together with P5)
+
+**Goal:** a deliberately vulnerable app reachable only on the LAN, with Traefik writing JSON access logs.
+
+1. **[Claude] Manifests in `deploy/`:**
+   - namespace `attack-lab`
+   - OWASP Juice Shop Deployment (pinned image tag; resource requests and limits), Service, Ingress with a
+     homelab-CA certificate (follow the hostname pattern used in homelab-k8s)
+   - NetworkPolicy: Juice Shop gets no egress except DNS (k3s ships a network-policy controller)
+2. **[Together] In homelab-k8s,** through a pull request (Git is the source of truth):
+   - an Argo CD Application pointing at this repo's `deploy/` path
+   - access logs enabled in the existing `traefik-config` HelmChartConfig: JSON format, default field mode
+     keep, headers dropped except `User-Agent` (kept for analysis only, never a feature)
+
+   Verify the Helm value names against the Traefik chart version k3s ships.
+3. **[Together] Verify:**
+   - **JSON fields:** a request produces a JSON line in `kubectl logs -n kube-system -l app.kubernetes.io/name=traefik`
+     with `RequestMethod`, `RequestPath`, `DownstreamStatus`, `ClientHost`, `RequestHost`, `StartUTC`.
+   - **Query string:** check whether `RequestPath` includes it (the docs are ambiguous). If it doesn't,
+     configure query parameters to be logged.
+   - **Client IP:** a pod calling Traefik's ClusterIP service (`traefik.kube-system.svc`) with the Juice
+     Shop `Host` header shows up with its **pod IP** in `ClientHost`. This is how we label (D10).
+
+**Discussion topics:**
+- why an intentionally vulnerable app needs network isolation
+- ingress vs Service traffic paths
+- source-IP preservation (ClusterIP vs ServiceLB/NodePort)
+
+**Done when:** Juice Shop loads on the LAN, JSON access-log lines appear, and the pod-IP check passes.
+
+### P5: Go traffic generator + attack Jobs → lab dataset (2.25 sessions)
+
+**Goal:** a labeled lab dataset of realistic benign traffic mixed with five attack types.
+
+1. **[Claude] Concept primer:**
+   - goroutines, channels, `sync.WaitGroup`
+   - `context` cancellation and graceful shutdown
+   - `net/http` client with cookie jar, `time.Ticker` rate limiting
+   - `log/slog`
+   - multi-stage Dockerfile to a static or distroless image
+2. **[Ivan] `cmd/trafficgen`.** N virtual users (goroutines), each running randomized Juice Shop journeys:
+   - **Journeys:** browse the product list, search (`/rest/products/search?q=...`), open a product,
+     register/log in (`/rest/user/login`), add to basket, leave feedback.
+   - **Hard benign queries:** apostrophes ("O'Neil"), hyphens, Cyrillic, long phrases. These measure false
+     positives.
+   - **Flags:** users, rate, duration, target base URL, Host header.
+   - **Output:** per-user stats on shutdown.
+   - **Target:** Traefik's ClusterIP service with the Juice Shop Host header (P4 check).
+   - Image built by GitHub Actions to ghcr.io; runs as a Deployment or Job in `attack-lab`.
+3. **[Claude] Attack Jobs in `deploy/attacks/`:**
+   - **Image:** one pinned `attack-tools` image (for example based on `kalilinux/kali-rolling` with
+     sqlmap, nikto, ffuf, hydra and curl), built by GitHub Actions.
+   - **One Job per tool**, all targeting only the Juice Shop host via Traefik's ClusterIP service:
+
+   | Job | Target | Visible in access log? |
+   |---|---|---|
+   | sqlmap | `q` parameter of the search endpoint | yes (query) |
+   | nikto | whole app | yes (paths, many 404s) |
+   | ffuf | directory and file fuzzing, small wordlist | yes (paths, 404 bursts) |
+   | hydra | login brute force (POST) | per request: **no** (body). Window level: yes (401 rate) |
+   | xss-replay | curl loop over an XSS payload list in the `q` parameter (list from a ConfigMap) | yes (query) |
+
+4. **[Together] Run protocol:**
+
+   | Run | Traffic | Length |
+   |---|---|---|
+   | A | benign only | 30 min |
+   | B–F | benign + one attack tool each | 10–20 min each |
+   | G | benign + all tools staggered | 20 min |
+
+   - Before each run, record pod IP → source in `data/lab/<run>/sources.csv` (`kubectl get pod -o wide`).
+   - Capture with `kubectl logs -f -n kube-system -l app.kubernetes.io/name=traefik --prefix --max-log-requests 2 > data/lab/<run>/traefik.log`.
+5. **[Claude] `featurize traefik --sources sources.csv`:**
+   - Filters the Juice Shop host, joins `ClientHost` to sources for labels, writes lab feature files.
+   - Keeps run id and source as non-feature columns.
+6. **[Together]** Dataset card in `docs/datasets.md`: counts per run and source, label method, known blind
+   spots (POST bodies).
+
+**Discussion topics:**
+- concurrency patterns (worker pool vs one goroutine per user)
+- backpressure and rate limiting
+- why labels come from sources, not payload inspection
+- ethics and legality of attack tooling (own lab only)
+
+**Done when:**
+- All runs are captured and labeled.
+- Lab feature files exist.
+- The dataset card is written.
+
+**Document:** `docs/phases/P4-P5-lab.md`.
+
+### P6: Evaluate on lab data and retrain (1.25 sessions)
+
+**Goal:** the headline result.
+
+1. **[Together]** Run the P3 model on all lab runs. Metrics overall and per tool.
+2. **[Ivan] Error analysis:** the top false negatives per tool and the top false positives (are the hard
+   benign queries flagged?).
+3. **[Together] Retraining experiments:**
+   - **Learning curve:** add 10%, 25% and 50% of lab runs to the training data. Test on held-out runs.
+     **Split by run, never by row.**
+   - **Leave-one-tool-out:** train without tool X, test on run X. Answers "does it generalize to an
+     unseen attack tool?"
+4. **[Claude]** Figures (learning curve, per-tool recall) and an updated `reports/results.md`.
+5. **[Ivan]** Write the headline sentence into the README.
+
+**Discussion topics:**
+- domain shift
+- what the hydra result says about per-request vs behavioral detection
+- how an attacker would evade these features
+
+**Done when:** results and figures are in `reports/` and the headline sentence is in the README.
+
+**Document:** `docs/phases/P6-lab-eval.md`.
+
+### P7: Model service (0.5 sessions; documented together with P8)
+
+**Goal:** the chosen model served over HTTP inside the cluster.
+
+1. **[Claude] `ml/src/detector_ml/serve.py`** (FastAPI):
+   - `POST /predict` takes a batch of feature vectors plus `schema_version` and returns `p_attack` per row.
+   - `GET /healthz`.
+   - Rejects a mismatched `schema_version`.
+   - Loads the model from a mounted volume or from a URL at startup.
+2. **[Claude]** Dockerfile (CPU), GitHub Actions build to ghcr.io, Deployment and Service in `attack-lab`
+   with resource limits.
+3. **[Together]** Test with `curl` using a feature row from the lab dataset.
+
+**Done when:** the service is healthy in the cluster and returns probabilities that match offline
+predictions for the same rows.
+
+### P8: Go tailer, windows, Prometheus, Grafana (2.25 sessions)
+
+**Goal:** a live P(under attack) in Grafana during an attack run.
+
+1. **[Claude] Concept primer:**
+   - client-go (in-cluster config, `Pods().GetLogs(...).Stream` with Follow)
+   - RBAC (ServiceAccount, Role on `pods` and `pods/log` in kube-system)
+   - the fan-in pattern
+   - `prometheus/client_golang`
+2. **[Ivan] `cmd/tailer`, live mode:**
+   - Discover Traefik pods by label and stream each pod's logs in its own goroutine, fanning in to one
+     channel.
+   - Handle pod restarts (re-list or watch).
+   - Parse with `internal/parse/traefik`, filter the Juice Shop host, compute features with
+     `internal/features`.
+   - Send batches (by size or every 1 s) to the model service.
+3. **[Ivan] `internal/window`:**
+   - Sliding 1-minute windows with a 10 s step, per app and per client.
+   - Window features: request count and rate, mean/p95/max `p_attack`, count with `p_attack` above the
+     threshold, 4xx ratio, 401 count on the login path, distinct paths.
+4. **[Claude] Replay mode** `tailer --file traefik.log`: same pipeline from a saved log, writes window
+   features plus labels to CSV. This is also the cut-3 fallback.
+5. **[Together] Window model:**
+   - Replay the lab runs and label each window as attack if it contains at least k attack requests.
+   - Fit a logistic regression in Python on the window CSV and export the coefficients to JSON.
+   - Go evaluates `sigmoid(w·x + b)` natively. That number is P(under attack).
+6. **[Claude] Metrics and dashboard:**
+   - **Metrics:**
+     - `attackdetector_requests_total{verdict}`
+     - `attackdetector_attack_probability{app}` (gauge)
+     - `attackdetector_model_latency_seconds` (histogram)
+     - `attackdetector_window_requests`
+   - **Scraping:** a ServiceMonitor matching the kube-prometheus-stack selector used in homelab-k8s.
+   - **Grafana:** a panel with a threshold line, provisioned as a dashboard ConfigMap.
+7. **[Together] Demo run:** start trafficgen, then a sqlmap Job, and watch the panel. Record a GIF for
+   the README.
+
+**Discussion topics:**
+- channel pipelines and backpressure
+- what happens when the model service is slow (bounded queues, dropping vs blocking)
+- metrics naming and cardinality (why not label by client IP)
+
+**Done when:**
+- The panel crosses the threshold within about 2 minutes of the sqlmap Job starting and falls back after
+  it ends.
+- Replay mode reproduces the window scores from a saved log.
+
+**Document:** `docs/phases/P7-P8-live.md`.
+
+### P9: Wrap-up (0.75 sessions)
+
+1. **[Together] README:**
+   - pitch and headline result
+   - architecture diagram
+   - results table and the Grafana GIF
+   - "run it yourself" steps
+   - responsible-use note
+   - links to the phase notes
+2. **[Claude]** Report outline for АГДИН / ПАКП built from the phase notes (the content mostly exists by
+   now).
+3. **[Ivan]** Tag `v1.0`.
+
+**Done when:** a stranger could reproduce P1-P3 from the README alone.
+
+---
+
+## 7. What counts for which course
+
+| АГДИН (deep learning) | ПАКП (security) |
+|---|---|
+| TabularPandas, `tabular_learner`, `lr_find`, `fit_one_cycle` | Threat model: attack classes mapped to OWASP Top 10 / CAPEC |
+| Random forest baseline and feature importance | Lab with real attack tools; labeled dataset |
+| Dedupe, splits, metrics, calibration | False positives on hard benign traffic; blind spots (POST bodies) |
+| Cross-dataset generalization, learning curve | Evasion discussion (encodings); window-level detection of brute force |
+| Model export and serving | Monitoring and alerting path (Prometheus, Grafana) |
+
+## 8. Cut order (if behind)
+
+1. The Grafana panel and dashboard. Metrics stay; check them in the Prometheus UI.
+2. Model service in the cluster. Run it in ml-lab and point the tailer at it.
+3. Live mode of the tailer. Replay mode only, which is still Go and still yields window results.
+4. The P1 NSL-KDD warm-up. Learn fastai directly on the HTTP features.
+
+**Never cut:** the Go featurizer, the Go traffic generator, the lab dataset, P6 (headline result), and the
+per-phase docs.
+
+**Rule:** if a phase takes twice its estimate, stop and pick cuts before continuing.
+
+## 9. Parking lot (not before 31 Dec)
+
+- **GPU node in k3s** (January; start with a k3s agent in a privileged LXC sharing the GPUs, since VFIO
+  passthrough of Blackwell cards is unreliable on current Proxmox). The P3 training image becomes its
+  first GPU Job. Also relevant to the master's thesis (managing a GPU server on k8s).
+- Moving llama.cpp from the LLM container into k8s.
+- **All-Go inference:** export the per-request model to ONNX and run it from Go, removing Python from the
+  live path.
+- Rust (not aligned with the Go-engineer goal).
+- A raw-request text model (course lesson 4 / book chapter 10).
+- Alertmanager routing (for example a "P(attack) > 0.8 for 2 min" alert to Telegram).
+- An off-site copy of models and datasets in RustFS.
+- SR-BH CAPEC multi-label classification.
+
+## 10. Risks
+
+| Risk | Mitigation |
+|---|---|
+| Christmas week eats sessions | Week 2 checkpoint; cut order |
+| Host RAM pressure (k3s + LLM container + ml-lab on 32 GB) | ml-lab at 8 GB; keep the LLM model unloaded while training; watch `free -h` on the host |
+| Pod IP labels break (source IP not preserved) | Verify in P4; fallback: run sources in separate time windows |
+| Traefik log values differ from the docs (query string, header names) | Verify in P4 before writing the parser |
+| Dataset mirrors change or disappear | Record the exact mirror and checksums in P0 |
+| Windows boot breaks k3s certificates | Known fix in the homelab-k8s gotchas |
