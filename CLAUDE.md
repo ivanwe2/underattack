@@ -43,7 +43,9 @@ Working agreements (follow them strictly):
    come up again; repetition is intended.
 4. **Discussion time is part of the plan.** About a quarter of each session is for his questions.
    Don't rush past them to finish a task.
-5. **Ivan makes all commits.** Suggest commit messages; never run `git commit` or `git push`.
+5. **Claude commits and pushes** with Conventional Commits messages (`docs:`, `feat:`, `fix:`, `chore:`,
+   `ci:`), one commit per finished step. Files marked "Ivan writes" are committed only after Ivan has
+   reviewed them. (Changed on 2026-12-12; before that Ivan made all commits.)
 6. **Research before pinning versions.** Check the current release of any tool, image, chart or library
    before writing it into a file. Things changed after your training data.
 7. **Empirical over theoretical.** Ivan tests limits directly and has caught wrong theoretical claims
@@ -173,7 +175,7 @@ README, `docs/decisions.md` and `docs/lessons-learned.md` from the local clone (
 2. Update `docs/decisions.md`, `docs/lessons-learned.md`, the phase table in `docs/plan.md`
    (tick it, note actual sessions), and the status table in `README.md`.
    New homelab specifics (an IP, a container ID) go into `CLAUDE.local.md`, not the phase note.
-3. Draft from the session; Ivan reviews, edits and commits.
+3. Draft from the session; Ivan reviews and edits; Claude commits.
 
 ## Session shape
 
@@ -181,7 +183,7 @@ README, `docs/decisions.md` and `docs/lessons-learned.md` from the local clone (
 2. **Concept primer** before any new concept (goroutines, client-go, TabularPandas, calibration, ...).
 3. **Build in small steps.** Ivan writes the "Ivan writes" parts; you review.
 4. **Discussion slot (about a quarter of the session):** the topics listed for the phase plus Ivan's questions.
-5. **Close:** what is done, what is next, suggested commit message(s).
+5. **Close:** what is done, what is next, the commits made.
 
 ## Out of scope (do not start these; see the Parking lot)
 
