@@ -349,7 +349,7 @@ Commits: schema + interface; CSIC; SR-BH + Traefik + real-file check.
 |---|---|---|
 | 1 | Primer, part 1 | done |
 | 2 | `internal/schema` (Ivan) | done |
-| 3 | Parsers: CSIC (Ivan), SR-BH and Traefik stub (Claude); real-file counts | in progress: `parse.Parser` done |
+| 3 | Parsers: CSIC (Ivan), SR-BH and Traefik stub (Claude); real-file counts | in progress: CSIC parser and its table tests done; golden test, SR-BH, Traefik, counts left |
 | 4 | `internal/features` (Ivan), with primer part 2 | |
 | 5 | `cmd/featurize` (Claude) | |
 | 6 | Benchmark | |
@@ -386,6 +386,26 @@ Review note: the per-field comments had been left out as if they were explanatio
 **Step 3a, `parse.Parser`** (Ivan typed). `Parse(r io.Reader) iter.Seq2[schema.Request, error]`, introduced
 through C#'s `yield return`; the difference is that Go's `yield` returns false when the caller breaks, and the
 iterator must stop.
+
+**Step 3b (plan 1.4), CSIC target splitting** (Ivan typed). `splitTarget` drops `scheme://host[:port]` and
+splits at the first `?` with `strings.Cut`; 9 named subtests (`t.Run`) pass, gofmt and vet clean. Before
+handing out the next piece, Claude compiled the whole intended parser in a scratch copy and ran it over the
+three real CSIC files: the counts match section 3 exactly (normal files 20,000 GET, 8,000 GET with a query,
+8,000 POST with a body; anomalous 5,479 / 9,609 / 9,580 POST / 397 PUT). Plan step 1.5 is handed out in three
+pieces so each one is testable: `requestLine`, then `Parse`, then `Parse`'s table test.
+
+**Step 3c, parts 1 and 2 (plan 1.5)** (Ivan typed). Part 1: the `Parser` struct (label and source per file)
+and `requestLine`, which also requires the third field to start with `HTTP/` (stricter than the plan's "three
+fields"; the real files still parse completely), with a 7-row table test. Part 2: `Parse`, a `bufio.Scanner`
+with a 1 MB line limit, two closures (`next` counts lines and strips `\r`, `fail` prefixes the line number),
+the request-line / headers / body loops, `sc.Err()` at the end, and `var _ parse.Parser = Parser{}` as the
+compile-time interface check. Ivan's file is identical to the version verified on the real data. Part 3's
+break test was checked the other way too: with `Parse` ignoring yield's `false`, Go panics ("range function
+continued iteration ...") and the test fails.
+
+**Step 3c, part 3** (Ivan typed). `TestParse`: 10 cases from section 5.1 (GET, POST with a body, two requests
+with extra blank lines, CRLF, empty input, and five errors, each checked for its line number), plus
+`TestParseStopsWhenTheCallerBreaks`. 27 subtests pass; committed as the CSIC parser.
 
 ## Decisions
 
