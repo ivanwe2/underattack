@@ -17,7 +17,7 @@ Outcome: (fill in at the end of the phase)
 | 0b | Download and inspect UWF-ZeekData24 | done: **fails** the quality check; corrected CIC-IDS2017 chosen instead (D23) |
 | 0c | Request Biblio-US17 (Ivan) | requested 2026-12-13, waiting |
 | 0d | ModSecurity 30-day 2025 in the download script | done |
-| 1 | Concept primer | |
+| 1 | Concept primer | done |
 | 2 | Notebook setup | done (L6) |
 | 3–6 | Notebook: load, split by time, random forest, `tabular_learner` (Ivan) | |
 | 7–8 | Evaluation; CPU vs GPU timing | |
@@ -146,6 +146,26 @@ with ready-made tabular features) and for the main HTTP data.
   - The plan's P1 steps 3–4, `docs/datasets.md`, README and CLAUDE.md are updated.
 - Ivan asked what the notebook is and why it's needed: answered in the session (Jupyter notebooks vs
   scripts). P1 uses a notebook, P3 moves training into `train.py`.
+
+**Step 1, concept primer** (given in the session). Topics:
+- `TabularPandas` and its procs;
+- categorical embeddings;
+- the tabular model;
+- `lr_find` and `fit_one_cycle`;
+- random forests;
+- leakage and shortcuts (with the UWF example);
+- why accuracy misleads.
+
+Defaults checked in the installed fastai 2.8.12 rather than quoted from memory:
+- `tabular_learner`: `layers=[200,100]`, Adam, `lr=1e-3`.
+- Embedding size rule: `min(600, round(1.6 * n**0.56))`, e.g. 3 for 3–4 categories, 14 for 50, 77 for 1,000.
+- `lr_find`: 1e-7 → 10 over 100 steps, suggestion "valley".
+- `fit_one_cycle`: `div=25`, `pct_start=0.25`.
+- `FillMissing`: median, plus a `_na` indicator column.
+
+A test showed that `FillMissing` and `Normalize` compute their statistics on the **training rows only**.
+Train median 2.5 against an all-rows median of 4.0; train mean 2.5. So the procs don't leak validation
+data, as long as the split is passed in.
 
 ## Decisions
 
