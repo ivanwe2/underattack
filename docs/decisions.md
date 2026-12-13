@@ -1,7 +1,7 @@
 # Decisions
 
 Numbered, never renumbered. Superseded decisions stay, marked "superseded by Dn".
-D1–D19 were made while planning on 2026-12-10.
+D1–D19 were made while planning on 2026-12-10; D20 onward during the phases.
 
 | # | Date | Decision | Why |
 |---|---|---|---|
@@ -24,3 +24,4 @@ D1–D19 were made while planning on 2026-12-10.
 | D17 | 2026-12-10 | **Monorepo:** Go module at the root, Python project in `ml/` managed by uv. | One place for code, docs and results; each toolchain stays standard. |
 | D18 | 2026-12-10 | **Gzipped CSV** is the interchange format between the Go featurizer and Python. | Datasets are small; avoids a Parquet dependency in Go. |
 | D19 | 2026-12-10 | **Homelab specifics live in a gitignored `CLAUDE.local.md`** (IPs, container IDs, paths, host gotchas), with a committed `CLAUDE.local.example.md` template. Cluster context comes from the public `homelab-k8s` repo, cloned alongside and opened with `claude --add-dir ../homelab-k8s`. | The repo is public. Claude Code loads `CLAUDE.local.md` automatically, so agents still get the full context without publishing the network layout. `homelab-k8s` already documents the cluster; no need to duplicate it. |
+| D20 | 2026-12-13 | **The main working copy lives in ml-lab** (cloned in ml-lab, with `homelab-k8s` cloned next to it). Ivan edits through VS Code Remote SSH from Windows; Claude Code runs in ml-lab. The Windows clone is retired after P0. | Linux like CI and the cluster; GPU and `kubectl` on the same machine; `uv lock` is created where it's used; the agent can run tests, `nvidia-smi` and `kubectl` itself instead of Ivan pasting output. Cost: no dev environment while the server is off. |

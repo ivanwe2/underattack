@@ -17,7 +17,7 @@ Outcome: (fill in at the end of the phase)
 |---|---|---|
 | 0 | First commit of the starter docs, pushed | done (`5fc1edb`) |
 | 1 | Create the ml-lab LXC with both GPUs (the step 2 explainer was given first) | done (snapshot `gpu-ok`) |
-| 3 | Tools in ml-lab | |
+| 3 | Tools in ml-lab (D20: working copy moves there) | in progress |
 | 4 | Repo skeleton, `.gitattributes`, CI, `uv lock` | |
 | 5 | GPU check (torch `sm_120`, matmul on both GPUs) | |
 | 6 | Dataset download script, run, checksums recorded | |
@@ -234,9 +234,89 @@ agreement 5 was updated (`b47cc5a`). Both commits are on GitHub.
 - `onboot=1` with no startup order: the GPU device nodes exist from host boot.
 - GPU entries copied 1:1 from the LLM container (known to work), including the two `nvidia-caps` nodes.
 
+### 2026-12-13
+
+**Step 3, decision D20:** the main working copy moves to ml-lab. Ivan edits through VS Code Remote SSH,
+and Claude Code runs in ml-lab. The Windows session ends after step 3; the next session starts in ml-lab
+and reads this note first (or resumes this conversation, if that works; tested at the end of step 3).
+
+**Step 3, versions checked before pinning** (official indexes, 2026-12-12):
+
+| Tool | Version | Source |
+|---|---|---|
+| Go | 1.27.5, linux-amd64 sha256 `174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91` | `https://go.dev/dl/?mode=json` (stable only) |
+| uv | 0.13.14 (released 2026-12-10), `uv-x86_64-unknown-linux-gnu.tar.gz` + `.sha256` | PyPI JSON, GitHub release assets |
+| Python | 3.12, installed by uv (Debian's system Python 3.13 stays untouched) | torch 2.15.0 needs ≥3.11, fastai 2.8.12 needs ≥3.10 |
+| kubectl | v1.36.8; the cluster runs v1.36.5+k3s1 | `https://dl.k8s.io/release/stable-1.36.txt`, `kubectl version` from the laptop |
+| For step 4 | fastai 2.8.12 (`torch<3,>=1.10`); torch 2.15.0, whose PyPI Linux wheel depends on `cuda-toolkit==13.2.2`, i.e. a CUDA 13.2 build, matching the driver's maximum | PyPI JSON |
+
+Not checked yet: the PyTorch `cu132` and `cpu` index pages (the request from the laptop was reset).
+Re-check before pinning in step 4.
+
+**Step 3 plan:** 3a apt basics + Go, 3b uv + Python 3.12, 3c kubectl + kubeconfig, 3d GitHub deploy key +
+clones, 3e VS Code Remote SSH, 3f Claude Code in ml-lab (+ `CLAUDE.local.md` and memory), 3g snapshot
+`tools-ok`. Every downloaded binary gets its SHA-256 checked.
+
+**Step 3a, base packages and Go.**
+- `apt install git curl ca-certificates tmux jq`: git 2.47.3, tmux 3.5a, jq 1.7.
+- Go from the official tarball, installed only if the checksum matches (`&&` chain, so a failed check
+  stops everything after it):
+
+  ```bash
+  cd /tmp && curl -fLO https://go.dev/dl/go1.27.5.linux-amd64.tar.gz
+  echo "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91  go1.27.5.linux-amd64.tar.gz" | sha256sum -c - \
+    && sudo rm -rf /usr/local/go && sudo tar -C /usr/local -xzf go1.27.5.linux-amd64.tar.gz \
+    && rm go1.27.5.linux-amd64.tar.gz
+  echo 'export PATH=$PATH:/usr/local/go/bin:$HOME/go/bin' >> ~/.profile
+  ```
+- Result: `go1.27.5 linux/amd64`, `GOPATH=$HOME/go`, `GOTOOLCHAIN=auto`. Container clock matched the
+  laptop (no skew after the day's break).
+
+**Step 3b, uv and Python.**
+- uv's checksum was taken from the laptop two ways (the release's `.sha256` file and GitHub's own asset
+  digest); both said `7102a7a85acbd33cd847451ead0b1e955ce28029e17ddb6bcc2bbc35f8fa2595`. Both come from
+  GitHub, so they prove the download wasn't corrupted or swapped, not that the release itself is
+  trustworthy (that needs signed attestations; parked).
+
+  ```bash
+  cd /tmp && curl -fLO https://github.com/astral-sh/uv/releases/download/0.13.14/uv-x86_64-unknown-linux-gnu.tar.gz
+  echo "7102a7a85acbd33cd847451ead0b1e955ce28029e17ddb6bcc2bbc35f8fa2595  uv-x86_64-unknown-linux-gnu.tar.gz" | sha256sum -c - \
+    && tar -xzf uv-x86_64-unknown-linux-gnu.tar.gz && mkdir -p ~/.local/bin \
+    && install -m 755 uv-x86_64-unknown-linux-gnu/uv uv-x86_64-unknown-linux-gnu/uvx ~/.local/bin/ \
+    && rm -rf uv-x86_64-unknown-linux-gnu uv-x86_64-unknown-linux-gnu.tar.gz
+  uv python install 3.12
+  ```
+- Debian's `~/.profile` adds `~/.local/bin` to `PATH` only if the folder exists at login, so a fresh login
+  was needed. That login also proved both `PATH` changes persist.
+- `uv 0.13.14`, managed `cpython-3.12.16`. uv also linked `python3.12` into `~/.local/bin`. Debian's
+  system Python 3.13 is untouched (the OS's own tools use it, and Debian blocks pip installs into it).
+
+**Step 3c, kubectl and the kubeconfig.**
+- kubectl from the Kubernetes apt repo for one minor version (v1.36), so upgrades stay on 1.36.x until the
+  cluster moves. Debian 13's apt reads the ASCII `.asc` key directly (no `gpg --dearmor`):
+
+  ```bash
+  sudo install -d -m 755 /etc/apt/keyrings
+  curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.36/deb/Release.key | sudo tee /etc/apt/keyrings/kubernetes-v1.36.asc >/dev/null
+  sudo tee /etc/apt/sources.list.d/kubernetes.sources >/dev/null <<'EOF'
+  Types: deb
+  URIs: https://pkgs.k8s.io/core:/stable:/v1.36/deb/
+  Suites: /
+  Signed-By: /etc/apt/keyrings/kubernetes-v1.36.asc
+  EOF
+  sudo apt update && sudo apt install -y kubectl
+  ```
+- The laptop's kubeconfig had one context with embedded certificates (no exec plugins, no file paths,
+  LF line endings), so it was copied as is with `scp`, into `~/.kube` (700) as `config` (600). It is the
+  k3s default admin user: full cluster rights on a dev box (a least-privilege kubeconfig is parked).
+- `kubectl get nodes`: three nodes `Ready`; client v1.36.8, server v1.36.5+k3s1. The nodes report only
+  IPv4 addresses to Kubernetes; whether their OS also has global IPv6 addresses is still a P4 question.
+
 ## Decisions
 
-(D-numbers added to `docs/decisions.md` during this phase)
+- D20: main working copy and Claude Code in ml-lab (step 3).
+- Smaller choices are listed in the running log (container sizing in step 1, GPU permissions in 1f-b'',
+  IPv6 in 1f-d).
 
 ## Results
 
@@ -260,9 +340,13 @@ Ivan writes this section. Prompts:
 - **IPv6 exposure:** guests get global IPv6 addresses by SLAAC. Is inbound IPv6 filtered by the modem?
   To test from outside the LAN (for example a phone on mobile data). Must be answered for the k3s
   nodes in P4 before Juice Shop goes up.
-- The ubuntu-dev VM has a snapshot from 29 Sep 2026 that pins old blocks in the thin pool. Deleting it
+- A stopped VM has a snapshot from 29 Sep 2026 that pins old blocks in the thin pool. Deleting it
   may free space (Ivan's call, outside this project).
 - An older Debian 13 template (13.1-2) is still in `local`; it can be removed.
+- Verify signed release attestations (Sigstore / GitHub attestations) for downloaded binaries, not only
+  checksums from the same host.
+- A least-privilege kubeconfig for ml-lab (a ServiceAccount that can read logs and pods in the namespaces
+  we use) instead of the k3s admin user.
 - The thin pool has no early warning. An alert at about 90% Data% (for example node-exporter on the
   host scraped by the cluster's Prometheus) would catch it before writes fail. Homelab work, not this
   project.
