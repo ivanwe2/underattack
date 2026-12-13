@@ -386,9 +386,10 @@ is the one to keep up to date.
 
 **Seen while planning step 4 (from ml-lab, 2026-12-13):** the PyTorch indexes have `torch 2.15.0+cu132`
 and `torch 2.15.0+cpu` wheels for Python 3.12. torchvision's newest release is 0.29.2 (uploaded the same
-day as torch 2.15.0, now pinned only as `torch>=2.14.0`; 0.29.0 had pinned `torch==2.14.0`), but the
-`cu132` index lists torchvision only up to 0.29.1 for Python 3.12. Which torchvision pairs with torch 2.15
-is checked in step 4 before pinning; the fallback is the matched pair torch 2.14.1 + torchvision 0.29.1.
+day as torch 2.15.0, now pinned only as `torch>=2.14.0`; 0.29.0 had pinned `torch==2.14.0`).
+*Correction (step 4b):* the `cu132` index does have `torchvision 0.29.2+cu132`. From 0.29.2 on, the
+wheel is tagged `py3-none` (one wheel for every Python version) instead of `cp312-cp312`, and my
+search only looked for `cp312`. So torch 2.15.0 + torchvision 0.29.2 is the pair to use.
 
 **Step 4 primer** (Go modules, `cmd/` vs `internal/`, one repo with two toolchains) was given before
 starting. The discussion slot was skipped at Ivan's request (no time); its topics carry over to the next
@@ -401,6 +402,26 @@ session.
   showed on the laptop in step 0). Now every file shows `attr/text=auto eol=lf`.
 - Test: a file written with CRLF and added showed `i/lf w/crlf`, and its staged content contained only
   `\n`. So a Windows editor that writes CRLF can't get CRLF into the repo any more. Test file removed.
+
+**Step 4b, Go skeleton.**
+- `go mod init github.com/ivanwe2/underattack` wrote `go 1.27.5`: the full toolchain version, not just
+  `go 1.27`. Every build, CI included, now needs Go 1.27.5 or newer (with `GOTOOLCHAIN=auto`, an older Go
+  downloads 1.27.5 by itself). Kept, because it makes builds reproducible.
+- `cmd/featurize`: `main()` only calls `run(args, stdout, stderr) error`, so tests can call `run` with
+  fake arguments and buffers. It prints usage for the P2 sources (`csic`, `srbh`, `traefik`). Exit status
+  2 for usage errors, 1 for other errors, 0 for `--help`, checked on a built binary. (`go run` reports
+  the program's status as `exit status 2` but exits 1 itself, so check real exit codes on a built
+  binary.)
+- `cmd/featurize/main_test.go`: a table-driven test with four cases (no arguments, `--help`, known but
+  unimplemented source, unknown source) run as subtests.
+- `cmd/trafficgen` and `cmd/tailer` (Ivan's, P5 and P8): a bare `main()` that prints "not implemented
+  yet" and exits 1. A `package main` without `func main()` wouldn't compile.
+- `internal/{schema,parse,features,window}`: a `doc.go` with the package comment only. `features` and
+  `window` say they are Ivan's.
+- Checks: `gofmt -l .` empty, `go vet ./...` and `go build ./...` clean, `go test ./...` passes.
+- **`internal/` test:** a throwaway module outside the repo that imports `internal/schema` (through a
+  `replace` to the local folder) fails with
+  `use of internal package github.com/ivanwe2/underattack/internal/schema not allowed`.
 
 ## Decisions
 
