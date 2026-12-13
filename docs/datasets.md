@@ -10,18 +10,30 @@ Counts marked "verify" come from papers or mirrors and must be re-counted after 
 
 ## Used
 
-### UWF-ZeekData24 (P1 warm-up, D21)
+### CIC-IDS2017, corrected (P1 warm-up, D23)
 
 | | |
 |---|---|
-| What | Zeek network logs (connection records) from a 4-week experiment at the University of West Florida: real network traffic with automated attacks, labelled with the MITRE ATT&CK framework (14 attack families / tactics). Extends UWF-ZeekData22 with more care in acquisition, storage and sanitization. |
-| Use | fastai warm-up (P1). Not part of the main pipeline (network connections, not HTTP). |
-| Files | Full set in Parquet (and PCAP); a CSV subset of about 1 million rows, one file per hour, roughly 80/20 benign/attack. Exact files and counts: fill in during P1 step 0b. |
-| Gotchas | Identifier columns (IP addresses, ports, Zeek `uid`, timestamps) can leak the label in a lab with fixed attacker machines: drop them, or justify each one. Split by time (hours/days), not randomly. Verify in 0b. |
-| Source | https://datasets.uwf.edu |
+| What | Network flows (CICFlowMeter features) from five days of lab traffic at the Canadian Institute for Cybersecurity (July 2017), **re-generated with a fixed CICFlowMeter and corrected labelling logic** by Liu, Engelen et al. (IEEE CNS 2022). The original release had labelling and flow-construction errors (Engelen et al. 2021). |
+| Size | `CICIDS2017_improved.zip` (343,549,013 B): `monday.csv` … `friday.csv`, 1.15 GB unpacked, **2,099,976 flows**, 91 columns (counted 2026-12-13). Monday is benign only; Tuesday–Friday hold benign traffic plus that day's attacks. |
+| Labels | After relabelling the 11,979 "Attempted" flows as benign: 24.1% attacks. Tue: FTP-Patator 3,972, SSH-Patator 2,961. Wed: DoS Hulk 158,468, GoldenEye 7,567, Slowloris 3,859, Slowhttptest 1,740, Heartbleed 11. Thu: Infiltration - Portscan 71,767, Infiltration 36, Web Attack Brute Force 73, XSS 18, SQL Injection 13. Fri: Portscan 159,066, DDoS 95,144, Botnet 736. |
+| Gotchas | Treat **"Attempted"** flows as benign (the authors: never as a separate class; they're flows of an attack that showed no malicious behaviour). **18% exact duplicate** feature rows (385,121). Drop identifiers: `id`, `Flow ID`, `Src IP`, `Src Port`, `Dst IP`, `Dst Port`, `Timestamp` (attacks come from 7 source IPs). **Shortcut test:** a depth-3 tree without identifiers scores 98.5% balanced accuracy on a random split, so report an unseen-attack split (train Mon–Wed, test Thu–Fri) next to it. Only 104 web-attack flows remain after the corrections. |
+| Source | https://intrusion-detection.distrinet-research.be/CNS2022/Dataset_Download.html (direct download from the authors; no checksum published, so the SHA-256 is our own record of what we downloaded). |
+| License | Not stated on the download page; the original CIC-IDS2017 is free for research use with citation. Cite both papers. |
+| Cite | Liu, Engelen, Lynar, Essam, Joosen. "Error Prevalence in NIDS datasets: A Case Study on CIC-IDS-2017 and CSE-CIC-IDS-2018." IEEE CNS 2022. Engelen, Rimmer, Joosen. "Troubleshooting an Intrusion Detection Dataset: the CICIDS2017 Case Study." IEEE SPW (WTMC) 2021. Sharafaldin, Habibi Lashkari, Ghorbani. "Toward Generating a New Intrusion Detection Dataset and Intrusion Traffic Characterization." ICISSP 2018. |
+| Used mirror / checksum | Authors' site, downloaded 2026-12-13. SHA-256 in `scripts/download_datasets.sh`. |
+
+### UWF-ZeekData24 (P1 leakage demo only; rejected as the warm-up, D23)
+
+| | |
+|---|---|
+| What | Zeek connection logs from the University of West Florida with automated attacks, labelled with MITRE ATT&CK tactics and techniques. 1,916,757 records, 27 columns, in 7 weekly Parquet files (140 MB). |
+| Why rejected | Checked 2026-12-13 (P1 step 0b, `ml/scripts/p1_data_review/uwf_zeekdata24_check.py`). **Attacks and benign traffic come from different months:** every attack record is from 2024-02-28 – 2024-03-27, every benign record from 2024-10-31 – 2024-11-05. They're also different traffic: benign is 92% DNS, attacks are 93% one brute force (T1110) over SSL to port 4848. A depth-1 decision tree on Zeek's `history` field alone separates them at 97.5% (no IPs, ports or time). 18,144 rows carry the label "Duplicate". |
+| Use | A short demo of shortcut learning and dataset "design smells" in the P1 primer. |
+| Source | https://datasets.uwf.edu/data/UWF-ZeekData24/parquet/ (only the Parquet files are downloaded). |
 | License | CC BY 4.0 (stated on the datasets site). |
 | Cite | Elam, Mink, Bagui, Plenkers, Bagui. "Introducing UWF-ZeekData24: An Enterprise MITRE ATT&CK Labeled Network Attack Traffic Dataset for Machine Learning/AI." Data 10(5):59, 2025. doi:10.3390/data10050059 |
-| Used mirror / checksum | (fill in P1 step 0b) |
+| Used mirror / checksum | Downloaded 2026-12-13; no checksums published. SHA-256 in `scripts/download_datasets.sh`. |
 
 ### NSL-KDD (P1 reference run)
 
@@ -101,7 +113,7 @@ Counts marked "verify" come from papers or mirrors and must be re-counted after 
 
 | Dataset | Why not (for now) |
 |---|---|
-| CIC-IDS2017 / CSE-CIC-IDS2018 | Network flows, not app logs. The originals have serious flow-construction and labeling errors (Engelen et al. 2021 found that more than 25% of flows are artifacts). If ever used, take the corrected releases (Engelen/Liu et al. 2022; BCCC versions). |
+| CIC-IDS2017 / CSE-CIC-IDS2018 (originals) | The original releases have serious flow-construction and labelling errors (Engelen et al. 2021: more than 25% of flows are artefacts). We use the corrected CIC-IDS2017 instead (above, D23). The corrected CSE-CIC-IDS2018 is 9.7 GB: not needed. |
 | UNSW-NB15, NF-UNSW-NB15-v3 | Network flows (49 features; official split 175,341 / 82,332). The 2025 NetFlow v3 release (UQ, 53 features, 2.37M flows, 5.4% attacks, timestamps) was the runner-up for the P1 warm-up (D21). Known artefact: benign and attack traffic differ in TTL by design (Flood et al., "Bad Design Smells in Benchmark NIDS Datasets", EuroS&P 2024), so a model can score highly on TTL alone. |
 | WEB-IDS23 (Osnabrück, osnaData DOI 10.26249/FK2/MOCIY8) | Zeek flow features, not request logs. Useful as a **design reference**: Juice Shop + benign bots + sqlmap/Hydra/Selenium attacks, labels from generator logs (the same idea as our lab). |
 | Loghub (HDFS, BGL, ...) | System failure logs, not security attacks. |

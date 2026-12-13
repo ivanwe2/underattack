@@ -14,7 +14,7 @@ Outcome: (fill in at the end of the phase)
 | Plan step | What | Status |
 |---|---|---|
 | 0a | Data quality review and decisions | done (D21, D22) |
-| 0b | Download and inspect UWF-ZeekData24 | done: **fails** the quality check; corrected CIC-IDS2017 checked too (decision pending) |
+| 0b | Download and inspect UWF-ZeekData24 | done: **fails** the quality check; corrected CIC-IDS2017 chosen instead (D23) |
 | 0c | Request Biblio-US17 (Ivan) | requested 2026-12-13, waiting |
 | 0d | ModSecurity 30-day 2025 in the download script | done |
 | 1 | Concept primer | |
@@ -133,9 +133,23 @@ with ready-made tabular features) and for the main HTTP data.
 - Still for Ivan, when he opens the first notebook: install the **Jupyter** extension in VS Code *on
   ml-lab* (Extensions → Jupyter → "Install in SSH: ml-lab"), then pick `.venv` as the kernel.
 
+**Decision D23 (Ivan, option A of three).**
+- The warm-up uses the **corrected CIC-IDS2017**, with two splits:
+  - a random one, for the "99%" number;
+  - **by day**: train on Mon–Wed, test on Thu–Fri, so every test attack type is new to the model.
+- NSL-KDD stays as the reference run. UWF-ZeekData24 is kept only for a leakage demo in the primer.
+- Options B (NSL-KDD alone) and C (keep UWF-ZeekData24) were rejected.
+- Bookkeeping:
+  - The download script now includes the CIC-IDS2017 zip and UWF's 7 Parquet files. Neither source
+    publishes checksums, so their SHA-256 is our own record. 15 files verify.
+  - UWF's CSV subset and metrics files were deleted locally (not needed).
+  - The plan's P1 steps 3–4, `docs/datasets.md`, README and CLAUDE.md are updated.
+- Ivan asked what the notebook is and why it's needed: answered in the session (Jupyter notebooks vs
+  scripts). P1 uses a notebook, P3 moves training into `train.py`.
+
 ## Decisions
 
-- D21, D22 (step 0a).
+- D21, D22 (step 0a). D23 (after step 0b) supersedes D21.
 
 ## Concepts learned
 
