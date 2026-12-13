@@ -462,6 +462,25 @@ session.
   (cuBLAS 13.4, nvJitLink 13.5). CUDA's minor-version compatibility should let them run on a driver that
   supports at most 13.2. The GPU matmul in step 5 checks it.
 
+**Step 4d, GitHub Actions CI** (`.github/workflows/ci.yml`).
+- Newest releases on 2026-12-13: `actions/checkout` v7.0.1, `actions/setup-go` v7.1.0,
+  `astral-sh/setup-uv` v10.4.2, all on node24. Their `action.yml` files were read for the inputs used.
+  setup-uv has no floating major tag (`v10` gives 404), only exact versions.
+- Every action is pinned to the **full commit SHA** of its release tag, with the version in a comment. A
+  tag can be moved to other code (the tj-actions incident in March 2025 did exactly that to leak
+  secrets); a SHA can't.
+- Two independent jobs:
+  - `go`: `gofmt -l` must be empty, then `go vet ./...` and `go test ./...`. The Go version comes from
+    `go.mod`. Cache off, because setup-go keys it on `go.sum`, which doesn't exist until the first
+    dependency.
+  - `python`: uv 0.13.14 (same as ml-lab), working directory `ml`, cache keyed on `uv.lock`; then
+    `uv sync --locked --extra cpu` and `uv run --locked --extra cpu pytest`. Python 3.12 comes from
+    `ml/.python-version`.
+- Hardening: `permissions: contents: read`, `persist-credentials: false` on checkout (no token left in
+  `.git/config`), `timeout-minutes: 10`, and a newer push cancels an older run on the same branch.
+- Checked here: the YAML parses and has the expected jobs and steps (PyYAML, from `ml/.venv`). actionlint
+  and Dependabot went to the plan's parking lot.
+
 ## Decisions
 
 - D20: main working copy and Claude Code in ml-lab (step 3).

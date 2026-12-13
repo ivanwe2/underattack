@@ -1,0 +1,72 @@
+# CI: Go and Python checks, in two independent jobs.
+# Light on purpose: CPU wheels only, never the CUDA build (P0 step 4).
+# Actions are pinned to full commit SHAs (tags can be moved); the version is in the comment.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Least privilege: the jobs only read the repository.
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the older, still-running CI run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod # one place for the Go version
+          cache: false # keyed on go.sum, which doesn't exist until the first dependency
+
+      - name: gofmt
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "Files need gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go test
+        run: go test ./...
+
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: ml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.14" # same as ml-lab
+          working-directory: ml
+          cache-dependency-glob: uv.lock
+
+      # --locked: fail if uv.lock is out of date with pyproject.toml.
+      # --extra cpu: CPU wheels; without an extra, torch would come from PyPI as the CUDA build.
+      - name: uv sync
+        run: uv sync --locked --extra cpu
+
+      - name: pytest
+        run: uv run --locked --extra cpu pytest

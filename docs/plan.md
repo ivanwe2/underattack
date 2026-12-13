@@ -538,6 +538,9 @@ per-phase docs.
 - Alertmanager routing (for example a "P(attack) > 0.8 for 2 min" alert to Telegram).
 - An off-site copy of models and datasets in RustFS.
 - SR-BH CAPEC multi-label classification.
+- **Dependabot for GitHub Actions** (P0 step 4d): the actions are pinned to commit SHAs, which never
+  update by themselves; a small `.github/dependabot.yml` would open pull requests for new versions.
+- **actionlint** for the workflow files: catches expression and input mistakes that a YAML parse misses.
 
 ## 10. Risks
 
