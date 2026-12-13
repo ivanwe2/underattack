@@ -480,6 +480,20 @@ session.
   `.git/config`), `timeout-minutes: 10`, and a newer push cancels an older run on the same branch.
 - Checked here: the YAML parses and has the expected jobs and steps (PyYAML, from `ml/.venv`). actionlint
   and Dependabot went to the plan's parking lot.
+- **First run: green on the first try** (the push of the CI commit). Both jobs about 25 s, no annotations
+  or warnings. Go job: setup-go 9 s, vet 5 s, test 3 s. Python job: `uv sync` 4 s (cold, no cache yet),
+  pytest 12 s (first import of fastai and torch); setup-uv saved its cache afterwards. *My estimate of
+  2–3 min was far off: GitHub's runners download the CPU wheels very fast.* This also covers plan step 7
+  ("CI green").
+
+**Step 4e, `README.md` and `LICENSE`.**
+- Minimal README (the full one is a P9 task): one-line summary, CI badge, how it works (the two layers,
+  datasets, lab, live demo), phase status table, repo layout, quick start, scope and safety (attack tools
+  only against the project's own lab), course context, license.
+- Ivan chose the **MIT license** for the code (`LICENSE`, copyright 2026 Ivan Rusev). It matches GitHub's
+  MIT template (`api.github.com/licenses/mit`) except for one trailing empty line, so GitHub detects it.
+  The datasets keep their own licenses.
+- Checked: every relative link in the README points to an existing file; no homelab specifics.
 
 ## Decisions
 
