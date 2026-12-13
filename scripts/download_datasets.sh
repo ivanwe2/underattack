@@ -4,13 +4,13 @@
 #   scripts/download_datasets.sh            download what's missing, verify everything
 #   scripts/download_datasets.sh --verify   only verify files already on disk
 #
-# Run from anywhere; paths are relative to the repo root. About 490 MB in total.
+# Run from anywhere; paths are relative to the repo root. About 520 MB in total.
 # Sources, versions, licenses and citations: docs/datasets.md.
 #
-# Every URL is pinned (a Git commit or a fixed Dataverse file id), so a mirror can't change a file
+# Every URL is pinned (a Git commit, a fixed Dataverse file id or a Zenodo record), so a mirror can't change a file
 # without the checksum check failing. The SHA-256 values were recorded on 2026-12-13 after checking
-# each file against what its source publishes (Dataverse MD5, GitHub blob hashes) and against an
-# independent copy (P0 step 6).
+# each file against what its source publishes (Dataverse and Zenodo MD5, GitHub blob hashes) and,
+# where one exists, against an independent copy (P0 step 6, P1 step 0d).
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -19,6 +19,7 @@ raw="$repo_root/data/raw"
 NSL="https://raw.githubusercontent.com/Jehuty4949/NSL_KDD/27bbbdf5c5cccf9970b8b6037a0f19dc09c5a0a9"
 CSIC="https://raw.githubusercontent.com/msudol/Web-Application-Attack-Datasets/424c6e1c1951570473d9d6c0227eaaac6fdd6d02/OriginalDataSets/csic_2010"
 SRBH="https://dataverse.harvard.edu/api/access/datafile"
+MODSEC="https://zenodo.org/api/records/17178461/files"
 
 # path under data/raw | SHA-256 | URL
 files=(
@@ -28,6 +29,7 @@ files=(
   "csic2010/normalTrafficTest.txt|f05dfc312d5d14fd1ed8371de27a9e4deab3dc09265f5d7f9df2643df8385089|$CSIC/normalTrafficTest.txt"
   "csic2010/anomalousTrafficTest.txt|12fa4f0d496ceb859bb2652abf7f0f0ed8c59e1d9ce501b8a9a0ef38a625c046|$CSIC/anomalousTrafficTest.txt"
   "srbh2020/data_capec_multilabel.csv|9c73c90ce6564ae48b14f7179cd864d037a6a130ef69c68c1626ec5d7ce4a910|$SRBH/6319496"
+  "modsec-30day/owasp.zip|3c4c976f58cd2da61a543a237ede770529ceee59cdb09295a5998d420a8b30b8|$MODSEC/owasp.zip/content"
 )
 
 verify_only=false

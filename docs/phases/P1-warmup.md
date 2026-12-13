@@ -14,9 +14,9 @@ Outcome: (fill in at the end of the phase)
 | Plan step | What | Status |
 |---|---|---|
 | 0a | Data quality review and decisions | done (D21, D22) |
-| 0b | Download and inspect UWF-ZeekData24 | |
-| 0c | Request Biblio-US17 (Ivan) | |
-| 0d | ModSecurity 30-day 2025 in the download script | |
+| 0b | Download and inspect UWF-ZeekData24 | done: **fails** the quality check; corrected CIC-IDS2017 checked too (decision pending) |
+| 0c | Request Biblio-US17 (Ivan) | requested 2026-12-13, waiting |
+| 0d | ModSecurity 30-day 2025 in the download script | done |
 | 1 | Concept primer | |
 | 2 | Notebook setup | |
 | 3–6 | Notebook: load, split by time, random forest, `tabular_learner` (Ivan) | |
@@ -55,6 +55,59 @@ with ready-made tabular features) and for the main HTTP data.
   (request Biblio-US17, add ModSecurity 30-day, audit SR-BH in P3).
 - Plan changes: P1 estimate 1.25 → 1.5 sessions (step 0). The NSL-KDD reference run is the first thing to
   cut if P1 runs long. CLAUDE.md, README and `docs/datasets.md` updated to match.
+
+**Step 0c, Biblio-US17 request.** The repository's files return HTTP 401 without access. Ivan sent the
+"request a copy" form (2026-12-13). Approval is manual; P3 doesn't wait for it.
+
+**Step 0b, UWF-ZeekData24: it fails the quality check.**
+- Downloaded the full Parquet set (7 weekly files, 140 MB, 1,916,757 records, 27 columns), the CSV subset
+  per tactic (22 MB) and the dataset's own metrics files, from `datasets.uwf.edu/data/UWF-ZeekData24/`.
+- **The classes come from different months.** Every attack record is from 2024-02-28 to 2024-03-27; every
+  benign record is from 2024-10-31 to 2024-11-05. No week holds both. A time-based split is impossible,
+  and anything that changed between March and November separates the classes.
+- **The classes are different kinds of traffic.**
+  - Benign: 92% DNS (port 53), plus NTP and DHCP.
+  - Attacks: 93% one brute force (T1110, Credential Access) over SSL to port 4848.
+  - All 15 attack source IPs also appear in the benign data, so IPs alone don't give it away.
+- **Shortcut test** (`ml/scripts/p1_data_review/uwf_zeekdata24_check.py`), using behaviour-only columns
+  (no IPs, ports, ids or time):
+  - A **depth-1** decision tree reaches **97.5%** test accuracy on near-balanced classes (940,504 attack,
+    958,109 benign), using only Zeek's `history` field.
+  - Depth 3 reaches 98.2%.
+  - The model would learn "DNS or not DNS".
+- **Label quirks:** 18,144 rows have `label_binary` = "Duplicate" (connections copied so that one
+  connection can carry three tactics: Defense Evasion, Persistence and Privilege Escalation have
+  identical counts). 7,059 exact duplicate rows.
+- Verdict: useless as a baseline, but a perfect example of dataset "design smells" for the primer and
+  the discussion. D21 needs revising.
+- `pyarrow` was used only for the inspection (`uv run --with pyarrow`, a temporary overlay), not added to
+  the project.
+
+**Step 0b, fallback check: the corrected CIC-IDS2017** (Liu, Engelen et al., IEEE CNS 2022,
+`CICIDS2017_improved.zip`, 328 MB, a direct download from the authors' site).
+- 2,099,976 flows over five days, 91 columns (CICFlowMeter features). Monday is benign only; each of
+  Tuesday–Friday holds benign traffic plus that day's attacks.
+- 11,979 flows labelled "Attempted" were relabelled benign, as the authors advise. Attack share after
+  that: 24.1%. After the authors' corrections only 104 flows are web attacks (73 brute force, 18 XSS,
+  13 SQL injection).
+- 385,121 exact duplicate feature rows (18%).
+- Attacks come from 7 source IPs.
+- **Shortcut test** (`ml/scripts/p1_data_review/cicids2017_improved_check.py`), no IPs, ports or time:
+  - A depth-1 tree reaches 91.0% balanced accuracy (on `RST Flag Count`).
+  - A **depth-3 tree reaches 98.5%**.
+  - One attack type against benign at a time, a depth-3 tree catches 99–100% of every type with large
+    enough counts, at a false-positive rate of at most 0.4%.
+- What this shows: the trouble with network-flow benchmarks isn't only age. Lab-generated attacks (floods,
+  scans, brute force) really do look different, so a **random split** gives about 99% for almost any
+  model. A meaningful warm-up result needs a split that holds out **attack types the model has not seen**
+  (for example train Mon–Wed, test Thu–Fri), which is what the official NSL-KDD test file already does.
+  That is the same question our headline result asks (D3).
+
+**Step 0d, ModSecurity 30-day 2025 added to the download script.** `owasp.zip` from Zenodo record 17178461.
+- MD5 matched Zenodo's (`95b7a823…`); SHA-256 recorded. `--verify` passes for all 7 files.
+- Format: ModSecurity serial audit logs, one per day for 30 days.
+- 151,845 transactions, not the paper's 147,205 (reason unknown; check in P3). 6% of the URIs have a
+  query string.
 
 ## Decisions
 

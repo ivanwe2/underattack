@@ -80,10 +80,12 @@ Counts marked "verify" come from papers or mirrors and must be re-counted after 
 |---|---|
 | What | 147,205 malicious HTTP requests blocked by ModSecurity 2.9.3 with OWASP CRS 3.2.3 on a production web server, 27 Jul – 25 Aug 2025: SQL injection, XSS, local file inclusion, scanner probes, malformed and evasive input. Anonymized; keeps method, URI, triggered rule IDs, headers and user agent. |
 | Use | Attacks only, no benign traffic: a modern recall test for the model trained on public data (P3). Labels come from the WAF itself, so it measures "does the model catch what CRS blocks", not ground truth. |
+| Format | ModSecurity **serial audit log**, one `modsec_audit.anon.log` per day (30 folders, 398 MB unpacked). Each transaction has sections `A` (timestamp, anonymized IPs), `B` (request line + headers), `F` (response), `H` (matched rules), `Z` (end); some also `C`/`E`/`I`/`J`. The P3 parser needs to read section B. |
+| Counts | Counted 2026-12-13: **151,845 transactions** (A and Z sections match), not the paper's 147,205 (reason unknown; check in P3). Methods: 127,567 GET, 14,484 POST, then HEAD, PROPFIND, PUT, OPTIONS, DELETE, CONNECT (with a strict 8-hex-digit transaction id pattern: 142,705 request lines). 6% of URIs have a query string: most attacks here are in the path. |
 | Source | Zenodo record 17178461 (`owasp.zip`, 29,524,147 B, MD5 `95b7a8237abc163d8ca31e49f7318efd`). |
 | License | CC BY 4.0 |
 | Cite | Lucz, Forstner. "A Thirty-Day Dataset of Malicious HTTP Requests Blocked by OWASP ModSecurity on a Production Web Server." Data 10(11):186, 2025. doi:10.3390/data10110186 |
-| Used mirror / checksum | (fill in P1 step 0d) |
+| Used mirror / checksum | Zenodo, downloaded 2026-12-13; MD5 matched Zenodo's. SHA-256 in `scripts/download_datasets.sh`. |
 
 ### Lab dataset (P5, ours)
 
