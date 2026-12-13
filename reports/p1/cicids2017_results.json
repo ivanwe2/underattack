@@ -245,6 +245,7 @@
  ],
  "stability": [
   {
+   "model": "neural net",
    "transform": "none (fastai default)",
    "seed": 1,
    "DDoS recall": 0.9963003447406037,
@@ -253,6 +254,7 @@
    "FPR at 95% recall": 0.8997259076825296
   },
   {
+   "model": "neural net",
    "transform": "none (fastai default)",
    "seed": 2,
    "DDoS recall": 0.996888926259144,
@@ -261,6 +263,7 @@
    "FPR at 95% recall": 0.8738877413204099
   },
   {
+   "model": "neural net",
    "transform": "none (fastai default)",
    "seed": 3,
    "DDoS recall": 0.9969835197174809,
@@ -269,6 +272,7 @@
    "FPR at 95% recall": 0.5932668626360531
   },
   {
+   "model": "neural net",
    "transform": "signed log",
    "seed": 1,
    "DDoS recall": 0.8700180778609266,
@@ -277,6 +281,7 @@
    "FPR at 95% recall": 0.9247656312068007
   },
   {
+   "model": "neural net",
    "transform": "signed log",
    "seed": 2,
    "DDoS recall": 0.8423127049524931,
@@ -285,12 +290,318 @@
    "FPR at 95% recall": 0.9850599825216493
   },
   {
+   "model": "neural net",
    "transform": "signed log",
    "seed": 3,
    "DDoS recall": 0.8827881947363996,
    "recall": 0.8097948569777521,
    "PR-AUC": 0.9413392321550456,
    "FPR at 95% recall": 0.913154445062366
+  },
+  {
+   "model": "random forest",
+   "transform": "none",
+   "seed": 1,
+   "DDoS recall": 0.9972147481711932,
+   "recall": 0.91460078975248,
+   "PR-AUC": 0.9757097445977503,
+   "FPR at 95% recall": 0.01613172320648288
+  },
+  {
+   "model": "random forest",
+   "transform": "none",
+   "seed": 2,
+   "DDoS recall": 0.9953438997729757,
+   "recall": 0.9128864490031783,
+   "PR-AUC": 0.9615790884540272,
+   "FPR at 95% recall": 0.014562643997775482
+  },
+  {
+   "model": "random forest",
+   "transform": "none",
+   "seed": 3,
+   "DDoS recall": 0.9967102497267301,
+   "recall": 0.9141481267456419,
+   "PR-AUC": 0.988988503475996,
+   "FPR at 95% recall": 0.006828473822197505
+  }
+ ],
+ "port_seeds": [
+  {
+   "model": "random forest",
+   "seed": 1,
+   "PR-AUC": 0.9658948431827006,
+   "FPR at 95% recall": 0.017212203066656075
+  },
+  {
+   "model": "neural net",
+   "seed": 1,
+   "PR-AUC": 0.9544065544633462,
+   "FPR at 95% recall": 0.3812425518391992
+  },
+  {
+   "model": "random forest",
+   "seed": 2,
+   "PR-AUC": 0.9610101787627516,
+   "FPR at 95% recall": 0.013253753873043617
+  },
+  {
+   "model": "neural net",
+   "seed": 2,
+   "PR-AUC": 0.9471676199195332,
+   "FPR at 95% recall": 0.8547052514499086
+  },
+  {
+   "model": "random forest",
+   "seed": 3,
+   "PR-AUC": 0.9880899187026733,
+   "FPR at 95% recall": 0.006961547628505601
+  },
+  {
+   "model": "neural net",
+   "seed": 3,
+   "PR-AUC": 0.944833530979007,
+   "FPR at 95% recall": 0.9454913799952331
+  }
+ ],
+ "capacity": [
+  {
+   "network": "default",
+   "weights": 39228,
+   "epochs": 3,
+   "split": "by-day",
+   "seed": 1,
+   "fit seconds": 3.4486296079994645,
+   "F1": 0.95644048809159,
+   "PR-AUC": 0.9444556954025931,
+   "FPR at 95% recall": 0.8997259076825296,
+   "DDoS caught": 0.9963003447406037,
+   "other unseen caught": 0.04639650011512779
+  },
+  {
+   "network": "default",
+   "weights": 39228,
+   "epochs": 3,
+   "split": "by-day",
+   "seed": 2,
+   "fit seconds": 3.4005984440009343,
+   "F1": 0.9541828769358199,
+   "PR-AUC": 0.9434437895311367,
+   "FPR at 95% recall": 0.8738877413204099,
+   "DDoS caught": 0.996888926259144,
+   "other unseen caught": 0.021989408243149898
+  },
+  {
+   "network": "default",
+   "weights": 39228,
+   "epochs": 3,
+   "split": "by-day",
+   "seed": 3,
+   "fit seconds": 3.397302460998617,
+   "F1": 0.9552590030068685,
+   "PR-AUC": 0.950060938595375,
+   "FPR at 95% recall": 0.5932668626360531,
+   "DDoS caught": 0.9969835197174809,
+   "other unseen caught": 0.01531199631591066
+  },
+  {
+   "network": "default",
+   "weights": 39439,
+   "epochs": 3,
+   "split": "random",
+   "seed": 1,
+   "fit seconds": 4.16013082399877,
+   "F1": 0.9986180748719947,
+   "PR-AUC": 0.9997961764294588,
+   "FPR at 95% recall": 1.0470875260463023e-05
+  },
+  {
+   "network": "default",
+   "weights": 39228,
+   "epochs": 10,
+   "split": "by-day",
+   "seed": 1,
+   "fit seconds": 11.350318173001142,
+   "F1": 0.9494199629828164,
+   "PR-AUC": 0.9436374684537492,
+   "FPR at 95% recall": 0.8971458647811233,
+   "DDoS caught": 0.9855902631800219,
+   "other unseen caught": 0.011397651393046281
+  },
+  {
+   "network": "default",
+   "weights": 39228,
+   "epochs": 10,
+   "split": "by-day",
+   "seed": 2,
+   "fit seconds": 11.457026784002664,
+   "F1": 0.9461447910535609,
+   "PR-AUC": 0.9429741795837291,
+   "FPR at 95% recall": 0.8090986732342893,
+   "DDoS caught": 0.9788110653325486,
+   "other unseen caught": 0.0123186737278379
+  },
+  {
+   "network": "default",
+   "weights": 39228,
+   "epochs": 10,
+   "split": "by-day",
+   "seed": 3,
+   "fit seconds": 11.597273198000039,
+   "F1": 0.9520032694083279,
+   "PR-AUC": 0.9407110629086839,
+   "FPR at 95% recall": 0.9002303964407722,
+   "DDoS caught": 0.9906667787774321,
+   "other unseen caught": 0.010131245682707806
+  },
+  {
+   "network": "default",
+   "weights": 39439,
+   "epochs": 10,
+   "split": "random",
+   "seed": 1,
+   "fit seconds": 13.968333467000775,
+   "F1": 0.9990531727561521,
+   "PR-AUC": 0.999916156158555,
+   "FPR at 95% recall": 0.0
+  },
+  {
+   "network": "15x",
+   "weights": 595228,
+   "epochs": 10,
+   "split": "by-day",
+   "seed": 1,
+   "fit seconds": 13.35898224900302,
+   "F1": 0.9503591961281588,
+   "PR-AUC": 0.9439252356897602,
+   "FPR at 95% recall": 0.788194168586637,
+   "DDoS caught": 0.9873770285041621,
+   "other unseen caught": 0.013239696062629518
+  },
+  {
+   "network": "15x",
+   "weights": 595228,
+   "epochs": 10,
+   "split": "by-day",
+   "seed": 2,
+   "fit seconds": 13.297076806997211,
+   "F1": 0.9530688468071594,
+   "PR-AUC": 0.9407688484608887,
+   "FPR at 95% recall": 0.8619607531580202,
+   "DDoS caught": 0.9927583452451022,
+   "other unseen caught": 0.010131245682707806
+  },
+  {
+   "network": "15x",
+   "weights": 595228,
+   "epochs": 10,
+   "split": "by-day",
+   "seed": 3,
+   "fit seconds": 13.233001847998821,
+   "F1": 0.9538322086816396,
+   "PR-AUC": 0.9432302385076116,
+   "FPR at 95% recall": 0.8880233574322713,
+   "DDoS caught": 0.994376944421088,
+   "other unseen caught": 0.011167395809348377
+  },
+  {
+   "network": "15x",
+   "weights": 596239,
+   "epochs": 10,
+   "split": "random",
+   "seed": 1,
+   "fit seconds": 16.24992996400033,
+   "F1": 0.9990532900383108,
+   "PR-AUC": 0.9999422372573186,
+   "FPR at 95% recall": 0.0
+  },
+  {
+   "network": "200x",
+   "weights": 8380228,
+   "epochs": 10,
+   "split": "by-day",
+   "seed": 1,
+   "fit seconds": 62.05753481799911,
+   "F1": 0.9507017712210668,
+   "PR-AUC": 0.9444543319036505,
+   "FPR at 95% recall": 0.7421685071899579,
+   "DDoS caught": 0.988186328092155,
+   "other unseen caught": 0.011397651393046281
+  },
+  {
+   "network": "200x",
+   "weights": 8380228,
+   "epochs": 10,
+   "split": "by-day",
+   "seed": 2,
+   "fit seconds": 62.061429718,
+   "F1": 0.9546047101576931,
+   "PR-AUC": 0.9367287286141581,
+   "FPR at 95% recall": 0.8629657583220783,
+   "DDoS caught": 0.995690742453544,
+   "other unseen caught": 0.010937140225650472
+  },
+  {
+   "network": "200x",
+   "weights": 8380228,
+   "epochs": 10,
+   "split": "by-day",
+   "seed": 3,
+   "fit seconds": 62.05541750900011,
+   "F1": 0.9536445189919962,
+   "PR-AUC": 0.9451792731552069,
+   "FPR at 95% recall": 0.744152697227298,
+   "DDoS caught": 0.9939460186664425,
+   "other unseen caught": 0.011052268017499424
+  },
+  {
+   "network": "200x",
+   "weights": 8384239,
+   "epochs": 10,
+   "split": "random",
+   "seed": 1,
+   "fit seconds": 75.64862980199905,
+   "F1": 0.9991417220418167,
+   "PR-AUC": 0.9999349035615852,
+   "FPR at 95% recall": 3.490291753487674e-06
+  }
+ ],
+ "timing": [
+  {
+   "network": "default [200, 100]",
+   "batch size": 1024,
+   "device": "cuda",
+   "seconds per epoch": 2.7
+  },
+  {
+   "network": "default [200, 100]",
+   "batch size": 4096,
+   "device": "cuda",
+   "seconds per epoch": 1.1
+  },
+  {
+   "network": "default [200, 100]",
+   "batch size": 1024,
+   "device": "cpu",
+   "seconds per epoch": 3.1
+  },
+  {
+   "network": "default [200, 100]",
+   "batch size": 4096,
+   "device": "cpu",
+   "seconds per epoch": 2.0
+  },
+  {
+   "network": "200x [4000, 2000]",
+   "batch size": 4096,
+   "device": "cuda",
+   "seconds per epoch": 6.2
+  },
+  {
+   "network": "200x [4000, 2000]",
+   "batch size": 4096,
+   "device": "cpu",
+   "seconds per epoch": 66.6
   }
  ]
 }

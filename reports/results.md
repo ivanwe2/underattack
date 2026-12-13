@@ -5,7 +5,8 @@ Numbers come from code in the repo; each section names the notebook or script an
 ## P1: fastai warm-up on the corrected CIC-IDS2017 (D23)
 
 Source: `ml/notebooks/01_warmup.ipynb` → `reports/p1/cicids2017_results.json`.
-- **Setup:** seed 0, deterministic GPU mode (L7); two full runs gave identical results.
+- **Setup:** seed 0 unless a table says otherwise, deterministic GPU mode (L7); repeated full runs give
+  identical results (only the timings differ).
 - **Versions:** pandas 3.1.2, scikit-learn 1.10.0, fastai 2.8.12, torch 2.15.0+cu132.
 - **Data:** 1,714,955 flows after cleaning (from 2,099,976; 385,016 duplicates removed).
 - **Splits:**
@@ -13,6 +14,7 @@ Source: `ml/notebooks/01_warmup.ipynb` → `reports/p1/cicids2017_results.json`.
   - *by-day*: train and valid from Mon–Wed, test Thu–Fri, so every test attack type is unseen in training.
 - **Models:** random forest with 100 trees and `max_samples=200_000`; fastai `tabular_learner` with layers
   [200, 100], batch size 4096, 3 epochs of `fit_one_cycle` at lr 1e-03 (from `lr_find`).
+  Section 5d also tries layers [1000, 500] and [4000, 2000], and 10 epochs.
 
 ### Headline metrics (test part of each split, threshold 0.5)
 
@@ -43,26 +45,54 @@ Recall for attack types; for BENIGN, the false-positive rate.
 | Web Attack - XSS | 18 | 0.000 | 0.000 | 0.000 | 0.000 |
 | Web Attack - SQL Injection | 13 | 0.000 | 0.077 | 0.000 | 0.077 |
 
-### Stability of the neural net on the by-day split (seeds 1–3)
+### Stability over seeds (by-day split, seeds 1–3; section 5c)
 
-| Preprocessing | Seed | DDoS recall | Recall | PR-AUC | FPR at 95% recall |
+| Model | Preprocessing | Seed | DDoS recall | Recall | PR-AUC | FPR at 95% recall |
+|---|---|---|---|---|---|---|
+| neural net | none (fastai default) | 1 | 0.996 | 0.917 | 0.944 | 0.900 |
+| neural net | none (fastai default) | 2 | 0.997 | 0.915 | 0.943 | 0.874 |
+| neural net | none (fastai default) | 3 | 0.997 | 0.915 | 0.950 | 0.593 |
+| neural net | signed log | 1 | 0.870 | 0.799 | 0.950 | 0.925 |
+| neural net | signed log | 2 | 0.842 | 0.774 | 0.936 | 0.985 |
+| neural net | signed log | 3 | 0.883 | 0.810 | 0.941 | 0.913 |
+| random forest | none | 1 | 0.997 | 0.915 | 0.976 | 0.016 |
+| random forest | none | 2 | 0.995 | 0.913 | 0.962 | 0.015 |
+| random forest | none | 3 | 0.997 | 0.914 | 0.989 | 0.007 |
+
+### Network size and training length (by-day split, seeds 1–3; section 5d)
+
+Each cell gives the lowest and highest value over the three seeds; the last column is one run on the random split.
+"Other unseen caught" is the share of the 8,686 unseen attack rows other than DDoS flagged at 0.5.
+
+| Network | Weights | Epochs | Seconds to train (GPU) | F1 | DDoS caught | Other unseen caught | PR-AUC | FPR at 95% recall | Random split F1 |
+|---|---|---|---|---|---|---|---|---|---|
+| default [200, 100] | 39,228 | 3 | 3.4 | 0.954–0.956 | 0.996–0.997 | 0.015–0.046 | 0.943–0.950 | 0.593–0.900 | 0.9986 |
+| default [200, 100] | 39,228 | 10 | 11.5 | 0.946–0.952 | 0.979–0.991 | 0.010–0.012 | 0.941–0.944 | 0.809–0.900 | 0.9991 |
+| 15× [1000, 500] | 595,228 | 10 | 13.3 | 0.950–0.954 | 0.987–0.994 | 0.010–0.013 | 0.941–0.944 | 0.788–0.888 | 0.9991 |
+| 200× [4000, 2000] | 8,380,228 | 10 | 62.1 | 0.951–0.955 | 0.988–0.996 | 0.011–0.011 | 0.937–0.945 | 0.742–0.863 | 0.9991 |
+
+### `Dst Port` over seeds 1–3 (by-day split; section 6)
+
+| Model | Seed | PR-AUC without port | PR-AUC with port | FPR at 95% recall without | FPR at 95% recall with |
 |---|---|---|---|---|---|
-| none (fastai default) | 1 | 0.996 | 0.917 | 0.944 | 0.900 |
-| none (fastai default) | 2 | 0.997 | 0.915 | 0.943 | 0.874 |
-| none (fastai default) | 3 | 0.997 | 0.915 | 0.950 | 0.593 |
-| signed log | 1 | 0.870 | 0.799 | 0.950 | 0.925 |
-| signed log | 2 | 0.842 | 0.774 | 0.936 | 0.985 |
-| signed log | 3 | 0.883 | 0.810 | 0.941 | 0.913 |
+| neural net | 1 | 0.944 | 0.954 | 0.900 | 0.381 |
+| neural net | 2 | 0.943 | 0.947 | 0.874 | 0.855 |
+| neural net | 3 | 0.950 | 0.945 | 0.593 | 0.945 |
+| random forest | 1 | 0.976 | 0.966 | 0.016 | 0.017 |
+| random forest | 2 | 0.962 | 0.961 | 0.015 | 0.013 |
+| random forest | 3 | 0.989 | 0.988 | 0.007 | 0.007 |
 
-### Training time, one epoch on the by-day split (996,880 training rows, 39,228 weights)
+### Training time, one epoch on the by-day split (996,880 training rows; section 8)
 
-| Batch size | CPU (8 threads) | GPU (RTX 5060 Ti) |
-|---|---|---|
-| 1024 | 3.2 s | 2.7 s |
-| 4096 | 2.0 s | 1.1 s |
+| Network | Batch size | CPU (8 threads) | GPU (RTX 5060 Ti) | GPU speedup |
+|---|---|---|---|---|
+| default [200, 100], 39,228 weights | 1024 | 3.1 s | 2.7 s | 1.1× |
+| default [200, 100], 39,228 weights | 4096 | 2.0 s | 1.1 s | 1.8× |
+| 200× [4000, 2000], 8.4 million weights | 4096 | 66.6 s | 6.2 s | 10.7× |
 
-Measured in section 8 of the notebook, the committed run. Over three full runs: CPU 2.9–3.2 s and 1.8–2.5 s,
-GPU 2.6–2.7 s and 1.1 s.
+From the committed run. Over earlier runs the default network took 2.9–3.2 s and 1.8–2.5 s on the CPU, and
+2.6–2.7 s and 1.1 s on the GPU; the 200× network took 71.7 s on the CPU in a run that overlapped with another
+notebook (L9).
 
 ### Findings
 
@@ -73,14 +103,17 @@ GPU 2.6–2.7 s and 1.1 s.
      92% of the attack rows in the test.
    - Every other unseen type is caught at 0–8%: port scans, botnet, web attacks, infiltration.
    - Results must be reported per attack type.
-3. **The random forest ranks unseen attacks better than the net.**
-   - FPR at 95% recall: 0.016 for the forest vs 0.3–0.9 for the net, depending on the seed.
-   - The net puts its scores for unseen attacks almost exactly on top of benign traffic.
-4. **Threshold-based numbers on unseen attacks are fragile.** A log transform moves DDoS recall from 0.997
-   to 0.84–0.88, while PR-AUC barely moves (0.936–0.951).
-5. **`Dst Port` improves the ranking but not the 0.5 decisions.**
-   - PR-AUC: 0.969 → 0.987 for the forest. FPR at 95% recall: 0.33 → 0.09 for the net.
-   - The port embedding learned "ports attacked in training" (80, 21, 22 close together) against "benign
-     infrastructure" (443 next to 88, 389, 445): a lab shortcut, not knowledge about services.
-6. **The GPU is only 1.1–2.3× faster than the CPU for this net.** With about 40,000 weights, per-batch overhead
-   dominates.
+3. **The random forest ranks unseen attacks far better than the net, for every seed.** FPR at 95% recall:
+   0.007–0.016 for the forest against 0.33–0.90 for the net (seeds 0–3). The net scores the unseen attacks
+   other than DDoS no higher than a large share of benign traffic.
+4. **Threshold-based numbers on unseen attacks are fragile.** A log transform moves the net's DDoS recall from
+   0.997 to 0.84–0.88, while PR-AUC barely moves (0.936–0.950).
+5. **A bigger network, or longer training, doesn't help on unseen attacks.** Up to 200× the weights and 10
+   epochs: random-split F1 0.9986 → 0.9991, while the unseen non-DDoS attacks caught fall from 1.5–4.6% to
+   about 1%. What's missing is information in the training data, not capacity.
+6. **`Dst Port` gives no reliable gain.** With seed 0 it seemed to improve the ranking (forest PR-AUC 0.969 →
+   0.987, net FPR at 95% recall 0.33 → 0.09); over seeds 1–3 the forest is unchanged and the net goes either
+   way. The port embedding learned "ports attacked in training" (80, 21, 22 close together) against "benign
+   infrastructure" (443 next to 88, 389, 445): a lab shortcut, not knowledge about services.
+7. **The GPU pays off only for big networks:** 1.1–1.8× for the default 39,228 weights, where per-batch
+   overhead dominates, and about 11× for 8.4 million weights.
