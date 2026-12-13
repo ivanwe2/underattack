@@ -50,8 +50,8 @@ but caught at the window level."
 ## 3. Scope
 
 **In:**
-- fastai warm-up on the corrected CIC-IDS2017 (split by day, unseen attack types in test), with an NSL-KDD
-  reference run (D23)
+- fastai warm-up on the corrected CIC-IDS2017 (split by day, unseen attack types in test) (D23; the NSL-KDD
+  reference run was cut, D24)
 - Go featurizer
 - Public-data training and evaluation
 - Juice Shop lab
@@ -86,7 +86,7 @@ Total: about 14 sessions.
 | # | Phase | Est. sessions (incl. docs) | Tier | Status | Actual |
 |---|---|---|---|---|---|
 | P0 | Setup: ml-lab, repo, GPU check, downloads | 1.25 | Must | ☑ | 2 (12–13 Dec) |
-| P1 | fastai warm-up on corrected CIC-IDS2017 (+ NSL-KDD reference) | 1.5 | Must (cut 4) | ☐ | |
+| P1 | fastai warm-up on corrected CIC-IDS2017 (NSL-KDD reference cut, D24) | 1.5 | Must (cut 4) | ☐ | |
 | P2 | Go featurizer + dataset parsers | 2.25 | Must | ☐ | |
 | P3 | Train and evaluate on public data | 1.75 | Must | ☐ | |
 | P4 | Lab target on k3s (Juice Shop, Traefik JSON logs) | 0.75 | Must | ☐ | |
@@ -169,7 +169,7 @@ re-usable for the January GPU-node work).
 
 **Goal:** learn the fastai tabular workflow on modern, real data, with honest evaluation, and get baseline
 numbers to cite. Data choice: D23 (the corrected CIC-IDS2017, split by day so the test holds unseen attack
-types; NSL-KDD as a reference run; it supersedes D21, which picked UWF-ZeekData24). Step 0 was added on
+types; NSL-KDD as a reference run, later cut by D24; it supersedes D21, which picked UWF-ZeekData24). Step 0 was added on
 2026-12-13 at Ivan's request: check data quality before training.
 
 **Step 0: data quality review (about 0.25 session)**
@@ -229,14 +229,14 @@ from P2 on stays "Ivan writes".
    a confusion matrix per tactic. Random forest vs neural net.
 8. **[Together] Training time on CPU vs GPU, measured** (unload the LLM container's model first). The
    prediction to test: a small tabular net gains little from the GPU.
-9. **[Together] NSL-KDD reference run:** the same notebook steps on KDDTrain+ / KDDTest+ (the official test
+9. **Cut on 2026-12-13 (D24).** ~~**[Together] NSL-KDD reference run:**~~ the same notebook steps on KDDTrain+ / KDDTest+ (the official test
    file, no random split).
    - Map attack names to binary and to 5 classes (normal, DoS, Probe, R2L, U2R).
    - Drop the difficulty column.
    - Explain why R2L/U2R are weak: few training examples, and KDDTest+ contains attack types that are
      absent from training.
 
-   Cut first if P1 runs long.
+   Cut first if P1 runs long. Cut: its lessons are covered by the by-day split (D24).
 
 **Discussion topics:**
 - why accuracy misleads on imbalanced data
@@ -244,9 +244,8 @@ from P2 on stays "Ivan writes".
 - random vs time-based splits
 - why simulated data (NSL-KDD) scores too well, and what the KDD'99 duplicate problem was
 
-**Done when:** `reports/results.md` has the CIC-IDS2017 table for both splits (and the NSL-KDD reference
-numbers), and
-the notebook runs top to bottom.
+**Done when:** `reports/results.md` has the CIC-IDS2017 table for both splits, and the notebook runs top to
+bottom. (The NSL-KDD reference numbers were dropped with step 9, D24.)
 
 **Document:** `docs/phases/P1-warmup.md`. "Concepts learned" matters most here (fastai vocabulary).
 
@@ -571,7 +570,8 @@ predictions for the same rows.
 1. The Grafana panel and dashboard. Metrics stay; check them in the Prometheus UI.
 2. Model service in the cluster. Run it in ml-lab and point the tailer at it.
 3. Live mode of the tailer. Replay mode only, which is still Go and still yields window results.
-4. The P1 warm-up (first the NSL-KDD reference run, then CIC-IDS2017). Learn fastai directly on the HTTP
+4. The P1 warm-up (first the NSL-KDD reference run, then CIC-IDS2017). *The NSL-KDD half was applied on
+   2026-12-13 (D24).* Learn fastai directly on the HTTP
    features.
 
 **Never cut:** the Go featurizer, the Go traffic generator, the lab dataset, P6 (headline result), and the

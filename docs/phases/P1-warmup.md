@@ -21,7 +21,7 @@ Outcome: (fill in at the end of the phase)
 | 2 | Notebook setup | done (L6) |
 | 3–6 | Notebook: load and clean, splits, random forest, `tabular_learner`, `Dst Port` experiment (together) | written and run by Claude; Ivan's walkthrough pending |
 | 7–8 | Evaluation; CPU vs GPU timing | done in the notebook; `reports/results.md` drafted; walkthrough pending |
-| 9 | NSL-KDD reference run | |
+| 9 | NSL-KDD reference run | **cut** (D24) |
 
 ## Running log
 
@@ -273,6 +273,7 @@ detail later", while he was away for about an hour).
 ## Decisions
 
 - D21, D22 (step 0a). D23 (after step 0b) supersedes D21.
+- D24: step 9, the NSL-KDD reference run, is cut; the by-day split already covers its lessons.
 
 ## Concepts learned
 

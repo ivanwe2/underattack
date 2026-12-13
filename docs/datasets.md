@@ -35,12 +35,12 @@ Counts marked "verify" come from papers or mirrors and must be re-counted after 
 | Cite | Elam, Mink, Bagui, Plenkers, Bagui. "Introducing UWF-ZeekData24: An Enterprise MITRE ATT&CK Labeled Network Attack Traffic Dataset for Machine Learning/AI." Data 10(5):59, 2025. doi:10.3390/data10050059 |
 | Used mirror / checksum | Downloaded 2026-12-13; no checksums published. SHA-256 in `scripts/download_datasets.sh`. |
 
-### NSL-KDD (P1 reference run)
+### NSL-KDD (P1 reference run, cut by D24)
 
 | | |
 |---|---|
 | What | Network connection records derived from the 1998 DARPA data; a cleaned revision of KDD Cup 1999 with the duplicate records removed. 41 features + label + difficulty level. |
-| Use | Reference run in P1 (D21): the same notebook as the UWF-ZeekData24 warm-up, for comparison with the many papers that report NSL-KDD numbers. The professor mentioned it as an example. Not part of the main pipeline (network connections, not HTTP). Weak as a benchmark: simulated 1998 traffic. |
+| Use | **Not used: the reference run was cut (D24)**; the files stay in the download script for a later comparison. Planned as: reference run in P1 (D21): the same notebook as the UWF-ZeekData24 warm-up, for comparison with the many papers that report NSL-KDD numbers. The professor mentioned it as an example. Not part of the main pipeline (network connections, not HTTP). Weak as a benchmark: simulated 1998 traffic. |
 | Files | `KDDTrain+.txt`, `KDDTest+.txt` (official split; use it, don't re-split). **125,973 train / 22,544 test lines, 43 comma-separated fields each** (counted 2026-12-13). KDDTest+ contains attack types that are absent from training. |
 | Source | The official UNB/CIC page currently says the dataset is unavailable. **Used:** GitHub mirror `Jehuty4949/NSL_KDD`, pinned to commit `27bbbdf` (2015-07-30). Its files are byte-identical to the ones inside the original UNB archive it also holds (`Original NSL KDD Zip.zip`, files dated 2015-02-26) and to an independent mirror (`jmnwong/NSL-KDD-Dataset`, 2016; same Git blob hashes). **Not used:** Zenodo record 17424143 is a reworked copy (tab-separated, label already binary "Attack", no difficulty column; 14.7 MB instead of 19.1 MB); Hugging Face `Mireu-Lab/NSL-KDD` (split sizes differ). |
 | Labels | Map to binary and to 5 classes: normal, DoS, Probe, R2L, U2R. |
