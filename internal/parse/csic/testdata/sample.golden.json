@@ -1,0 +1,86 @@
+[
+  {
+    "Time": "0001-01-01T00:00:00Z",
+    "Client": "",
+    "Method": "GET",
+    "Path": "/shop/index.jsp",
+    "Query": "",
+    "Status": 0,
+    "HasBody": false,
+    "Label": "attack",
+    "AttackType": "",
+    "Source": "csic-sample"
+  },
+  {
+    "Time": "0001-01-01T00:00:00Z",
+    "Client": "",
+    "Method": "GET",
+    "Path": "/shop/catalog/item.jsp",
+    "Query": "id=7&lang=en",
+    "Status": 0,
+    "HasBody": false,
+    "Label": "attack",
+    "AttackType": "",
+    "Source": "csic-sample"
+  },
+  {
+    "Time": "0001-01-01T00:00:00Z",
+    "Client": "",
+    "Method": "GET",
+    "Path": "/shop/catalog/item.jsp",
+    "Query": "id=7%27%20OR%20%271%27%3D%271&lang=en",
+    "Status": 0,
+    "HasBody": false,
+    "Label": "attack",
+    "AttackType": "",
+    "Source": "csic-sample"
+  },
+  {
+    "Time": "0001-01-01T00:00:00Z",
+    "Client": "",
+    "Method": "GET",
+    "Path": "/shop/search.jsp",
+    "Query": "q=%3Cscript%3Ealert%281%29%3C%2Fscript%3E",
+    "Status": 0,
+    "HasBody": false,
+    "Label": "attack",
+    "AttackType": "",
+    "Source": "csic-sample"
+  },
+  {
+    "Time": "0001-01-01T00:00:00Z",
+    "Client": "",
+    "Method": "POST",
+    "Path": "/shop/cart/add.jsp",
+    "Query": "",
+    "Status": 0,
+    "HasBody": true,
+    "Label": "attack",
+    "AttackType": "",
+    "Source": "csic-sample"
+  },
+  {
+    "Time": "0001-01-01T00:00:00Z",
+    "Client": "",
+    "Method": "PUT",
+    "Path": "/shop/account/profile.jsp",
+    "Query": "",
+    "Status": 0,
+    "HasBody": true,
+    "Label": "attack",
+    "AttackType": "",
+    "Source": "csic-sample"
+  },
+  {
+    "Time": "0001-01-01T00:00:00Z",
+    "Client": "",
+    "Method": "GET",
+    "Path": "/shop/../../etc/passwd",
+    "Query": "",
+    "Status": 0,
+    "HasBody": false,
+    "Label": "attack",
+    "AttackType": "",
+    "Source": "csic-sample"
+  }
+]

@@ -349,7 +349,7 @@ Commits: schema + interface; CSIC; SR-BH + Traefik + real-file check.
 |---|---|---|
 | 1 | Primer, part 1 | done |
 | 2 | `internal/schema` (Ivan) | done |
-| 3 | Parsers: CSIC (Ivan), SR-BH and Traefik stub (Claude); real-file counts | in progress: CSIC parser and its table tests done; golden test, SR-BH, Traefik, counts left |
+| 3 | Parsers: CSIC (Ivan), SR-BH and Traefik stub (Claude); real-file counts | in progress: CSIC parser, table and golden tests done; SR-BH, Traefik, counts left |
 | 4 | `internal/features` (Ivan), with primer part 2 | |
 | 5 | `cmd/featurize` (Claude) | |
 | 6 | Benchmark | |
@@ -406,6 +406,16 @@ continued iteration ...") and the test fails.
 **Step 3c, part 3** (Ivan typed). `TestParse`: 10 cases from section 5.1 (GET, POST with a body, two requests
 with extra blank lines, CRLF, empty input, and five errors, each checked for its line number), plus
 `TestParseStopsWhenTheCallerBreaks`. 27 subtests pass; committed as the CSIC parser.
+
+**Step 1.6, golden test: prepared.** Claude wrote `internal/parse/csic/testdata/sample.txt`: 7 requests in
+CSIC's layout, invented (a made-up `/shop` app, no dataset rows): plain GETs, an encoded SQL injection, an encoded
+XSS, a POST and a PUT with bodies (the PUT with a lowercase `content-length`, to exercise `EqualFold`), and a
+traversal path. Two findings from the scratch run shaped the test: `encoding/json` escapes `&`, `<` and `>` as
+`\u0026`, `\u003c` and `\u003e` by default, which makes every query unreadable, so the test uses a
+`json.Encoder` with `SetEscapeHTML(false)`; and `Label` would print as `2`, so `schema.Label` gets a
+`MarshalText` method (not in the plan; five lines) and prints as `"attack"`. Checked the other way: a parser
+change that keeps the host in the path makes the golden test fail. Ivan typed `MarshalText` and the test,
+generated the golden file with `-update` and reviewed it; it's identical to the scratch run's.
 
 ## Decisions
 

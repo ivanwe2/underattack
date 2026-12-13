@@ -1,0 +1,49 @@
+GET http://localhost:8080/shop/index.jsp HTTP/1.1
+User-Agent: Mozilla/5.0 (compatible; sample)
+Accept: text/html
+Host: localhost:8080
+Connection: close
+
+
+GET http://localhost:8080/shop/catalog/item.jsp?id=7&lang=en HTTP/1.1
+User-Agent: Mozilla/5.0 (compatible; sample)
+Host: localhost:8080
+Cookie: SESSION=0A1B2C3D
+Connection: close
+
+
+GET http://localhost:8080/shop/catalog/item.jsp?id=7%27%20OR%20%271%27%3D%271&lang=en HTTP/1.1
+User-Agent: Mozilla/5.0 (compatible; sample)
+Host: localhost:8080
+Connection: close
+
+
+GET http://localhost:8080/shop/search.jsp?q=%3Cscript%3Ealert%281%29%3C%2Fscript%3E HTTP/1.1
+User-Agent: Mozilla/5.0 (compatible; sample)
+Host: localhost:8080
+Connection: close
+
+
+POST http://localhost:8080/shop/cart/add.jsp HTTP/1.1
+User-Agent: Mozilla/5.0 (compatible; sample)
+Host: localhost:8080
+Content-Type: application/x-www-form-urlencoded
+Content-Length: 21
+Connection: close
+
+id=7&qty=2&add=Add+it
+
+PUT http://localhost:8080/shop/account/profile.jsp HTTP/1.1
+User-Agent: Mozilla/5.0 (compatible; sample)
+Host: localhost:8080
+Content-Type: application/x-www-form-urlencoded
+content-length: 30
+Connection: close
+
+name=..%2F..%2Fetc%2Fpasswd&x=
+
+GET http://localhost:8080/shop/../../etc/passwd HTTP/1.1
+Host: localhost:8080
+Connection: close
+
+

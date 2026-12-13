@@ -39,3 +39,9 @@ func (l Label) String() string {
 		return "unknown"
 	}
 }
+
+// MarshalText writes a Label as its name in JSON and other text formats, so
+// golden files read "attack" instead of 2. It makes Label an encoding.TextMarshaler.
+func (l Label) MarshalText() ([]byte, error) {
+	return []byte(l.String()), nil
+}
