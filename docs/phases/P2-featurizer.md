@@ -183,9 +183,13 @@ reviewed in Git. That's how a parser change shows up as a readable diff.
 
 #### 5.3 Traefik (`internal/parse/traefik`, Claude, stub; first cut if time runs short)
 
-- One JSON object per line → `Request`. Expected fields: `StartUTC` (time), `ClientHost`, `RequestMethod`,
-  `RequestPath` (path plus query), `DownstreamStatus`, `RequestContentSize` (> 0 → `HasBody`). **To verify**
-  against Traefik's documentation and a real log line from the lab in P4/P5 before relying on them.
+- One JSON object per line → `Request`. Fields: `StartUTC` (time), `ClientHost`, `RequestMethod`,
+  `RequestPath` (path plus query), `DownstreamStatus`, `RequestContentSize` (> 0 → `HasBody`). **Names
+  confirmed** in the Traefik v3.8 documentation (2026-12-13). **Still to verify with a real lab log line in
+  P4/P5:** whether `RequestPath` keeps the client's percent-encoding exactly (the docs only say "the HTTP request
+  URI, not including the scheme, host or port"; a re-encoded path would make live features differ from the
+  training data), and the exact `StartUTC` format (the docs don't give one). The lab config must keep query
+  parameters (`accesslog.fields.queryParameters.defaultMode=keep`, the default).
 - `Label` stays unknown (live traffic); `Source` = `traefik`. Lab labels come from the pod-IP map (D10) in P5.
 - Test: one fixture line → one request.
 
@@ -349,7 +353,7 @@ Commits: schema + interface; CSIC; SR-BH + Traefik + real-file check.
 |---|---|---|
 | 1 | Primer, part 1 | done |
 | 2 | `internal/schema` (Ivan) | done |
-| 3 | Parsers: CSIC (Ivan), SR-BH and Traefik stub (Claude); real-file counts | in progress: CSIC (Ivan) and SR-BH (Claude) parsers done, real-file counts match; Traefik stub left |
+| 3 | Parsers: CSIC (Ivan), SR-BH and Traefik stub (Claude); real-file counts | done (session 1) |
 | 4 | `internal/features` (Ivan), with primer part 2 | |
 | 5 | `cmd/featurize` (Claude) | |
 | 6 | Benchmark | |
@@ -445,6 +449,13 @@ Traefik's access-log field names in its documentation first). The discussion slo
 drawn the Go/C# parallels for interfaces and errors along the way. Next session starts with 1.8, then session 2
 (primer part 2, Ivan's decisions on section 6's open points, then `internal/features`).
 
+**Step 1.8, Traefik stub** (Claude, same evening). Field names checked first in the Traefik v3.8
+documentation (rule 6): all six the plan expected exist under those names. `internal/parse/traefik` reads one
+JSON object per line into a small struct with `json:"..."` tags (`time.Time` parses the RFC 3339 `StartUTC`
+itself), leaves `Label` unknown, and splits `RequestPath` at the first `?`. Tests: 3 invented lines (Juice
+Shop-style paths, documentation IPs) and 4 error cases. Two points stay open for P4/P5 (section 5.3).
+**Session 1 is complete.**
+
 ## Decisions
 
 - D25 (planning).
@@ -455,7 +466,7 @@ Ivan writes this section at the end of the phase.
 
 ## Open questions and parked ideas
 
-- Traefik's JSON field names are still to be verified against its documentation and a real lab log (P4/P5).
+- Traefik (P4/P5): check with a real log line that `RequestPath` keeps the client's percent-encoding and how `StartUTC` is formatted; keep query parameters in the access-log config. Field names are confirmed (v3.8 docs).
 - SR-BH's 2 empty rows: P3 drops rows with an empty method and target, and reports the count.
 
 ## Handoff

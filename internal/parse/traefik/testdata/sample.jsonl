@@ -1,0 +1,4 @@
+{"ClientAddr":"192.0.2.10:51544","ClientHost":"192.0.2.10","ClientPort":"51544","DownstreamContentSize":1024,"DownstreamStatus":200,"Duration":1843211,"OriginStatus":200,"RequestAddr":"shop.example","RequestContentSize":0,"RequestHost":"shop.example","RequestMethod":"GET","RequestPath":"/rest/products/search?q=apple","RequestProtocol":"HTTP/1.1","RequestScheme":"https","RouterName":"shop@kubernetes","ServiceName":"shop@kubernetes","StartUTC":"2026-12-13T21:04:05.123456789Z","entryPointName":"websecure"}
+
+{"ClientHost":"192.0.2.66","DownstreamStatus":500,"RequestContentSize":0,"RequestMethod":"GET","RequestPath":"/rest/products/search?q=%27))%20UNION%20SELECT%20id%20FROM%20Users--","StartUTC":"2026-12-13T21:04:06Z"}
+{"ClientHost":"192.0.2.66","DownstreamStatus":401,"RequestContentSize":52,"RequestMethod":"POST","RequestPath":"/rest/user/login","StartUTC":"2026-12-13T21:04:07.5Z"}
