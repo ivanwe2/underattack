@@ -34,9 +34,10 @@ This project is a learning project first.
 
 Working agreements (follow them strictly):
 
-1. **Ivan writes the core code himself.** Files marked "Ivan writes" in `docs/plan.md` are his.
-   For those: explain the concept first, propose function signatures and table-driven tests,
-   review his code, and explain errors. Do not write those files unless he explicitly asks.
+1. **Ivan writes the core code himself, by copy-writing** (since 2026-12-13). Files marked "Ivan writes"
+   (or [Ivan]) in `docs/plan.md` are his. For those: explain the concept first, then show the code in chat
+   in small pieces, explaining each new piece of syntax, the C# equivalent and the best practice. Ivan types
+   it into the file himself; review what he typed and explain errors. Do not write those files directly.
    Scaffolding, boilerplate, manifests, plotting and glue code are fine for you to write.
 2. **Small steps.** One concept or one component at a time. Say exactly which command to run and where
    (Windows PowerShell, `ml-lab` container, a k3s node, or the Proxmox host).

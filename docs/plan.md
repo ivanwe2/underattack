@@ -254,12 +254,20 @@ bottom. (The NSL-KDD reference numbers were dropped with step 9, D24.)
 **Goal:** one Go implementation that turns any request source into the same feature vector. It is used
 offline now and online in P8.
 
+**How the Go code is written (Ivan, 2026-12-13): copy-writing.** For steps marked [Ivan], Claude shows the code
+in chat in small pieces, each with the new syntax, the C# equivalent and the best practice behind it. Ivan types
+it into the file himself, runs the tests, and Claude reviews what he typed. [Claude] steps are boilerplate that
+Claude writes directly. Standard library only.
+
+**Sessions:** (1) primer part 1, schema, parsers, a parse of every real file; (2) primer part 2,
+`internal/features` with its tests and benchmark; (3) `cmd/featurize`, full runs, `docs/features.md`, phase docs.
+
 1. **[Claude] Concept primer:**
    - Go packages and `internal/`
    - structs and interfaces
    - `bufio.Scanner`, `encoding/csv`, `net/url`
    - table-driven tests, golden files, `go test -bench`
-2. **[Together] Common schema** in `internal/schema`:
+2. **[Ivan] Common schema** in `internal/schema`:
    ```go
    type Request struct {
        Time       time.Time // zero if unknown
@@ -268,17 +276,23 @@ offline now and online in P8.
        Path       string    // raw, not decoded; internal/features decodes
        Query      string    // raw query string, without '?'
        Status     int       // 0 if unknown; NOT a model feature (window layer only)
+       HasBody    bool      // the request carried a body; NOT a feature (D7, D25)
        Label      int       // 0 benign, 1 attack, -1 unknown
        AttackType string    // dataset-specific class, optional
        Source     string    // dataset name or lab source id
    }
    ```
-3. **[Claude] Parsers**, each with golden-file tests, implementing a `Parser` interface:
-   - **`internal/parse/csic`:** the raw HTTP request text files. Take the method plus path and query from
-     the request line. Bodies are parsed but not used (D7).
-   - **`internal/parse/srbh`:** CSV. Keep method/path/query and the label columns; drop all response
+3. **Parsers**, each with golden-file tests, implementing a `Parser` interface
+   (`Parse(r io.Reader) iter.Seq2[schema.Request, error]`). Paths and queries stay raw: split with
+   `strings.Cut`, not `url.Parse`, which decodes, normalizes and rejects broken escapes.
+   - **[Ivan] `internal/parse/csic`:** the raw HTTP request text files. Take the method plus path and query
+     from the request line. Bodies are skipped, but `HasBody` is set (D25). `Source` names the file
+     (`csic-train-normal`, `csic-test-normal`, `csic-test-anomalous`).
+   - **[Claude] `internal/parse/srbh`:** CSV. Keep method/path/query and the label columns; drop all response
      fields (leakage, D7).
-   - **`internal/parse/traefik`:** JSON access-log lines. Used in P5; stub it now with a test fixture.
+   - **[Claude] `internal/parse/traefik`:** JSON access-log lines. Used in P5; stub it now with a test fixture.
+   - **[Together]** Parse every real file and compare the counts with `docs/datasets.md`.
+   - Test fixtures are small samples written by us in each format, never copied dataset rows.
 4. **[Ivan] `internal/features`**, the core of the project:
    - **Decoding:** URL-decode once and count double encodings separately.
    - **Lengths:** path, query, total; number of parameters; path depth.
@@ -293,7 +307,7 @@ offline now and online in P8.
    - **Method:** one-hot (GET, POST, PUT, DELETE, other).
    - **Determinism:** same input, same output; no maps iterated in output order.
    - Write `features.json` with ordered names and a `schema_version`.
-   - Claude proposes the function signatures and table-driven test cases first. Ivan implements them.
+   - Claude shows the signatures, the table-driven tests and the code piece by piece; Ivan types them.
 5. **[Claude] `cmd/featurize`:** subcommands per source (`csic`, `srbh`, `traefik`), writing
    `data/processed/<source>.features.csv.gz` with label columns at the end.
 6. **[Together]** Benchmark the featurizer on SR-BH (`go test -bench` plus a full-file timing) and record it.
