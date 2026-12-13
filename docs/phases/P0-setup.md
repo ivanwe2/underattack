@@ -17,7 +17,7 @@ Outcome: (fill in at the end of the phase)
 |---|---|---|
 | 0 | First commit of the starter docs, pushed | done (`5fc1edb`) |
 | 1 | Create the ml-lab LXC with both GPUs (the step 2 explainer was given first) | done (snapshot `gpu-ok`) |
-| 3 | Tools in ml-lab (D20: working copy moves there) | in progress |
+| 3 | Tools in ml-lab (D20: working copy moves there) | done (snapshot `tools-ok`) |
 | 4 | Repo skeleton, `.gitattributes`, CI, `uv lock` | |
 | 5 | GPU check (torch `sm_120`, matmul on both GPUs) | |
 | 6 | Dataset download script, run, checksums recorded | |
@@ -353,6 +353,42 @@ is the one to keep up to date.
 - The first `git pull --ff-only` in ml-lab failed (`Cannot fast-forward to multiple branches`): a
   background fetch by VS Code ran at the same moment and `.git/FETCH_HEAD` listed `main` twice. Fixed with
   `git merge --ff-only origin/main`. Lessons learned L4.
+
+**Step 3f-c, moving the Claude Code session to ml-lab.**
+- Three options were prepared, in order: `claude --teleport <session link>`, resuming a copy of the
+  laptop's conversation file, or a fresh session that reads the docs.
+- Teleport: its output wasn't kept. Ivan thought it worked, but the evidence says this session did not
+  come from it: the running process is the `--resume` command, and the project folder holds no other
+  conversation file, so teleport didn't create a session in this folder. Whether teleport can move a
+  local (laptop) session at all stays unconfirmed; it is meant for claude.ai/code web sessions.
+- **Resume worked.** The running process is `claude --add-dir ../homelab-k8s --resume <session-id>`,
+  started in the repo folder. Claude Code keeps conversations per working folder
+  (`~/.claude/projects/<folder path with / replaced by ->/`), so the copied file had to sit under the
+  ml-lab path's name. The resumed session keeps the same session ID and appends to the copied file.
+- The memory files copied in 3f-b were picked up from that same project folder.
+- The conversation copy ended before L4. The resumed session learned about L4 and `dcd2f6c` from the
+  docs and Git history, which is exactly the job of this running log.
+- Checks from inside the new session: hostname `ml-lab`, repo at `/home/<user>/underattack`, `HEAD`
+  `dcd2f6c` and up to date with `origin/main`. Disk 3.4 GB used of 40 GB. Both GPUs still show about
+  15 GB used each (the LLM container's model is loaded; step 5 unloads it first).
+- From now on the laptop's Claude Code session and its clone are retired (D20). Only one session should
+  work on the repo at a time; two sessions would drift apart.
+
+**Step 3g, snapshot `tools-ok`.**
+- `pct snapshot <CTID> tools-ok`: the chain is now `gpu-ok` → `tools-ok` → current, with a `[gpu-ok]` and a
+  `[tools-ok]` section in the config file.
+- The thin pool showed Data 87.11% both before and after the snapshot: a snapshot costs nothing until
+  blocks change. (The pool was at 86.34% on 2026-12-12; ml-lab's 3.4 GB is part of that growth.)
+- The snapshot contains the deploy key, the kubeconfig and Claude Code's login. It sits on the same pool
+  as the live disk, so it adds no new exposure, but snapshots and backups must not be copied off the host
+  carelessly.
+- **Step 3 done.** About 1 h 30 min over two days, including L4.
+
+**Seen while planning step 4 (from ml-lab, 2026-12-13):** the PyTorch indexes have `torch 2.15.0+cu132`
+and `torch 2.15.0+cpu` wheels for Python 3.12. torchvision's newest release is 0.29.2 (uploaded the same
+day as torch 2.15.0, now pinned only as `torch>=2.14.0`; 0.29.0 had pinned `torch==2.14.0`), but the
+`cu132` index lists torchvision only up to 0.29.1 for Python 3.12. Which torchvision pairs with torch 2.15
+is checked in step 4 before pinning; the fallback is the matched pair torch 2.14.1 + torchvision 0.29.1.
 
 ## Decisions
 
