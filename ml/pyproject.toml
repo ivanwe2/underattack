@@ -7,11 +7,18 @@ readme = "README.md"
 requires-python = "==3.12.*"
 dependencies = [
     "fastai>=2.8.12,<2.9",
+    "scikit-learn>=1.10",
 ]
 
-[project.optional-dependencies]
-# Pick exactly one: `uv sync --extra cu132` (ml-lab, GPU) or `uv sync --extra cpu` (CI).
-# Without an extra, torch still arrives through fastai from PyPI as the multi-GB CUDA build.
+[dependency-groups]
+dev = [
+    "ipykernel>=7.4",
+    "pytest>=9.2",
+]
+# The torch build: exactly one of these two groups is installed. cu132 is a default group, so a plain
+# `uv sync`, `uv run` or `uv add` on the GPU machine keeps the CUDA build. CI picks the CPU build with
+# `--no-default-groups --group dev --group cpu`. (As extras, a plain `uv run` or `uv add` silently
+# swapped torch for PyPI's build: P1 step 2.)
 cu132 = [
     "torch==2.15.0",
     "torchvision==0.29.2",
@@ -21,28 +28,24 @@ cpu = [
     "torchvision==0.29.2",
 ]
 
-[dependency-groups]
-dev = [
-    "pytest>=9.2",
-]
-
 [tool.uv]
-# The two extras never install together, so uv resolves the lock once for each.
+# The two torch groups never install together, so uv resolves the lock once for each.
 conflicts = [
     [
-        { extra = "cu132" },
-        { extra = "cpu" },
+        { group = "cu132" },
+        { group = "cpu" },
     ],
 ]
+default-groups = ["dev", "cu132"]
 
 [tool.uv.sources]
 torch = [
-    { index = "pytorch-cu132", extra = "cu132" },
-    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cu132", group = "cu132" },
+    { index = "pytorch-cpu", group = "cpu" },
 ]
 torchvision = [
-    { index = "pytorch-cu132", extra = "cu132" },
-    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cu132", group = "cu132" },
+    { index = "pytorch-cpu", group = "cpu" },
 ]
 
 # explicit = true: only the packages listed in [tool.uv.sources] come from these indexes;

@@ -6,10 +6,12 @@ serves it. Features are never computed here: they come from the Go featurizer as
 
 ```bash
 cd ml
-uv sync --extra cu132   # GPU machine (CUDA 13.2 wheels)
-uv sync --extra cpu     # CPU only, as in CI
+uv sync                                            # GPU machine: dev tools + CUDA 13.2 torch (default groups)
+uv sync --no-default-groups --group dev --group cpu  # CPU only, as in CI
 uv run pytest
+uv run python -m detector_ml.gpu_check             # unload the LLM container's model first
 ```
 
-Always pass one of the two extras. Without one, torch still comes in through fastai from PyPI as the
-large CUDA build.
+The torch build is a pair of conflicting dependency groups, `cu132` (default) and `cpu`. Plain `uv sync`,
+`uv run` and `uv add` keep the CUDA build. On a CPU-only setup, pass the groups explicitly every time, or
+`uv run` will switch back to the defaults; after a CPU sync use `uv run --no-sync`.

@@ -60,7 +60,8 @@ go test ./...
 
 # Python (ml/), with uv
 cd ml
-uv sync --extra cpu      # CPU-only PyTorch; use --extra cu132 on a CUDA 13.2 GPU machine
+uv sync                  # default: PyTorch for CUDA 13.2 (GPU machine)
+# CPU only, as in CI: uv sync --no-default-groups --group dev --group cpu
 uv run pytest
 ```
 

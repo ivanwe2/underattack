@@ -18,7 +18,7 @@ Outcome: (fill in at the end of the phase)
 | 0c | Request Biblio-US17 (Ivan) | requested 2026-12-13, waiting |
 | 0d | ModSecurity 30-day 2025 in the download script | done |
 | 1 | Concept primer | |
-| 2 | Notebook setup | |
+| 2 | Notebook setup | done (L6) |
 | 3–6 | Notebook: load, split by time, random forest, `tabular_learner` (Ivan) | |
 | 7–8 | Evaluation; CPU vs GPU timing | |
 | 9 | NSL-KDD reference run | |
@@ -108,6 +108,30 @@ with ready-made tabular features) and for the main HTTP data.
 - Format: ModSecurity serial audit logs, one per day for 30 days.
 - 151,845 transactions, not the paper's 147,205 (reason unknown; check in P3). 6% of the URIs have a
   query string.
+
+**Step 2, notebook setup.**
+- `uv add "scikit-learn>=1.10"` (used directly from P1 on; it was only a dependency of fastai) and
+  `uv add --dev "ipykernel>=7.4"` (the kernel VS Code's notebook UI talks to). Installed: scikit-learn
+  1.10.0, ipykernel 7.4.0.
+- **Surprise (L6):** each `uv add` re-synced the environment *without* the `cu132` extra and swapped torch
+  for PyPI's build. That cost about 7 GB of uv cache and gave no warning. A plain `uv run` would have done
+  the same, and that's the command CLAUDE.md lists.
+- **Fix:** the torch builds are now two conflicting **dependency groups** instead of extras, with
+  `default-groups = ["dev", "cu132"]`.
+  - Plain `uv sync`, `uv run` and `uv add` keep `2.15.0+cu132`. Checked: `uv sync --locked` was a no-op,
+    `uv run python -c 'import torch'` printed `2.15.0+cu132`, and pytest passes.
+  - CI now runs `uv sync --locked --no-default-groups --group dev --group cpu`, then
+    `uv run --no-sync pytest`. A dry run of that sync here would swap in `torch 2.15.0+cpu`.
+  - The lock now resolves 147 packages.
+  - The README, `ml/README.md`, the GPU check docstring and P0's summary sections are updated. P0's
+    running log stays as it was.
+- `ml/notebooks/README.md` sets the notebook rules:
+  - thin notebooks;
+  - kernel `ml/.venv`;
+  - **outputs committed**, kept small, after a restart and run top to bottom;
+  - explicit splits (L5).
+- Still for Ivan, when he opens the first notebook: install the **Jupyter** extension in VS Code *on
+  ml-lab* (Extensions → Jupyter → "Install in SSH: ml-lab"), then pick `.venv` as the kernel.
 
 ## Decisions
 

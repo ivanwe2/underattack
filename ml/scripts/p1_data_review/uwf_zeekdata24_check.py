@@ -1,6 +1,6 @@
 """P1 step 0b evidence: UWF-ZeekData24 shortcut test (D23).
 
-Run: cd ml && uv run --extra cu132 --with pyarrow python -I scripts/p1_data_review/uwf_zeekdata24_check.py ../data/raw/uwf-zeekdata24
+Run: cd ml && uv run --with pyarrow python -I scripts/p1_data_review/uwf_zeekdata24_check.py ../data/raw/uwf-zeekdata24
 Checks IP overlap between classes, top services and ports per class, duplicates, and how well a
 depth-1/depth-3 decision tree separates the classes using behaviour-only columns (no IPs, ports, ids, time).
 """

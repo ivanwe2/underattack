@@ -53,7 +53,7 @@ Outcome: all of it, with every step checked rather than assumed:
 go vet ./... && go test ./...
 scripts/download_datasets.sh            # or --verify
 cd ml
-uv sync --extra cu132                   # GPU; CI uses --extra cpu
+uv sync                                 # GPU build by default (changed in P1 step 2; was --extra cu132)
 uv run pytest
 uv run python -m detector_ml.gpu_check  # unload the LLM container's model first
 ```
@@ -159,7 +159,7 @@ For P1 (fastai warm-up on NSL-KDD):
 - **Data:** `data/raw/nsl-kdd/KDDTrain+.txt` and `KDDTest+.txt`. Comma-separated, no header, 43 fields
   per line: 41 features, the attack name, and the difficulty level, which P1 drops. Run
   `scripts/download_datasets.sh --verify` first.
-- **Environment:** `cd ml && uv sync --extra cu132`. Notebooks go in `ml/notebooks/`, but Jupyter isn't
+- **Environment:** `cd ml && uv sync` (since P1 step 2 the CUDA build is a default dependency group; it was `--extra cu132`). Notebooks go in `ml/notebooks/`, but Jupyter isn't
   a dependency yet: P1 adds it (and scikit-learn is already there through fastai). Add packages with
   `uv add`, re-lock, commit `uv.lock`; CI checks it with `--locked`.
 - **GPU:** unload the LLM container's model before training and check with `nvidia-smi`;

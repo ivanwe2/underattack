@@ -2,7 +2,7 @@
 
 Run on the GPU machine after any driver, CUDA or torch change (P0 step 5):
 
-    cd ml && uv run --extra cu132 python -m detector_ml.gpu_check
+    cd ml && uv run python -m detector_ml.gpu_check
 
 Free the GPUs first (unload the LLM container's model). Exits 1 if any check fails.
 """

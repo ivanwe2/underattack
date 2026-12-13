@@ -1,6 +1,6 @@
 """P1 step 0b evidence: corrected CIC-IDS2017 (Liu, Engelen et al., CNS 2022) shortcut test (D23).
 
-Run: cd ml && uv run --extra cu132 python -I scripts/p1_data_review/cicids2017_improved_check.py ../data/raw/cicids2017-improved/CICIDS2017_improved.zip
+Run: cd ml && uv run python -I scripts/p1_data_review/cicids2017_improved_check.py ../data/raw/cicids2017-improved/CICIDS2017_improved.zip
 Relabels "Attempted" flows as benign (the authors' advice), counts labels per day and duplicates, and fits
 depth-1/depth-3 decision trees on behaviour-only columns (no IPs, ports, time), overall and per attack type.
 """
