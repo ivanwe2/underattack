@@ -1,17 +1,178 @@
 # P0: Setup
 
-**Status: in progress** (started 2026-12-12). The running log below is condensed into the standard
-sections when the phase closes.
+**Status: done** (2026-12-12 to 2026-12-13, 2 sessions; estimate 1.25). Reviewed by Ivan on 2026-12-13.
 
 Homelab specifics (container IDs, IPs, hostnames) are in the gitignored `CLAUDE.local.md`. This note
 uses placeholders: `<CTID>` for the ml-lab container ID, `<IP>` for its address, `<GW>` for the gateway.
+The standard sections come first; the detailed running log, written as the work happened, is kept at the
+end as the full record.
 
 ## Goal and outcome
 
 Goal: a reproducible dev environment with a working GPU, an empty repo skeleton, and the datasets on disk.
-Outcome: (fill in at the end of the phase)
 
-## Progress
+Outcome: all of it, with every step checked rather than assumed:
+- **ml-lab**, an unprivileged LXC container, uses both GPUs for CUDA and fastai. It holds the working
+  copy and Claude Code (D20).
+- **The repo** has a Go and Python skeleton and CI that is green.
+- **The three datasets** are on disk, from pinned sources with verified checksums.
+
+## What was built
+
+**ml-lab** (on the Proxmox host; exact IDs and addresses in `CLAUDE.local.md`):
+- Container: Debian 13.6, unprivileged, `nesting=1`; 8 cores, 8 GB RAM, 1 GB swap; 40 GB thin volume;
+  starts at boot.
+- GPUs: both shared through seven plain `devN` device entries, copied from the LLM container. NVIDIA
+  userspace 595.71.05 (`.run --no-kernel-modules`, the host's exact version). No CUDA toolkit: the
+  PyTorch wheels bring their own CUDA libraries.
+- Access: user `ivan` (sudo). SSH by key only; root login and password login are off.
+- Snapshots `gpu-ok` (after step 1) and `tools-ok` (after step 3).
+- Tools, each download checked by SHA-256:
+  - Go 1.27.5.
+  - uv 0.13.14 with CPython 3.12.16.
+  - kubectl 1.36.8 from the Kubernetes v1.36 apt repo, with the cluster kubeconfig.
+  - git, tmux, jq.
+  - VS Code server (Remote SSH from the laptop) and Claude Code 2.1.346.
+  - A GitHub deploy key with write access to this repo only.
+
+**Repository** (commits `5fc1edb` … `4941831`):
+
+| Path | What |
+|---|---|
+| `.gitattributes` | LF everywhere, binary types marked |
+| `go.mod`, `cmd/{featurize,trafficgen,tailer}`, `internal/{schema,parse,features,window}` | Go module `github.com/ivanwe2/underattack` (go 1.27.5). `featurize` has a testable `run()` with a table-driven test; the rest are placeholders. `trafficgen`, `tailer` (live mode), `features` and `window` are Ivan's. |
+| `ml/` | uv project: fastai 2.8.12, torch 2.15.0 + torchvision 0.29.2 as two conflicting extras (`cu132` for ml-lab, `cpu` for CI), `uv.lock` made on Linux, smoke tests, `detector_ml.gpu_check` |
+| `.github/workflows/ci.yml` | Go job (gofmt, vet, test) and Python job (`uv sync --locked --extra cpu`, pytest); actions pinned to commit SHAs, read-only token |
+| `scripts/download_datasets.sh` | NSL-KDD, CSIC 2010, SR-BH 2020 into `data/raw/`, pinned URLs, SHA-256 verified |
+| `README.md`, `LICENSE` | Minimal README with the phase status table; MIT license |
+| `docs/` | D20, lessons L1–L5, dataset sources and counts, this note |
+
+**How to run it** (in ml-lab, from the repo root):
+
+```bash
+go vet ./... && go test ./...
+scripts/download_datasets.sh            # or --verify
+cd ml
+uv sync --extra cu132                   # GPU; CI uses --extra cpu
+uv run pytest
+uv run python -m detector_ml.gpu_check  # unload the LLM container's model first
+```
+
+## Decisions
+
+- **D20:** the main working copy and Claude Code live in ml-lab; Ivan works through VS Code Remote SSH.
+- Smaller choices, with reasons in the running log:
+  - Container sizing and ID (step 1).
+  - GPU device files stay 0666, because the driver's setuid helper resets them anyway (1f-b'', L2).
+  - No IPv6 change in ml-lab (1f-d).
+  - Deploy key instead of agent forwarding (3d).
+  - One Python version (3.12) and CPU torch in CI (4c, Ivan's choice).
+  - Actions pinned to SHAs (4d).
+  - MIT license (4e, Ivan's choice).
+  - Dataset mirrors cross-checked against independent copies (6).
+
+## Results
+
+| What | Result |
+|---|---|
+| GPUs, per card (RTX 5060 Ti, compute capability 12.0) | CUDA available; 4096² matmul fp32 rel. error 1.2e-6 at about 16.7 TFLOP/s, bf16 2.9e-3 at about 50.4 TFLOP/s; fastai tabular check 0.996 validation accuracy; 288 MiB peak |
+| PyTorch stack | torch 2.15.0+cu132, CUDA 13.2, cuDNN 9.26, `sm_120` in the arch list |
+| CI | Green from the first run; each job about 25 s; `uv sync` 1 s with the cache |
+| Datasets (492 MB) | NSL-KDD 125,973 / 22,544 rows; CSIC 2010 36,000 / 36,000 / 25,065 requests; SR-BH 2020 907,815 rows (525,195 normal, 382,620 attack, 13 CAPEC classes) |
+| ml-lab disk | 11 GB of 40 GB used (CUDA wheels about 5.7 GB, datasets 0.5 GB) |
+| Thin pool on the host | 86.34% → 87.11% Data during P0 |
+| Time | 2 sessions against an estimate of 1.25 (1.6×, under the 2× stop rule). Step 1 took about 1 h, step 3 about 1.5 h, step 4 about 1 h, step 6 about 45 min. |
+
+## What broke and why
+
+Each incident is in `docs/lessons-learned.md`:
+- **L1:** a check right after `pct start` ran mid-boot (network down, DNS failing). Wait with
+  `systemctl is-system-running --wait`.
+- **L2:** `gid=`/`mode=` on GPU device entries had no lasting effect: the setuid `nvidia-modprobe`
+  resets the files to 0666 whenever a GPU program starts.
+- **L3:** `systemctl reload ssh` killed sshd. Under socket activation the re-exec can't bind port 22; use
+  `restart`.
+- **L4:** `git pull --ff-only` failed because VS Code's background fetch wrote `FETCH_HEAD` at the same
+  moment.
+- **L5:** fastai's `TabularDataLoaders.from_df` silently ignores `valid_pct=` and `seed=`, so seeded runs
+  got different validation splits.
+
+Wrong predictions and estimates (worth remembering for the "empirical over theoretical" rule):
+- "A non-root user can't use the GPUs" (L2 showed otherwise).
+- Thin-pool overcommit "about 1.3 TB" (1.94 TiB, then 2.02 TiB, snapshots included).
+- Driver CUDA "13.3" (13.2).
+- VS Code server "about 300 MB" (561 MB).
+- CI "2–3 min" (under 30 s).
+- "No torchvision 0.29.2 for cu132" (it exists, tagged `py3-none`).
+- The first fastai accuracy limit (one epoch was too little training).
+
+Sources that turned out wrong:
+- The Zenodo NSL-KDD record is a reworked copy.
+- The official CSIC site is unreachable.
+- SR-BH is CC0, not CC BY.
+
+## Concepts learned
+
+Skipped for P0 by Ivan's choice (2026-12-13): this phase was mostly setup, and his interest is in the
+training phases. The prompts stay here in case he comes back to them.
+
+Prompts:
+- What is the difference between giving a GPU to a VM with VFIO and sharing it with an LXC container?
+  Why does the container need the exact same driver version as the host?
+- Why can two containers both use the GPUs, but not both fill VRAM?
+- Why does `nvidia-smi` working not prove that CUDA works?
+- What does a thin pool's "overcommitted" mean, and what happens when it reaches 100%?
+- Why does `internal/` exist, and what did the compiler say when another module imported it?
+- What is the difference between `pyproject.toml` and `uv.lock`? Why does CI use `--locked`, and why do
+  the `cu132` and `cpu` extras have to conflict?
+- Why pin a GitHub Action to a commit SHA instead of `@v7`?
+- A checksum from the same server as the file proves what, and doesn't prove what? How did we get more
+  confidence in the dataset mirrors?
+- What would have gone wrong in P3 if L5 had gone unnoticed?
+
+## Open questions and parked ideas
+
+- **IPv6 exposure:** guests get global IPv6 addresses by SLAAC. Is inbound IPv6 filtered by the modem?
+  To test from outside the LAN (for example a phone on mobile data). Must be answered for the k3s
+  nodes in P4 before Juice Shop goes up.
+- A stopped VM has a snapshot from 29 Sep 2026 that pins old blocks in the thin pool. Deleting it
+  may free space (Ivan's call, outside this project).
+- An older Debian 13 template (13.1-2) is still in `local`; it can be removed.
+- Verify signed release attestations (Sigstore / GitHub attestations) for downloaded binaries, not only
+  checksums from the same host.
+- A least-privilege kubeconfig for ml-lab (a ServiceAccount that can read logs and pods in the namespaces
+  we use) instead of the k3s admin user.
+- The thin pool has no early warning. An alert at about 90% Data% (for example node-exporter on the
+  host scraped by the cluster's Prometheus) would catch it before writes fail. Homelab work, not this
+  project.
+- **CSIC 2010:** compare the mirror with the official `.rar` files if the official site comes back.
+- **fastai 2.8.12 with pandas 3.1.2:** two warnings so far (`Pandas4Warning`, non-writable NumPy arrays).
+  P1 uses `TabularPandas` for real; if anything breaks, pin `pandas<3`.
+- Whether `claude --teleport` can move a local session (this session was resumed from a copied
+  conversation file instead).
+- Parked in the plan: Dependabot for the action SHAs, actionlint, a C compiler in ml-lab (only for
+  `torch.compile`).
+
+## Handoff
+
+For P1 (fastai warm-up on NSL-KDD):
+- **Data:** `data/raw/nsl-kdd/KDDTrain+.txt` and `KDDTest+.txt`. Comma-separated, no header, 43 fields
+  per line: 41 features, the attack name, and the difficulty level, which P1 drops. Run
+  `scripts/download_datasets.sh --verify` first.
+- **Environment:** `cd ml && uv sync --extra cu132`. Notebooks go in `ml/notebooks/`, but Jupyter isn't
+  a dependency yet: P1 adds it (and scikit-learn is already there through fastai). Add packages with
+  `uv add`, re-lock, commit `uv.lock`; CI checks it with `--locked`.
+- **GPU:** unload the LLM container's model before training and check with `nvidia-smi`;
+  `uv run python -m detector_ml.gpu_check` confirms everything in seconds.
+- **Splits:** use the official KDDTest+ file as the test set, not a random split. For validation, build
+  the split explicitly (`valid_idx` / `splits=`), never `from_df(valid_pct=..., seed=...)` (L5).
+- **Watch for** pandas 3 problems in `TabularPandas`.
+- **Discussion slot:** it was skipped in P0 (Ivan had no time), so the P0 topics carry over: why uv and
+  lockfiles; Go module layout; monorepo with two toolchains.
+
+## Appendix: running log
+
+### Progress
 
 | Plan step | What | Status |
 |---|---|---|
@@ -22,8 +183,6 @@ Outcome: (fill in at the end of the phase)
 | 5 | GPU check (torch `sm_120`, matmul on both GPUs) | done |
 | 6 | Dataset download script, run, checksums recorded | done |
 | 7 | CI green | done (first run, step 4d) |
-
-## Running log
 
 ### 2026-12-12, session 1
 
@@ -577,46 +736,3 @@ took 1 s instead of 4 s. GitHub detects the license as MIT. **Step 4 done**, in 
   - CSIC's "anomalous" includes non-malicious "unintentional illegal requests".
   - The P2 parser must accept both LF and CRLF.
 - **Step 6 done**, in about 45 min (mostly finding trustworthy sources).
-
-## Decisions
-
-- D20: main working copy and Claude Code in ml-lab (step 3).
-- Smaller choices are listed in the running log (container sizing in step 1, GPU permissions in 1f-b'',
-  IPv6 in 1f-d).
-
-## Results
-
-(fill in)
-
-## What broke and why
-
-(fill in; each real incident also goes into `docs/lessons-learned.md`)
-
-## Concepts learned
-
-Ivan writes this section. Prompts:
-- In your own words: what is the difference between giving a GPU to a VM with VFIO and sharing it with
-  an LXC container? Why does the container need the exact same driver version as the host?
-- Why can two containers both use the GPUs, but not both fill VRAM?
-- Why does `nvidia-smi` working not prove that CUDA works?
-- What does a thin pool's "overcommitted" mean, and what happens when it reaches 100%?
-
-## Open questions and parked ideas
-
-- **IPv6 exposure:** guests get global IPv6 addresses by SLAAC. Is inbound IPv6 filtered by the modem?
-  To test from outside the LAN (for example a phone on mobile data). Must be answered for the k3s
-  nodes in P4 before Juice Shop goes up.
-- A stopped VM has a snapshot from 29 Sep 2026 that pins old blocks in the thin pool. Deleting it
-  may free space (Ivan's call, outside this project).
-- An older Debian 13 template (13.1-2) is still in `local`; it can be removed.
-- Verify signed release attestations (Sigstore / GitHub attestations) for downloaded binaries, not only
-  checksums from the same host.
-- A least-privilege kubeconfig for ml-lab (a ServiceAccount that can read logs and pods in the namespaces
-  we use) instead of the k3s admin user.
-- The thin pool has no early warning. An alert at about 90% Data% (for example node-exporter on the
-  host scraped by the cluster's Prometheus) would catch it before writes fail. Homelab work, not this
-  project.
-
-## Handoff
-
-(fill in at the end of the phase)

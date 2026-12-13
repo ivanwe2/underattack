@@ -84,7 +84,7 @@ Total: about 14 sessions.
 
 | # | Phase | Est. sessions (incl. docs) | Tier | Status | Actual |
 |---|---|---|---|---|---|
-| P0 | Setup: ml-lab, repo, GPU check, downloads | 1.25 | Must | ☐ | |
+| P0 | Setup: ml-lab, repo, GPU check, downloads | 1.25 | Must | ☑ | 2 (12–13 Dec) |
 | P1 | fastai warm-up on NSL-KDD | 1.25 | Must (cut 4) | ☐ | |
 | P2 | Go featurizer + dataset parsers | 2.25 | Must | ☐ | |
 | P3 | Train and evaluate on public data | 1.75 | Must | ☐ | |
