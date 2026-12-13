@@ -440,6 +440,11 @@ avoid an import cycle) parses every real file and checks the counts of section 5
 Skipped under `-short` and when `data/raw` is missing (CI). Everything matches; SR-BH's 907,815 rows parse in
 0.56 s, each CSIC file in about 20 ms.
 
+**End of session 1 (2026-12-13).** Done: plan steps 1.1–1.7 and 1.9. Left: **1.8, the Traefik stub** (check
+Traefik's access-log field names in its documentation first). The discussion slot was skipped: Ivan had already
+drawn the Go/C# parallels for interfaces and errors along the way. Next session starts with 1.8, then session 2
+(primer part 2, Ivan's decisions on section 6's open points, then `internal/features`).
+
 ## Decisions
 
 - D25 (planning).
