@@ -1,7 +1,7 @@
 # P1: fastai warm-up on the corrected CIC-IDS2017
 
-**Status: documentation drafted** (2026-12-13; about 2 sessions against an estimate of 1.5, Ivan to confirm).
-Waiting for Ivan's review and his *Concepts learned*; the phase closes after that.
+**Status: done** (2026-12-13, 2 sessions; estimate 1.5). Closed by Ivan on 2026-12-13. *Concepts learned* is
+still open: Ivan writes it, before P2's documentation block at the latest.
 
 The standard sections come first. The detailed running log, written as the work happened, is kept at the end
 as the full record.
@@ -167,7 +167,7 @@ For P3 (training and evaluation):
 | 5d | Network size and training length (added after the walkthrough, at Ivan's question) | done |
 | 7–8 | Evaluation; CPU vs GPU timing | done (`reports/results.md`) |
 | 9 | NSL-KDD reference run | **cut** (D24) |
-| close | Phase documentation | drafted; *Concepts learned* waits for Ivan |
+| close | Phase documentation | done 2026-12-13; *Concepts learned* still open (Ivan) |
 
 ### 2026-12-13
 

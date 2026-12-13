@@ -29,7 +29,7 @@ Details: [`docs/plan.md`](docs/plan.md), decisions: [`docs/decisions.md`](docs/d
 | Phase | What | Status |
 |---|---|---|
 | P0 | Setup: training container, repo, GPU check, dataset downloads | done |
-| P1 | fastai warm-up on corrected CIC-IDS2017 | in progress |
+| P1 | fastai warm-up on corrected CIC-IDS2017 | done |
 | P2 | Go featurizer and dataset parsers | not started |
 | P3 | Train and evaluate on public data | not started |
 | P4 | Lab target on k3s (Juice Shop, JSON access logs) | not started |
