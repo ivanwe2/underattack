@@ -350,6 +350,9 @@ Installed 2.1.346, the same version as on the laptop.
 The gitignored `CLAUDE.local.md` and Claude Code's memory files were copied from the laptop with `scp`
 (they are not in Git, so a clone doesn't bring them). From here on, ml-lab's copy of `CLAUDE.local.md`
 is the one to keep up to date.
+- The first `git pull --ff-only` in ml-lab failed (`Cannot fast-forward to multiple branches`): a
+  background fetch by VS Code ran at the same moment and `.git/FETCH_HEAD` listed `main` twice. Fixed with
+  `git merge --ff-only origin/main`. Lessons learned L4.
 
 ## Decisions
 
