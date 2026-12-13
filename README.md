@@ -13,7 +13,8 @@ that this app is under attack right now?**
    as attack or benign.
 2. **Window scorer.** A small model turns one minute of request scores and traffic signals (request rate,
    4xx ratio) into **P(under attack)** per minute.
-3. **Training data.** Public labeled HTTP datasets: CSIC 2010 and SR-BH 2020, with an NSL-KDD warm-up.
+3. **Training data.** Public labeled HTTP datasets: CSIC 2010 and SR-BH 2020 (later also Biblio-US17 and a
+   2025 ModSecurity attack set), after a fastai warm-up on UWF-ZeekData24 with an NSL-KDD reference run.
 4. **Lab test.** OWASP Juice Shop on a home Kubernetes (k3s) cluster, with benign traffic from a Go
    generator and attacks from standard tools (sqlmap, nikto, ffuf, hydra, an XSS payload replay).
 5. **Live demo.** A Go tailer streams the ingress controller's access logs, calls the model service and
@@ -28,7 +29,7 @@ Details: [`docs/plan.md`](docs/plan.md), decisions: [`docs/decisions.md`](docs/d
 | Phase | What | Status |
 |---|---|---|
 | P0 | Setup: training container, repo, GPU check, dataset downloads | done |
-| P1 | fastai warm-up on NSL-KDD | not started |
+| P1 | fastai warm-up on UWF-ZeekData24 (+ NSL-KDD reference) | in progress |
 | P2 | Go featurizer and dataset parsers | not started |
 | P3 | Train and evaluate on public data | not started |
 | P4 | Lab target on k3s (Juice Shop, JSON access logs) | not started |

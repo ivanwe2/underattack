@@ -50,7 +50,7 @@ but caught at the window level."
 ## 3. Scope
 
 **In:**
-- NSL-KDD warm-up
+- fastai warm-up on UWF-ZeekData24, with an NSL-KDD reference run (D21)
 - Go featurizer
 - Public-data training and evaluation
 - Juice Shop lab
@@ -85,7 +85,7 @@ Total: about 14 sessions.
 | # | Phase | Est. sessions (incl. docs) | Tier | Status | Actual |
 |---|---|---|---|---|---|
 | P0 | Setup: ml-lab, repo, GPU check, downloads | 1.25 | Must | ☑ | 2 (12–13 Dec) |
-| P1 | fastai warm-up on NSL-KDD | 1.25 | Must (cut 4) | ☐ | |
+| P1 | fastai warm-up on UWF-ZeekData24 (+ NSL-KDD reference) | 1.5 | Must (cut 4) | ☐ | |
 | P2 | Go featurizer + dataset parsers | 2.25 | Must | ☐ | |
 | P3 | Train and evaluate on public data | 1.75 | Must | ☐ | |
 | P4 | Lab target on k3s (Juice Shop, Traefik JSON logs) | 0.75 | Must | ☐ | |
@@ -164,38 +164,72 @@ Each phase lists:
 **Document:** `docs/phases/P0-setup.md` (include the exact LXC config and driver steps; they're
 re-usable for the January GPU-node work).
 
-### P1: fastai warm-up on NSL-KDD (1.25 sessions)
+### P1: fastai warm-up on UWF-ZeekData24 (1.5 sessions)
 
-**Goal:** learn the fastai tabular pipeline on the dataset the professor named, and get a baseline to cite.
+**Goal:** learn the fastai tabular workflow on modern, real data, with honest evaluation, and get baseline
+numbers to cite. Data choice: D21 (UWF-ZeekData24 instead of NSL-KDD as the main warm-up; NSL-KDD as a
+reference run). Step 0 was added on 2026-12-13 at Ivan's request: check data quality before training.
 
+**Step 0: data quality review (about 0.25 session)**
+- 0a. **[Together]** Review candidate datasets and decide (done: D21, D22).
+- 0b. **[Claude]** Download UWF-ZeekData24 and inspect it before trusting it:
+  - columns and types, size, time range;
+  - class balance per ATT&CK tactic;
+  - duplicates;
+  - leakage candidates (IP addresses, ports, `uid`, timestamps).
+
+  Then add it to `scripts/download_datasets.sh` with checksums, and fill in `docs/datasets.md`. If the
+  data looks poor, fall back to NF-UNSW-NB15-v3 and record why.
+- 0c. **[Ivan]** Request Biblio-US17 through the repository's request form (needed for P3, not for P1).
+- 0d. **[Claude]** Add ModSecurity 30-day 2025 to the download script (checked against Zenodo's MD5).
+
+**Steps**
 1. **[Claude] Concept primer** (20 min):
    - TabularPandas and its procs (Categorify, FillMissing, Normalize)
    - categorical embeddings
    - `tabular_learner`, `lr_find`, `fit_one_cycle`
    - why random forests are a strong tabular baseline
+   - **leakage:** why an IP-address column would score about 99% and mean nothing
 
-   Reference: course lesson 5 ("Why you should use a framework") and 6 (Random forests); fastbook chapter 9.
-2. **[Ivan] Notebook `ml/notebooks/01_nslkdd.ipynb`:**
-   - Load KDDTrain+ and KDDTest+ with column names.
-   - Map labels to binary and to 5 classes (normal, DoS, Probe, R2L, U2R).
+   Reference: course lessons 5 and 6; fastbook chapter 9.
+2. **[Claude] Notebook setup:**
+   - add `ipykernel` and declare `scikit-learn` directly (both via `uv add`), then re-lock;
+   - install the VS Code Jupyter extension in ml-lab and pick `ml/.venv` as the kernel;
+   - set a rule on whether notebook outputs are committed.
+3. **[Ivan] `ml/notebooks/01_warmup.ipynb`, load and clean:**
+   - load the files with explicit types;
+   - drop leaky and identifier columns;
+   - dedupe;
+   - build a binary label and an ATT&CK-tactic label.
+4. **[Ivan] Split by time:** hold out whole hours or days, with an explicit `valid_idx` (L5, never
+   `valid_pct=`/`seed=`). Record the row counts after each step.
+5. **[Ivan] Random forest baseline** (scikit-learn). Use feature importance as a leakage check: if one
+   column explains everything, find out why before going on.
+6. **[Ivan] `tabular_learner`:** `lr_find`, `fit_one_cycle`, embeddings for the categorical columns. Same
+   split as the random forest.
+7. **[Together] Evaluation** (CLAUDE.md rules): precision, recall, F1, PR-AUC, FPR at a fixed recall, and
+   a confusion matrix per tactic. Random forest vs neural net.
+8. **[Together] Training time on CPU vs GPU, measured** (unload the LLM container's model first). The
+   prediction to test: a small tabular net gains little from the GPU.
+9. **[Ivan] NSL-KDD reference run:** the same notebook steps on KDDTrain+ / KDDTest+ (the official test
+   file, no random split).
+   - Map attack names to binary and to 5 classes (normal, DoS, Probe, R2L, U2R).
    - Drop the difficulty column.
-3. **[Ivan]** Random forest baseline (scikit-learn), then `tabular_learner`. Same features, evaluated on
-   KDDTest+ (the official test file, not a random split).
-4. **[Together]** Results table:
-   - precision, recall, F1 per class
-   - confusion matrix
-   - training time CPU vs GPU, measured
+   - Explain why R2L/U2R are weak: few training examples, and KDDTest+ contains attack types that are
+     absent from training.
 
-   Explain why R2L/U2R are weak (few training examples; KDDTest+ contains attack types absent from training).
+   Cut first if P1 runs long.
 
 **Discussion topics:**
 - why accuracy misleads on imbalanced data
-- what the KDD'99 duplicate problem was
-- why a 1998 dataset is a weak final benchmark
+- leakage and "design smells" in benchmark datasets (Flood et al. 2024)
+- random vs time-based splits
+- why simulated data (NSL-KDD) scores too well, and what the KDD'99 duplicate problem was
 
-**Done when:** `reports/results.md` has the NSL-KDD table, and the notebook runs top to bottom.
+**Done when:** `reports/results.md` has the UWF-ZeekData24 table (and the NSL-KDD reference numbers), and
+the notebook runs top to bottom.
 
-**Document:** `docs/phases/P1-nslkdd.md`. "Concepts learned" matters most here (fastai vocabulary).
+**Document:** `docs/phases/P1-warmup.md`. "Concepts learned" matters most here (fastai vocabulary).
 
 ### P2: Go featurizer + dataset parsers (2.25 sessions)
 
@@ -518,7 +552,8 @@ predictions for the same rows.
 1. The Grafana panel and dashboard. Metrics stay; check them in the Prometheus UI.
 2. Model service in the cluster. Run it in ml-lab and point the tailer at it.
 3. Live mode of the tailer. Replay mode only, which is still Go and still yields window results.
-4. The P1 NSL-KDD warm-up. Learn fastai directly on the HTTP features.
+4. The P1 warm-up (first the NSL-KDD reference run, then UWF-ZeekData24). Learn fastai directly on the HTTP
+   features.
 
 **Never cut:** the Go featurizer, the Go traffic generator, the lab dataset, P6 (headline result), and the
 per-phase docs.

@@ -12,7 +12,8 @@ this app is under attack right now?"
 - **Layer 1:** a per-request classifier, trained with fastai, scores each HTTP request (attack or benign).
 - **Layer 2:** a window scorer turns those scores and traffic signals (request rate, 4xx ratio) into
   P(under attack) per minute.
-- **Trained** on public labeled HTTP datasets (CSIC 2010, SR-BH 2020), with an NSL-KDD warm-up.
+- **Trained** on public labeled HTTP datasets (CSIC 2010, SR-BH 2020; Biblio-US17 and ModSecurity 30-day
+  added in P3, D22), after a fastai warm-up on UWF-ZeekData24 with an NSL-KDD reference run (D21).
 - **Tested** on a semi-real lab we build: OWASP Juice Shop on the homelab k3s cluster, benign traffic from
   a Go generator, attacks from sqlmap / nikto / ffuf / hydra / an XSS payload replay.
 - **Live demo:** a Go tailer streams Traefik's access logs, calls the model service, and exports

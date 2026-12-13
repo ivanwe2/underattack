@@ -10,12 +10,25 @@ Counts marked "verify" come from papers or mirrors and must be re-counted after 
 
 ## Used
 
-### NSL-KDD (P1 warm-up)
+### UWF-ZeekData24 (P1 warm-up, D21)
+
+| | |
+|---|---|
+| What | Zeek network logs (connection records) from a 4-week experiment at the University of West Florida: real network traffic with automated attacks, labelled with the MITRE ATT&CK framework (14 attack families / tactics). Extends UWF-ZeekData22 with more care in acquisition, storage and sanitization. |
+| Use | fastai warm-up (P1). Not part of the main pipeline (network connections, not HTTP). |
+| Files | Full set in Parquet (and PCAP); a CSV subset of about 1 million rows, one file per hour, roughly 80/20 benign/attack. Exact files and counts: fill in during P1 step 0b. |
+| Gotchas | Identifier columns (IP addresses, ports, Zeek `uid`, timestamps) can leak the label in a lab with fixed attacker machines: drop them, or justify each one. Split by time (hours/days), not randomly. Verify in 0b. |
+| Source | https://datasets.uwf.edu |
+| License | CC BY 4.0 (stated on the datasets site). |
+| Cite | Elam, Mink, Bagui, Plenkers, Bagui. "Introducing UWF-ZeekData24: An Enterprise MITRE ATT&CK Labeled Network Attack Traffic Dataset for Machine Learning/AI." Data 10(5):59, 2025. doi:10.3390/data10050059 |
+| Used mirror / checksum | (fill in P1 step 0b) |
+
+### NSL-KDD (P1 reference run)
 
 | | |
 |---|---|
 | What | Network connection records derived from the 1998 DARPA data; a cleaned revision of KDD Cup 1999 with the duplicate records removed. 41 features + label + difficulty level. |
-| Use | fastai warm-up and a baseline the professor named. Not part of the main pipeline (network connections, not HTTP). |
+| Use | Reference run in P1 (D21): the same notebook as the UWF-ZeekData24 warm-up, for comparison with the many papers that report NSL-KDD numbers. The professor mentioned it as an example. Not part of the main pipeline (network connections, not HTTP). Weak as a benchmark: simulated 1998 traffic. |
 | Files | `KDDTrain+.txt`, `KDDTest+.txt` (official split; use it, don't re-split). **125,973 train / 22,544 test lines, 43 comma-separated fields each** (counted 2026-12-13). KDDTest+ contains attack types that are absent from training. |
 | Source | The official UNB/CIC page currently says the dataset is unavailable. **Used:** GitHub mirror `Jehuty4949/NSL_KDD`, pinned to commit `27bbbdf` (2015-07-30). Its files are byte-identical to the ones inside the original UNB archive it also holds (`Original NSL KDD Zip.zip`, files dated 2015-02-26) and to an independent mirror (`jmnwong/NSL-KDD-Dataset`, 2016; same Git blob hashes). **Not used:** Zenodo record 17424143 is a reworked copy (tab-separated, label already binary "Attack", no difficulty column; 14.7 MB instead of 19.1 MB); Hugging Face `Mireu-Lab/NSL-KDD` (split sizes differ). |
 | Labels | Map to binary and to 5 classes: normal, DoS, Probe, R2L, U2R. |
@@ -41,12 +54,36 @@ Counts marked "verify" come from papers or mirrors and must be re-counted after 
 |---|---|
 | What | Real internet traffic to a WordPress honeypot over 12 days in July 2020, recorded by ModSecurity 2.9.2 with the OWASP CRS 3.3.0 in detection-only mode, then reviewed manually and semi-automatically. |
 | Size | One CSV, `data_capec_multilabel.csv` (436 MB). **907,815 rows** (counted 2026-12-13; the paper says 907,814): **525,195 normal, 382,620 attack**, no row both or neither. 38 columns: 24 request/response fields + 14 label columns (`000 - Normal` and **13** CAPEC classes, not 12). 9,238 rows have more than one CAPEC class. Class sizes are very uneven: 66 SQL Injection 250,311; 194 Fake the Source of Data 56,145; 126 Path Traversal 20,992; 34 HTTP Response Splitting 19,738; 242 Code Injection 15,827; 272 Protocol Manipulation 9,153; 88 OS Command Injection 7,482; 274 HTTP Verb Tampering 5,437; 310 Scanning for Vulnerable Software 2,718; 153 Input Data Manipulation 2,272; 16 Dictionary-based Password Attack 1,847; 33 HTTP Request Smuggling 1,059; 248 Command Injection **1**. |
-| Gotchas | **Response fields leak the label**: `http_status_message` is "Not Found" for all attacks. Drop all response fields (D7). Some benign rows are mislabeled (reported by the WAMM paper, arXiv 2512.23610). Imbalanced across CAPEC classes. |
+| Gotchas | **Response fields leak the label**: `http_status_message` is "Not Found" for all attacks. Drop all response fields (D7). **About 9% of the benign rows may be attacks:** the WAMM paper (arXiv 2512.23610) flagged 48,522 of the 525,195 benign rows with 127 regex patterns plus an LLM check (not independently verified; their cleaned versions are only "available on request"). Audit the benign rows in P3 (D22) and measure the effect. Imbalanced across CAPEC classes. |
 | Fields used | Method, path, query; label and CAPEC class as targets. |
 | Source | Harvard Dataverse, "SR-BH 2020 multi-label dataset", doi:10.7910/DVN/OGOIXX, version 1.2 (2022-06-06), file id 6319496. Also linked from Mendeley Data for Computers & Security. |
 | License | **CC0 1.0** (as stated on Dataverse; an earlier note here said CC BY). Cite the paper anyway. |
 | Cite | Sureda Riera, Bermejo Higuera, Bermejo Higuera, Martínez Herraiz, Sicilia Montalvo. "A new multi-label dataset for Web attacks CAPEC classification using machine learning techniques." Computers & Security 120, 102788 (2022). |
 | Used mirror / checksum | Dataverse, downloaded 2026-12-13; MD5 matched Dataverse's (`173ec515…`). SHA-256 in `scripts/download_datasets.sh`. |
+
+### Biblio-US17 (P3, D22; access requested)
+
+| | |
+|---|---|
+| What | Anonymized, labelled HTTP requests (selected fields) from a real production web server, the library of the University of Seville, over 6.5 months in 2017. Labelled by four signature detectors (Snort, Nemesida, ModSecurity CRS 3.3.2 at paranoia levels 1 and 2) plus manual supervision and a vocabulary inspection; attacks have confidence levels (LVL1 = undoubted). |
+| Size | 47,402,907 requests (RAW), 42,473,128 clean (normal), 327,906 LVL1 attacks. Attack URIs repeat a lot: after the authors' repetition filter only 5,207 attacks remain. Daily files; time-independent and time-dependent 60/30/10 partitions generated by a provided script. Archive `Biblio-US17.tar.gz`, 1,223,176,305 B, MD5 `bda3bc86b8bb6d8768e88431a861b737` (from the repository API). |
+| Fields | `IDENTIFIER METHOD URI PROTOCOL RESP_CODE RESP_SIZE`, tab-separated. Exactly our D7 fields (method, path, query); response code and size must not become features. |
+| Use | Real benign traffic at scale (a realistic false-positive test) and real attacks; a second real-traffic training set next to SR-BH. |
+| Source | idUS (University of Seville), https://hdl.handle.net/11441/148254 . Files are restricted: access through the repository's "request a copy" form. Dataset page: https://dtstc.ugr.es/neus-cslab/recursos/ds-biblio/ |
+| License | CC BY-NC-ND 4.0 per the repository (the README says CC BY-NC). Non-commercial use; never redistribute the data or derivatives. |
+| Cite | Díaz-Verdejo, Estepa, Estepa, Muñoz-Calle, Madinabeitia. "Biblio-US17: A large real and labeled URI dataset for website modelling towards anomaly-based intrusion detection systems." Computers & Security, 2023. Also: "Building a large, realistic and labeled HTTP URI dataset for anomaly-based intrusion detection systems: Biblio-US17", Cybersecurity (Springer), 2025. |
+| Used mirror / checksum | (fill in when access is granted) |
+
+### ModSecurity 30-day 2025 (P3 recall test, D22)
+
+| | |
+|---|---|
+| What | 147,205 malicious HTTP requests blocked by ModSecurity 2.9.3 with OWASP CRS 3.2.3 on a production web server, 27 Jul – 25 Aug 2025: SQL injection, XSS, local file inclusion, scanner probes, malformed and evasive input. Anonymized; keeps method, URI, triggered rule IDs, headers and user agent. |
+| Use | Attacks only, no benign traffic: a modern recall test for the model trained on public data (P3). Labels come from the WAF itself, so it measures "does the model catch what CRS blocks", not ground truth. |
+| Source | Zenodo record 17178461 (`owasp.zip`, 29,524,147 B, MD5 `95b7a8237abc163d8ca31e49f7318efd`). |
+| License | CC BY 4.0 |
+| Cite | Lucz, Forstner. "A Thirty-Day Dataset of Malicious HTTP Requests Blocked by OWASP ModSecurity on a Production Web Server." Data 10(11):186, 2025. doi:10.3390/data10110186 |
+| Used mirror / checksum | (fill in P1 step 0d) |
 
 ### Lab dataset (P5, ours)
 
@@ -63,7 +100,6 @@ Counts marked "verify" come from papers or mirrors and must be re-counted after 
 | Dataset | Why not (for now) |
 |---|---|
 | CIC-IDS2017 / CSE-CIC-IDS2018 | Network flows, not app logs. The originals have serious flow-construction and labeling errors (Engelen et al. 2021 found that more than 25% of flows are artifacts). If ever used, take the corrected releases (Engelen/Liu et al. 2022; BCCC versions). |
-| UNSW-NB15 | Network flows (49 features; official split 175,341 / 82,332). A newer alternative to NSL-KDD if the professor prefers one. |
+| UNSW-NB15, NF-UNSW-NB15-v3 | Network flows (49 features; official split 175,341 / 82,332). The 2025 NetFlow v3 release (UQ, 53 features, 2.37M flows, 5.4% attacks, timestamps) was the runner-up for the P1 warm-up (D21). Known artefact: benign and attack traffic differ in TTL by design (Flood et al., "Bad Design Smells in Benchmark NIDS Datasets", EuroS&P 2024), so a model can score highly on TTL alone. |
 | WEB-IDS23 (Osnabrück, osnaData DOI 10.26249/FK2/MOCIY8) | Zeek flow features, not request logs. Useful as a **design reference**: Juice Shop + benign bots + sqlmap/Hydra/Selenium attacks, labels from generator logs (the same idea as our lab). |
-| ModSecurity 30-day dataset (MDPI Data 10(11):186, 2025) | 147,205 blocked malicious requests from a production server; attacks only, no benign traffic. Possible extra recall test on modern payloads (parking lot). |
 | Loghub (HDFS, BGL, ...) | System failure logs, not security attacks. |
