@@ -20,7 +20,7 @@ Outcome: (fill in at the end of the phase)
 | 3 | Tools in ml-lab (D20: working copy moves there) | done (snapshot `tools-ok`) |
 | 4 | Repo skeleton, `.gitattributes`, CI, `uv lock` | done |
 | 5 | GPU check (torch `sm_120`, matmul on both GPUs) | done |
-| 6 | Dataset download script, run, checksums recorded | |
+| 6 | Dataset download script, run, checksums recorded | done |
 | 7 | CI green | done (first run, step 4d) |
 
 ## Running log
@@ -539,6 +539,44 @@ took 1 s instead of 4 s. GitHub detects the license as MIT. **Step 4 done**, in 
   to remove two harmless lines. Not tested.
 - Found: ml-lab has no C compiler, which `torch.compile` / Triton would need. Parked in the plan.
 - **Step 5 done**, in about 20 min.
+
+**Step 6, datasets** (`scripts/download_datasets.sh`).
+- Research before writing the script showed that two sources in `docs/datasets.md` were wrong or gone:
+  - The Zenodo NSL-KDD record is a reworked copy (tab-separated, label already binary, no difficulty
+    column, 14.7 MB instead of 19.1 MB).
+  - The official CSIC 2010 site doesn't respond (timeouts on HTTP and HTTPS from ml-lab; Ivan couldn't
+    open it in his browser either). The Internet Archive has the page but not the `.rar` files.
+  - SR-BH's license on Dataverse is CC0 1.0, not CC BY.
+- Sources used, each pinned (Git commit or Dataverse file id):
+
+  | Dataset | Source | Checked against |
+  |---|---|---|
+  | NSL-KDD | GitHub `Jehuty4949/NSL_KDD` @ `27bbbdf` (2015) | GitHub's blob hashes; the original UNB zip in the same repo (byte-identical); a second mirror from 2016 (same blob hashes) |
+  | CSIC 2010 | GitHub `msudol/Web-Application-Attack-Datasets` @ `424c6e1` | GitHub's blob hashes; a second mirror from 2018 for two of the three files (identical apart from CRLF line endings) |
+  | SR-BH 2020 | Harvard Dataverse, v1.2, file id 6319496 | Dataverse's MD5 |
+
+- Only after those checks were the SHA-256 values written into the script. From now on the script
+  verifies against them.
+- The script:
+  - Downloads to `.part` and renames only after the checksum matches.
+  - Skips files that are already verified; `--verify` only checks.
+  - Works from any folder; exit 1 on a missing or mismatched file, 2 on a bad argument.
+- Tested here:
+  - `--verify` on the manual downloads.
+  - One changed byte → `MISMATCH`, exit 1. A normal run then re-downloads and repairs it.
+  - A deleted file is downloaded again, also when run from `/`.
+  - A wrong expected checksum keeps the `.part` file for inspection.
+  - A bad argument → exit 2.
+- Downloads took about 26 s in total; `data/raw/` holds 492 MB. Not run in CI.
+- Counts (all "verify" items in `docs/datasets.md` are now settled):
+  - NSL-KDD: 125,973 / 22,544 lines, 43 fields.
+  - CSIC: 36,000 / 36,000 / 25,065 requests.
+  - SR-BH: 907,815 rows (the paper says 907,814), 525,195 normal and 382,620 attack. It has **13** CAPEC
+    columns, not 12; one of them (248 Command Injection) has a single row. 9,238 rows are multi-label.
+- Found for later phases:
+  - CSIC's "anomalous" includes non-malicious "unintentional illegal requests".
+  - The P2 parser must accept both LF and CRLF.
+- **Step 6 done**, in about 45 min (mostly finding trustworthy sources).
 
 ## Decisions
 
