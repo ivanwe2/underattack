@@ -1,15 +1,159 @@
-# P1: fastai warm-up on UWF-ZeekData24 (+ NSL-KDD reference)
+# P1: fastai warm-up on the corrected CIC-IDS2017
 
-**Status: in progress** (started 2026-12-13). The running log below is condensed into the standard
-sections when the phase closes.
+**Status: documentation drafted** (2026-12-13; about 2 sessions against an estimate of 1.5, Ivan to confirm).
+Waiting for Ivan's review and his *Concepts learned*; the phase closes after that.
+
+The standard sections come first. The detailed running log, written as the work happened, is kept at the end
+as the full record.
 
 ## Goal and outcome
 
-Goal: learn the fastai tabular workflow on modern, real data with honest evaluation, and get baseline
-numbers to cite (plan section P1, D21).
-Outcome: (fill in at the end of the phase)
+Goal: learn the fastai tabular workflow on modern, real data with honest evaluation, and get baseline numbers
+to cite (D23).
 
-## Progress
+Outcome:
+- **`ml/notebooks/01_warmup.ipynb` runs top to bottom** (about 12 minutes, deterministic). It trains a random
+  forest and fastai's `tabular_learner` on the corrected CIC-IDS2017 with two splits, and Ivan walked through it
+  section by section.
+- **The headline:** a random split gives about 0.999 for every model. On the by-day split (every test attack
+  type unseen in training) F1 is still about 0.955, but only DDoS is caught. Every other unseen type is caught
+  at 0–8%; DDoS alone is 92% of the test's attack rows.
+- **The forest ranks unseen attacks far better than the net:** FPR at 95% recall 0.007–0.016 against
+  0.33–0.90 over seeds 0–3. Bigger or longer-trained networks don't help on unseen attacks (5d).
+- **`Dst Port`:** no reliable gain for either model over seeds 1–3 (the seed-0 gain was luck), and its
+  embedding learned "ports attacked in this lab", not services. It stays out of the main model.
+- **The GPU pays off only for a big network:** 1.1–1.8× for the default 39,228 weights, about 11× for 8.4
+  million.
+- Step 9, the NSL-KDD reference run, was cut (D24): the by-day split already covers its lessons.
+
+## What was built
+
+| What | Where |
+|---|---|
+| The warm-up notebook: setup, load, clean, splits, random forest, `tabular_learner` (5a–5d), `Dst Port` experiment, results, CPU vs GPU, save | `ml/notebooks/01_warmup.ipynb` |
+| Evaluation metrics, shared with P3's `evaluate.py`: `binary_report`, `fpr_at_recall`, `rate_by_type` | `ml/src/detector_ml/metrics.py`, 9 tests in `ml/tests/test_metrics.py` |
+| Results: JSON written by the notebook, and the readable write-up | `reports/p1/cicids2017_results.json`, `reports/results.md` |
+| Notebook rules (thin notebooks, committed outputs, explicit splits, nothing machine-specific in outputs) | `ml/notebooks/README.md` |
+| Data review scripts from step 0b (the shortcut tests) | `ml/scripts/p1_data_review/` |
+| Downloads: the corrected CIC-IDS2017, UWF-ZeekData24 (leakage demo), ModSecurity 30-day 2025 (P3) | `scripts/download_datasets.sh` (15 files with SHA-256) |
+| Dependencies: `scikit-learn`, `ipykernel`; the torch builds as dependency groups `cu132` (default) and `cpu` (L6) | `ml/pyproject.toml`, `ml/uv.lock` |
+
+How to run (in ml-lab, from the repo root):
+
+```bash
+scripts/download_datasets.sh --verify     # the data is on disk and matches its checksums
+cd ml && uv sync && uv run pytest         # 12 tests
+
+# Interactive: VS Code → ml/notebooks/01_warmup.ipynb → kernel ".venv" → Restart, then Run All.
+# Headless (this produced the committed outputs; about 12 min, peak about 6 GB of RAM):
+uv run --with nbclient jupyter execute --inplace --timeout=1800 notebooks/01_warmup.ipynb
+```
+
+Before a run: the LLM container's model is unloaded (sections 5–8 use the GPU), and no other notebook kernel is
+running (L9).
+
+## Decisions
+
+- **D21** (superseded by D23): UWF-ZeekData24 as the warm-up. It failed the data check in step 0b.
+- **D22:** more HTTP data for P3 (Biblio-US17 requested, ModSecurity 30-day added, SR-BH label audit).
+- **D23:** the corrected CIC-IDS2017, split by day so the test holds only unseen attack types, with the random
+  split reported alongside.
+- **D24:** step 9 (NSL-KDD) cut.
+
+Choices inside the notebook (not numbered decisions; the reasons are in the notebook text):
+- "Attempted" flows count as benign, as the dataset's authors advise.
+- Duplicates are removed on the feature columns plus the label, leaving `Dst Port` and `day` out of the
+  comparison, so the main model and the `Dst Port` experiment use the same rows.
+- fastai's default preprocessing, without a log transform (5c).
+- `Dst Port` stays out of the main model (section 6).
+
+## Results
+
+Full tables in `reports/results.md`. The numbers that matter:
+
+| Model (seed 0) | Split | F1 | PR-AUC | FPR at 95% recall |
+|---|---|---|---|---|
+| Random forest | random | 0.9996 | 1.0000 | 0.000 |
+| Neural net | random | 0.9985 | 0.9998 | 0.000 |
+| Random forest | by-day | 0.9551 | 0.9686 | 0.016 |
+| Neural net | by-day | 0.9565 | 0.9513 | 0.332 |
+
+Over seeds 1–3 on the by-day split, the forest's FPR at 95% recall stays at 0.007–0.016 and the net's moves
+between 0.59 and 0.90. Per attack type (by-day, every model): DDoS 99.5–99.9%, Portscan 5–7%, everything else
+0–8%.
+
+## What broke and why
+
+Incidents (details in `docs/lessons-learned.md`):
+- **L6:** `uv add` silently swapped the CUDA torch build for PyPI's. Fixed with dependency groups.
+- **L7:** seeded GPU runs differed by up to 0.01. Fixed with `torch.use_deterministic_algorithms(True)` and
+  `CUBLAS_WORKSPACE_CONFIG`.
+- **L8:** out-of-memory kills from fastai `Learner` reference cycles. Fixed with functions and `gc.collect()`.
+- **L9:** two notebook runs at once ran ml-lab out of memory; one kernel crashed. One run at a time.
+
+Things that turned out wrong when tested:
+- **UWF-ZeekData24** looked ideal on paper (real, recent, log-based), but a one-question tree separates its
+  classes at 97.5% (step 0b). Hence D23.
+- **Claude's first test example** for the collinear-point pitfall in `roc_curve` didn't trigger it. A 6-row
+  example does; checked that the test fails without the fix.
+- **A log transform** that changes nothing on the random split cut DDoS recall to 0.84–0.88 on the by-day
+  split (5c).
+- **The `Dst Port` gain** (forest PR-AUC 0.969 → 0.987, net FPR at 95% recall 0.33 → 0.09) came from one
+  seed, and the first notebook text reported it as a finding. Over seeds 1–3 it disappears.
+
+## Concepts learned
+
+*Ivan writes this section, in his own words.* Prompts, from the questions at the end of the notebook:
+1. Why does a port scan produce identical flows, while most benign flows don't?
+2. If a duplicate sits in both the training and the test set, does the score look better or worse than it
+   really is? Why?
+3. On the by-day split, F1 is about 0.95 but most attack types are caught 0%. How can both be true, and which
+   number belongs in a report?
+4. Why does PR-AUC barely move when the 0.5-threshold recall swings a lot?
+5. Why didn't a bigger network, trained longer, catch more unseen attacks? What would?
+6. What did the port embedding learn, and what happens to a port the model never saw in training? Why did the
+   seed-0 "gain" from the port disappear over seeds 1–3?
+7. Why does the GPU barely help the default network, but run the 200× one about 11 times faster? Why does a
+   large language model need a GPU at all?
+
+Vocabulary worth having in your own words: features and label; train, valid and test; stratified split;
+leakage; `TabularPandas` and its procs; embedding; batch, epoch, loss, learning rate; `lr_find`,
+`fit_one_cycle`; overfitting; precision, recall, F1, PR-AUC, FPR at a fixed recall; threshold vs ranking.
+
+## Open questions and parked ideas
+
+- **Biblio-US17 access** is still pending. P3 can start without it.
+- **P3 checks carried over:** the SR-BH benign-label audit (D22) and the ModSecurity count (151,845
+  transactions against the paper's 147,205).
+- **Not tried, parked:** gradient-boosted trees (XGBoost, LightGBM, CatBoost) and newer tabular networks
+  (FT-Transformer, TabM, TabPFN); an ensemble of forest and net (fastbook chapter 9). Would any rank unseen
+  attacks better than the forest? A candidate baseline for P3 if time allows.
+- **GPU work** (Ivan's interest: managing GPUs in Kubernetes) stays in the parking lot for January (D14): the
+  P3 training image becomes the first GPU Job. The one model in this project's orbit that would need real GPU
+  time is the raw-request text model, also parked.
+- **NSL-KDD** comparison numbers: the files stay downloaded, for after 31 Dec if wanted.
+
+## Handoff
+
+For P2 (Go featurizer, Ivan writes):
+- **Correlated features share their importance** (section 4): don't drop a feature only because its
+  importance alone is low.
+- **Identifier-like values make lab shortcuts** (section 6): the port embedding learned "attacked in this lab",
+  not "what the service is". The same would happen with whole paths or hostnames as categories; features
+  should describe the request's shape and content, not which URL of Juice Shop it hit.
+
+For P3 (training and evaluation):
+- `detector_ml.metrics` is ready for `evaluate.py`.
+- **Report per attack type (or source), ranking metrics and at least 3 seeds;** never one F1 at 0.5 from one
+  run. Keep a random forest next to the net as the baseline: here it ranked unseen attacks far better.
+- In `train.py`: deterministic mode plus `CUBLAS_WORKSPACE_CONFIG` (L7); one function per experiment with
+  `gc.collect()` (L8); explicit splits by time or source (L5); one run at a time in ml-lab (L9).
+- Small tabular models gain little from the GPU, so the model service (P7) can run on the CPU. The training
+  `Dockerfile` (P3 step 7) targets the January GPU Job (D14).
+
+## Appendix: running log
+
+### Progress
 
 | Plan step | What | Status |
 |---|---|---|
@@ -19,11 +163,11 @@ Outcome: (fill in at the end of the phase)
 | 0d | ModSecurity 30-day 2025 in the download script | done |
 | 1 | Concept primer | done |
 | 2 | Notebook setup | done (L6) |
-| 3–6 | Notebook: load and clean, splits, random forest, `tabular_learner`, `Dst Port` experiment (together) | written and run by Claude; Ivan's walkthrough pending |
-| 7–8 | Evaluation; CPU vs GPU timing | done in the notebook; `reports/results.md` drafted; walkthrough pending |
+| 3–6 | Notebook: load and clean, splits, random forest, `tabular_learner`, `Dst Port` experiment (together) | done; walked through with Ivan |
+| 5d | Network size and training length (added after the walkthrough, at Ivan's question) | done |
+| 7–8 | Evaluation; CPU vs GPU timing | done (`reports/results.md`) |
 | 9 | NSL-KDD reference run | **cut** (D24) |
-
-## Running log
+| close | Phase documentation | drafted; *Concepts learned* waits for Ivan |
 
 ### 2026-12-13
 
@@ -264,26 +408,44 @@ detail later", while he was away for about an hour).
     functions plus `gc.collect()`; peak 5.9 GB.
 - **Results:** `reports/p1/cicids2017_results.json`, written by the notebook, and `reports/results.md`,
   generated from it.
-- **Still to do in P1:**
-  - Ivan walks through the notebook section by section, then answers its 6 questions (they feed
-    *Concepts learned*).
-  - Step 9 (NSL-KDD reference run): not started. It's the first cut if P1 runs long.
-  - The phase-closing documentation.
 
-## Decisions
+**Walkthrough with Ivan (evening).**
+- The first pass started too deep (GPU determinism in section 0) and Ivan felt lost. Restarted from the big
+  picture: what one flow is (with medians of real Wednesday rows: normal browsing, DoS Hulk, Slowloris), three
+  words (features and label, train and test, score and threshold), and the sections in plain words. Then one
+  section per message; section 5 and sections 7–8 each in one message, at his request.
+- Ivan read the notebook's questions but didn't answer them in the session; they are the prompts for
+  *Concepts learned*.
+- **Ivan's questions:** is the net weak, or just undertrained? Are there better networks? Would one with more
+  weights do better, and need the GPU? He had expected training to take hours. Answer: tabular data trains in
+  seconds, and the limit on unseen attacks is information in the training data, not capacity. Tested in a new
+  section 5d. Better tabular models (gradient-boosted trees, FT-Transformer, TabM, TabPFN) are parked.
+- **Training stays on the GPU** (Ivan wants to learn running GPUs in Kubernetes). The GPU node itself stays
+  parked for January (D14).
 
-- D21, D22 (step 0a). D23 (after step 0b) supersedes D21.
-- D24: step 9, the NSL-KDD reference run, is cut; the by-day split already covers its lessons.
-
-## Concepts learned
-
-Ivan writes this section at the end of the phase.
-
-## Open questions and parked ideas
-
-- When will Biblio-US17 access be granted? P3 can run without it (CSIC + SR-BH), but it's the best
-  real-traffic set we have.
-
-## Handoff
-
-(fill in at the end of the phase)
+**Follow-ups from the walkthrough** (the notebook re-run twice, about 12 min each):
+- **Section 5d, network size:** [200, 100], [1000, 500] and [4000, 2000] (39 k, 595 k and 8.4 M weights),
+  3 and 10 epochs, seeds 1–3. Random-split F1 0.9986 → 0.9991. On the by-day split every bigger or longer
+  version is the same or slightly worse (unseen attacks other than DDoS caught: 1.5–4.6% → about 1%). The
+  prediction, written into the notebook before the run, holds.
+- **Two caveats replaced by measurements:**
+  - The forest with seeds 1–3 (5c): FPR at 95% recall 0.007–0.016. Its lead over the net is real.
+  - `Dst Port` with seeds 1–3, both models (section 6): no reliable gain. The seed-0 "improvement" was luck;
+    the first notebook text had reported it as a finding.
+- **Section 8:** the 8.4 M-weight network takes 66.6 s per epoch on the CPU against 6.2 s on the GPU (10.7×);
+  the default network stays at 1.1–1.8×.
+- **Text fix in 5c:** "scores below 0.5 but still above benign" holds for DDoS under the log transform, not for
+  all unseen attacks; the net scores the other unseen attacks no higher than much of the benign traffic.
+- **Code:** `run_rf` gained `seed`, `run_nn` gained `layers`. The save cell moved to the end (section 9), so the
+  JSON also holds the seed checks, 5d and the timings. nbclient's per-cell timestamps are stripped before
+  committing (rule added to `ml/notebooks/README.md`).
+- **Incident (L9):** Ivan re-ran the old notebook in VS Code while Claude's headless run was going. Two runs at
+  once ran ml-lab out of memory, and his kernel crashed. Claude's run survived, but its timings had overlapped,
+  so the committed outputs come from a second, clean run. Rule: one notebook run at a time.
+- **Determinism, again:** Ivan's afternoon run rewrote the results JSON byte for byte, and the two evening runs
+  match in every output except the timings.
+- **Step 9 cut (D24),** agreed with Ivan. The NSL-KDD files were checked on disk: 17 of KDDTest+'s 37 attack
+  types are missing from KDDTrain+ (3,750 of 12,833 test attack rows). The by-day split asks the same question
+  in a stricter form.
+- **Closing documentation:** this note restructured into the standard sections. *Concepts learned* waits for
+  Ivan.
