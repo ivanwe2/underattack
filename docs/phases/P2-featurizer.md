@@ -348,8 +348,8 @@ Commits: schema + interface; CSIC; SR-BH + Traefik + real-file check.
 | Plan step | What | Status |
 |---|---|---|
 | 1 | Primer, part 1 | done |
-| 2 | `internal/schema` (Ivan) | in progress |
-| 3 | Parsers: CSIC (Ivan), SR-BH and Traefik stub (Claude); real-file counts | |
+| 2 | `internal/schema` (Ivan) | done |
+| 3 | Parsers: CSIC (Ivan), SR-BH and Traefik stub (Claude); real-file counts | in progress: `parse.Parser` done |
 | 4 | `internal/features` (Ivan), with primer part 2 | |
 | 5 | `cmd/featurize` (Claude) | |
 | 6 | Benchmark | |
@@ -376,6 +376,16 @@ breaks inside fields, and the longest CSIC line is 899 bytes.
 **Step 1, primer part 1:** given in the session (packages, `internal/`, exported names, structs and zero values,
 methods, implicit interfaces and `io.Reader`, errors as values, `defer`, gofmt). Ivan installed the VS Code Go
 extension in ml-lab.
+
+**Step 2, `schema.Request`** (Ivan typed, Claude reviewed). Ivan kept the proposed `Label` design: a named type
+whose zero value is `LabelUnknown`, so a parser that forgets the label can't produce benign rows. `String()`
+makes `Label` a `fmt.Stringer`. First table-driven test, `TestLabelString`, including the zero `Request`.
+Review note: the per-field comments had been left out as if they were explanations; they're the field docs
+(and carry the "never a feature" marks), so they went back in.
+
+**Step 3a, `parse.Parser`** (Ivan typed). `Parse(r io.Reader) iter.Seq2[schema.Request, error]`, introduced
+through C#'s `yield return`; the difference is that Go's `yield` returns false when the caller breaks, and the
+iterator must stop.
 
 ## Decisions
 
