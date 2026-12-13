@@ -541,6 +541,8 @@ per-phase docs.
 - **Dependabot for GitHub Actions** (P0 step 4d): the actions are pinned to commit SHAs, which never
   update by themselves; a small `.github/dependabot.yml` would open pull requests for new versions.
 - **actionlint** for the workflow files: catches expression and input mistakes that a YAML parse misses.
+- **C compiler in ml-lab** (`sudo apt install build-essential`): only needed for `torch.compile` / Triton,
+  which fastai tabular training doesn't use (P0 step 5).
 
 ## 10. Risks
 

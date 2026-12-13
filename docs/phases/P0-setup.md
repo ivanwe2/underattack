@@ -18,10 +18,10 @@ Outcome: (fill in at the end of the phase)
 | 0 | First commit of the starter docs, pushed | done (`5fc1edb`) |
 | 1 | Create the ml-lab LXC with both GPUs (the step 2 explainer was given first) | done (snapshot `gpu-ok`) |
 | 3 | Tools in ml-lab (D20: working copy moves there) | done (snapshot `tools-ok`) |
-| 4 | Repo skeleton, `.gitattributes`, CI, `uv lock` | in progress |
-| 5 | GPU check (torch `sm_120`, matmul on both GPUs) | |
+| 4 | Repo skeleton, `.gitattributes`, CI, `uv lock` | done |
+| 5 | GPU check (torch `sm_120`, matmul on both GPUs) | done |
 | 6 | Dataset download script, run, checksums recorded | |
-| 7 | CI green | |
+| 7 | CI green | done (first run, step 4d) |
 
 ## Running log
 
@@ -494,6 +494,51 @@ session.
   MIT template (`api.github.com/licenses/mit`) except for one trailing empty line, so GitHub detects it.
   The datasets keep their own licenses.
 - Checked: every relative link in the README points to an existing file; no homelab specifics.
+
+**Step 4f, second CI run** (the README commit): green. setup-uv restored its cache (6 s), so `uv sync`
+took 1 s instead of 4 s. GitHub detects the license as MIT. **Step 4 done**, in about 1 h.
+
+**Step 5, GPU check** (`ml/src/detector_ml/gpu_check.py`, run with
+`cd ml && uv run --extra cu132 python -m detector_ml.gpu_check`).
+- The check is a module in the repo, so it can run again after any driver, CUDA or torch update. It
+  exits 1 if any check fails.
+- Before: Ivan unloaded the LLM container's model in llama-swap's web UI. `nvidia-smi` then showed
+  2 MiB and 18 MiB used. llama-swap loads the model again on its next request, so nothing needs undoing.
+- Results, the same on both cards (RTX 5060 Ti, compute capability 12.0, 15.5 GiB, 15.3 GiB free):
+
+  | Check | Result |
+  |---|---|
+  | `torch.cuda.is_available()`, 2 GPUs | ok (torch 2.15.0+cu132, CUDA 13.2, cuDNN 9.26) |
+  | fp32 matmul 4096×4096 vs CPU result | rel. error 1.18e-6, about 16.7 TFLOP/s |
+  | bf16 matmul 4096×4096 vs CPU result | rel. error 2.9e-3, about 50.4 TFLOP/s |
+  | copy `cuda:0` → `cuda:1` | exact; peer access `False` |
+  | fastai `tabular_learner`, 3 epochs on synthetic data | val. accuracy 0.996 (majority baseline 0.550) |
+  | peak memory per GPU | 288 MiB |
+
+- So the step 4c assumption holds: the newer pip CUDA libraries (cuBLAS 13.4, nvJitLink 13.5) work on
+  the host driver that supports at most CUDA 13.2 (minor-version compatibility).
+- The fp32 error of 1e-6 shows the matmul ran in full fp32: TF32 (which would give about 1e-3) is off by
+  default in PyTorch.
+- No peer-to-peer access between the cards: NVIDIA disables P2P on GeForce cards, so GPU-to-GPU copies
+  go through host RAM. That only matters for multi-GPU training, which isn't planned.
+- **What went wrong on the way:**
+  - The first fastai check failed with validation accuracy about 0.87 against my limit of 0.9: one epoch
+    at fastai's default learning rate (1e-3) is too little training. My limit was a guess, not a GPU
+    problem. Now 3 epochs at lr 1e-2, limit 0.95, and the majority-class baseline is printed for
+    context.
+  - The baseline differed between the two cards' runs with the same `seed=0`. Root cause:
+    `TabularDataLoaders.from_df` ignores `valid_pct=` and `seed=`. Lessons learned L5. Fixed with an
+    explicit `valid_idx` and `set_seed(0)`; two runs then gave identical numbers.
+- Warnings, not errors:
+  - `torch.jit.script` is deprecated.
+  - NumPy array not writable: pandas 3 hands out read-only arrays (copy-on-write), and fastai turns them
+    into tensors. Together with the step 4c `Pandas4Warning`, that's the second sign that fastai 2.8.12
+    isn't fully tested with pandas 3. P1 watches for it.
+- **Dropped from the plan:** checking whether the `nvidia-caps` device nodes are needed. They are only
+  for MIG, which these cards don't support. Testing it would mean editing ml-lab's config and restarting,
+  to remove two harmless lines. Not tested.
+- Found: ml-lab has no C compiler, which `torch.compile` / Triton would need. Parked in the plan.
+- **Step 5 done**, in about 20 min.
 
 ## Decisions
 
