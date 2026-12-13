@@ -200,28 +200,36 @@ types; NSL-KDD as a reference run; it supersedes D21, which picked UWF-ZeekData2
    - add `ipykernel` and declare `scikit-learn` directly (both via `uv add`), then re-lock;
    - install the VS Code Jupyter extension in ml-lab and pick `ml/.venv` as the kernel;
    - set a rule on whether notebook outputs are committed.
-3. **[Ivan] `ml/notebooks/01_warmup.ipynb`, load and clean:**
+Steps 3–6 and 9 are **[Together]** since 2026-12-13, at Ivan's request (Python isn't his main language):
+Claude writes the notebook cells with explanations and C# comparisons, Ivan runs them, makes the
+decisions, does the small "try it" exercises and answers the questions in the notebook. The Go code
+from P2 on stays "Ivan writes".
+
+3. **[Together] `ml/notebooks/01_warmup.ipynb`, load and clean:**
    - load the five day files from the zip with explicit types;
    - relabel "Attempted" flows as benign (the authors' advice);
    - drop identifier columns (`id`, `Flow ID`, IPs, ports, `Timestamp`) and say why each one goes;
    - dedupe (about 18% exact duplicates);
    - build a binary label and keep the attack type.
-4. **[Ivan] Two splits, both explicit** (`valid_idx` / `splits=`, L5):
+4. **[Together] Two splits, both explicit** (`valid_idx` / `splits=`, L5):
    - **random** (stratified), to see the "99%" number;
    - **by day:** train and validate on Mon–Wed (benign, FTP/SSH brute force, the DoS family), test on
      Thu–Fri (port scans, DDoS, botnet, web attacks, infiltration: all unseen in training). Validation is
      a held-out part of Mon–Wed.
 
    Record the row counts after each step.
-5. **[Ivan] Random forest baseline** (scikit-learn). Use feature importance as a leakage check: if one
+5. **[Together] Random forest baseline** (scikit-learn). Use feature importance as a leakage check: if one
    column explains everything, find out why before going on.
-6. **[Ivan] `tabular_learner`:** `lr_find`, `fit_one_cycle`, embeddings for the categorical columns. Same
+6. **[Together] `tabular_learner`:** `lr_find`, `fit_one_cycle`, embeddings for the categorical columns. Same
    split as the random forest.
+   - **6b. `Dst Port` experiment** (Ivan chose it, 2026-12-13): add `Dst Port` back as a categorical with
+     an embedding, on the same rows, and compare both splits with and without it. Shows what an
+     embedding learns about services, and whether the port is a shortcut.
 7. **[Together] Evaluation** (CLAUDE.md rules): precision, recall, F1, PR-AUC, FPR at a fixed recall, and
    a confusion matrix per tactic. Random forest vs neural net.
 8. **[Together] Training time on CPU vs GPU, measured** (unload the LLM container's model first). The
    prediction to test: a small tabular net gains little from the GPU.
-9. **[Ivan] NSL-KDD reference run:** the same notebook steps on KDDTrain+ / KDDTest+ (the official test
+9. **[Together] NSL-KDD reference run:** the same notebook steps on KDDTrain+ / KDDTest+ (the official test
    file, no random split).
    - Map attack names to binary and to 5 classes (normal, DoS, Probe, R2L, U2R).
    - Drop the difficulty column.

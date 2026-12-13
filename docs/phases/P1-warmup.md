@@ -19,8 +19,8 @@ Outcome: (fill in at the end of the phase)
 | 0d | ModSecurity 30-day 2025 in the download script | done |
 | 1 | Concept primer | done |
 | 2 | Notebook setup | done (L6) |
-| 3–6 | Notebook: load, split by time, random forest, `tabular_learner` (Ivan) | |
-| 7–8 | Evaluation; CPU vs GPU timing | |
+| 3–6 | Notebook: load and clean, splits, random forest, `tabular_learner`, `Dst Port` experiment (together) | written and run by Claude; Ivan's walkthrough pending |
+| 7–8 | Evaluation; CPU vs GPU timing | done in the notebook; `reports/results.md` drafted; walkthrough pending |
 | 9 | NSL-KDD reference run | |
 
 ## Running log
@@ -166,6 +166,109 @@ Defaults checked in the installed fastai 2.8.12 rather than quoted from memory:
 A test showed that `FillMissing` and `Normalize` compute their statistics on the **training rows only**.
 Train median 2.5 against an all-rows median of 4.0; train mean 2.5. So the procs don't leak validation
 data, as long as the split is passed in.
+
+**Change to the working agreement (Ivan, 2026-12-13).** Python isn't Ivan's main language, so the P1
+notebook is written together:
+- Claude writes the cells, with Markdown explanations and `# C#:` comparisons.
+- Ivan runs them, makes the decisions, does the "try it" exercises and answers the questions in the
+  notebook.
+- Steps 3–6 and 9 are now marked [Together] in the plan. Go code stays "Ivan writes".
+- Ivan also chose the optional **`Dst Port` experiment** (plan step 6b).
+
+**Step 3, notebook part 1 (setup, load, clean).** `ml/notebooks/01_warmup.ipynb`. Checked by running a
+scratch copy with `nbclient` before handing it over: 13 s end to end, 0.94 GB DataFrame.
+- **Load:** read straight from the zip. Identifier columns are never loaded. Everything is `float32`,
+  except the label.
+  - Measured on 2,099,976 rows: the plain pandas CSV reader takes **4.4 s**, so `pyarrow` isn't needed.
+- **Attempted flows:** 11,979 relabelled benign. Most are Botnet (4,067), DoS Slowhttptest (3,368) and
+  DoS Slowloris (1,847).
+- **inf/NaN:** only 5 rows, all benign: `Flow Bytes/s` and `Flow Packets/s` are infinite when the flow
+  duration is 0. Dropped.
+- **Duplicates:** 385,016 (18.3%), compared on the 82 feature columns plus the label. `Dst Port` and
+  `day` are left out of the comparison, so the main model and the `Dst Port` experiment use the same
+  rows.
+  - **Port scans collapse:** `Portscan` 159,066 → 1,683 and `Infiltration - Portscan` 71,767 → 6,127.
+    Two probes differ only in the destination port, which isn't a feature.
+  - Benign loses 10%.
+  - **Every other attack type has no duplicates.**
+  - With `Dst Port` in the comparison only 258,993 rows would go.
+- **Label conflicts:** 111 feature rows appear with two labels; 14 of them as benign and attack at once.
+  They set a small floor on the error. Kept.
+- **After cleaning:** 1,714,955 rows; attack share **16.5%** (it was 24.1% before the dedupe).
+  - Training days (Mon–Wed) hold benign, FTP/SSH-Patator, the DoS family and Heartbleed (11).
+  - Test days (Thu–Fri) hold DDoS 95,144, Infiltration-Portscan 6,127, Portscan 1,683, Botnet 736,
+    web attacks 104 and Infiltration 36.
+  - **So DDoS dominates the unseen-attack test.** The results must be reported per attack type, or DDoS
+    alone decides the number.
+- **Outputs and privacy:** fastai's import prints a `torch.jit.script` FutureWarning that contains an
+  absolute local path. The setup cell filters that one warning, and the notebook rules now say "no
+  absolute paths, hostnames or IPs in outputs; clear tracebacks".
+
+**Steps 4–8 written in one go** (Ivan, 2026-12-13: "write all the parts and we can go over each of them in
+detail later", while he was away for about an hour).
+- **How it was built:**
+  - Every part was first prototyped in a scratch script (timings, memory, results), then put into the
+    notebook.
+  - The notebook was run end to end with `nbclient`: 26 code cells, about 2.5 min, no errors, no stderr.
+  - Two full runs give identical results.
+  - The committed outputs come from the first of the two runs.
+- **New module `ml/src/detector_ml/metrics.py`,** with tests:
+  - `binary_report` (precision, recall, F1, FPR at 0.5, PR-AUC, FPR at 95% recall), `fpr_at_recall` and
+    `rate_by_type`;
+  - shared with P3's `evaluate.py`;
+  - 9 tests. One checks a real pitfall: `roc_curve`'s default `drop_intermediate=True` drops collinear
+    points and would overstate the FPR. My first example for it was wrong (4 rows don't trigger the drop);
+    a 6-row example does. Checked that the test fails with the default and passes with the fix.
+- **Splits (step 4):**
+  - random, stratified by attack type, 70/10/20;
+  - by-day: train and valid from Mon–Wed (996,880 / 110,765), test Thu–Fri (607,310).
+  - Asserts check that the parts don't overlap and cover every row. No test attack type appears in
+    training.
+- **Random forest (step 5):** 100 trees, `max_samples=200_000`, about 10 s.
+  - Random split: F1 0.9996.
+  - By-day: F1 0.955, but per type only DDoS is caught (0.997); Portscan 0.05, everything else 0.
+  - Feature importance: impurity is spread over packet-size columns (top 0.12), so no leakage alarm.
+  - **Permutation importance is about 0 for every column:** correlated near-copies (`Packet Length Std`
+    and `Variance`, ...) stand in for each other. Kept as a teaching point.
+- **`tabular_learner` (step 6):**
+  - Batch size 4096: 243 batches per epoch, 39,228 weights. `lr_find` valley 1e-3. 3 epochs of
+    `fit_one_cycle`, about 1 s per epoch on the GPU.
+  - By-day: F1 0.9565, the same per-type picture, but **FPR at 95% recall 0.33**, against the forest's
+    0.016.
+  - Random: F1 0.9985.
+- **Stability check (step 6, section 5c), added after a prototype surprise:**
+  - A signed log transform of the continuous columns dropped by-day DDoS recall.
+    - At lr 3e-3 in the prototype: to 0.10–0.61.
+    - At lr 1e-3 in the notebook: 0.997 → 0.84–0.88.
+  - PR-AUC stays at 0.94–0.95 either way.
+  - Without the transform, DDoS recall is 0.996–0.997 for seeds 1–3, but FPR at 95% recall varies from
+    0.59 to 0.90.
+  - Decision: keep fastai's default preprocessing (no log) and show the check in the notebook.
+- **`Dst Port` experiment (step 6b):**
+  - The port is a number for the forest and a categorical with an embedding for the net (1,620 ports in
+    training, embedding size 100).
+  - At threshold 0.5 nothing changes per type.
+  - The ranking improves: forest PR-AUC 0.969 → 0.987; net FPR at 95% recall 0.33 → 0.09.
+  - 79% of the `Infiltration - Portscan` test rows hit ports unknown to the model (`#na#`).
+  - **The embedding learned the lab, not services:**
+    - 80, 21 and 22 (the services attacked in training) end up close together, at cosine 0.2–0.55;
+    - 443 and 53 (no attacks in training) sit next to 88, 389, 445, 137/139 and 123, at cosine 0.4–0.85.
+  - `Dst Port` stays out of the main model.
+- **Timing (step 8), one epoch:**
+  - Batch size 4096: CPU 1.8–2.5 s, GPU 1.1 s. Batch size 1024: CPU 2.9–3.2 s, GPU 2.6–2.7 s.
+  - The prediction holds: a small tabular net gains little from the GPU.
+- **Two incidents, logged as lessons:**
+  - **L7:** seeded GPU runs aren't reproducible without `torch.use_deterministic_algorithms(True)`. Turned
+    on in the notebook's setup; no visible slowdown.
+  - **L8:** out-of-memory kills (exit 137) from fastai `Learner` reference cycles. Fixed with
+    functions plus `gc.collect()`; peak 5.9 GB.
+- **Results:** `reports/p1/cicids2017_results.json`, written by the notebook, and `reports/results.md`,
+  generated from it.
+- **Still to do in P1:**
+  - Ivan walks through the notebook section by section, then answers its 6 questions (they feed
+    *Concepts learned*).
+  - Step 9 (NSL-KDD reference run): not started. It's the first cut if P1 runs long.
+  - The phase-closing documentation.
 
 ## Decisions
 
