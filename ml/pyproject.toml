@@ -1,0 +1,65 @@
+[project]
+name = "detector-ml"
+version = "0.1.0"
+description = "Training, evaluation and serving for the underattack request classifier (fastai)."
+readme = "README.md"
+# An application, not a library: one Python version keeps the lockfile small and reproducible.
+requires-python = "==3.12.*"
+dependencies = [
+    "fastai>=2.8.12,<2.9",
+]
+
+[project.optional-dependencies]
+# Pick exactly one: `uv sync --extra cu132` (ml-lab, GPU) or `uv sync --extra cpu` (CI).
+# Without an extra, torch still arrives through fastai from PyPI as the multi-GB CUDA build.
+cu132 = [
+    "torch==2.15.0",
+    "torchvision==0.29.2",
+]
+cpu = [
+    "torch==2.15.0",
+    "torchvision==0.29.2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2",
+]
+
+[tool.uv]
+# The two extras never install together, so uv resolves the lock once for each.
+conflicts = [
+    [
+        { extra = "cu132" },
+        { extra = "cpu" },
+    ],
+]
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cu132", extra = "cu132" },
+    { index = "pytorch-cpu", extra = "cpu" },
+]
+torchvision = [
+    { index = "pytorch-cu132", extra = "cu132" },
+    { index = "pytorch-cpu", extra = "cpu" },
+]
+
+# explicit = true: only the packages listed in [tool.uv.sources] come from these indexes;
+# everything else comes from PyPI (guards against dependency confusion).
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[build-system]
+requires = ["uv_build>=0.13.14,<0.14.0"]
+build-backend = "uv_build"

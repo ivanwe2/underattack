@@ -423,6 +423,45 @@ session.
   `replace` to the local folder) fails with
   `use of internal package github.com/ivanwe2/underattack/internal/schema not allowed`.
 
+**Step 4c, the `ml/` Python project and `uv.lock`.**
+- Ivan chose **CPU torch in CI** (option A): CI installs the real dependency set with CPU wheels, so tests
+  may import fastai and torch. Option B (tests that never import torch) would have been lighter, but CI
+  couldn't test the training code.
+- Files: `ml/pyproject.toml`, `ml/.python-version` (3.12), `ml/README.md`, `ml/src/detector_ml/__init__.py`,
+  `ml/tests/test_smoke.py` (package import, a matrix product on CPU, `fastai.tabular.all` import).
+- `pyproject.toml`:
+  - `requires-python = "==3.12.*"` (an app, one Python).
+  - `fastai>=2.8.12,<2.9`.
+  - Two extras, `cu132` and `cpu`, each with `torch==2.15.0` and `torchvision==0.29.2`, declared as
+    `conflicts`.
+  - `[tool.uv.sources]` sends torch and torchvision to the matching PyTorch index. Both indexes are
+    `explicit = true`, so nothing else is taken from them.
+  - A `dev` group with `pytest>=9.2`; backend `uv_build>=0.13.14,<0.14.0` (the pin `uv init` generates).
+- `uv init` fills `authors` from the Git config (name and email). Left out, so no email lands in the repo.
+- `uv lock` resolved 120 packages in about 2 s. The lock has four torch entries:
+  - `2.15.0+cu132` (cu132 index);
+  - `2.15.0+cpu` (cpu index);
+  - plain `2.15.0` from the cpu index (the macOS build, which has no `+cpu` suffix);
+  - plain `2.15.0` from PyPI (the fork with no extra, which is what a sync without an extra would
+    install).
+- `uv export --extra cpu`: 96 packages, **no** `nvidia-*`, `cuda-*` or `triton`. `--extra cu132`: 113
+  packages, including `cuda-toolkit 13.2.2`, cuDNN 9.26, NCCL 2.30 and triton 3.9.
+- **CI dry run** (`uv sync --locked --extra cpu` into a throwaway env): 15 s, 1.3 GB, 3 tests pass.
+  The scratch folder is on `tmpfs` (RAM-backed, half of ml-lab's 8 GB), so the env was deleted right
+  after: big environments don't belong in `/tmp`.
+- **Real install** in ml-lab (`uv sync --locked --extra cu132`): 91 s; `ml/.venv` 5.7 GB; root disk went
+  from 3.4 GB to 9.9 GB used. `du` counted the shared files under `.venv` and only 797 MB under uv's cache:
+  uv hard-links from its cache into the env, so the CUDA libraries are stored once.
+  `torch 2.15.0+cu132`, `torch.version.cuda` 13.2, arch list includes **`sm_120`**. Tests pass (3).
+- Warnings seen (not errors):
+  - `torch.jit.script` is deprecated (raised while importing the fastai stack).
+  - `Pandas4Warning`: fastai 2.8.12 sets a pandas option that has had no effect since pandas 3.0. The
+    lock picked **pandas 3.1.2**, so fastai may not be fully tested with pandas 3. P1 uses
+    `TabularPandas` for real; if it breaks there, pin `pandas<3`.
+- *Assumption to test in step 5:* the `cuda-toolkit 13.2.2` metapackage pulled some newer libraries
+  (cuBLAS 13.4, nvJitLink 13.5). CUDA's minor-version compatibility should let them run on a driver that
+  supports at most 13.2. The GPU matmul in step 5 checks it.
+
 ## Decisions
 
 - D20: main working copy and Claude Code in ml-lab (step 3).
