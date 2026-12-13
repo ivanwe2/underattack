@@ -349,7 +349,7 @@ Commits: schema + interface; CSIC; SR-BH + Traefik + real-file check.
 |---|---|---|
 | 1 | Primer, part 1 | done |
 | 2 | `internal/schema` (Ivan) | done |
-| 3 | Parsers: CSIC (Ivan), SR-BH and Traefik stub (Claude); real-file counts | in progress: CSIC parser, table and golden tests done; SR-BH, Traefik, counts left |
+| 3 | Parsers: CSIC (Ivan), SR-BH and Traefik stub (Claude); real-file counts | in progress: CSIC (Ivan) and SR-BH (Claude) parsers done, real-file counts match; Traefik stub left |
 | 4 | `internal/features` (Ivan), with primer part 2 | |
 | 5 | `cmd/featurize` (Claude) | |
 | 6 | Benchmark | |
@@ -417,6 +417,29 @@ traversal path. Two findings from the scratch run shaped the test: `encoding/jso
 change that keeps the host in the path makes the golden test fail. Ivan typed `MarshalText` and the test,
 generated the golden file with `-update` and reviewed it; it's identical to the scratch run's.
 
+**Step 1.7, SR-BH parser** (Claude). `internal/parse/srbh`: `encoding/csv` with `ReuseRecord`, columns looked
+up by header name, the 13 attack columns discovered from the header (`<code> - <name>` after `000 - Normal`),
+labels strictly `0`/`1`, `AttackType` as the CAPEC codes joined by `;`. A golden test on 7 invented rows under
+the real header (documentation IPs only) and a 9-case error table. Three findings from the real file, now in
+`docs/datasets.md`:
+- **2 empty rows** (lines 14,412 and 163,886): only `000 - Normal` = 1, every request field empty. The plan
+  had no rule for them. Choice: the parser stays faithful and returns them with zero values (no time, no method,
+  empty path), because a parse error would block the whole file and silently skipping breaks the count rule.
+  **P3 drops them** (open question below).
+- **477 targets don't start with `/`:** 453 `CONNECT host:port`, 6 absolute URLs (proxy probes), a few
+  relative attack targets, and the 2 empty rows. Kept exactly as written; unlike CSIC, no host is stripped,
+  because here an absolute target is itself a sign of a proxy probe.
+- **Label noise:** 29,945 benign rows contain an obvious attack string once decoded (mostly `etc/passwd`),
+  consistent with the WAMM paper's 48,522. Input for the P3 label audit (D22).
+
+Naming lesson for the Go notes: a helper named `flag` clashed with the `flag` package imported by the test
+file of the same package (`flag already declared through import of package flag`); renamed to `labelSet`.
+
+**Step 1.9, real-file counts** (Claude). `internal/parse/realdata_test.go` (external package `parse_test`, to
+avoid an import cycle) parses every real file and checks the counts of section 5.4 plus the odd rows above.
+Skipped under `-short` and when `data/raw` is missing (CI). Everything matches; SR-BH's 907,815 rows parse in
+0.56 s, each CSIC file in about 20 ms.
+
 ## Decisions
 
 - D25 (planning).
@@ -428,6 +451,7 @@ Ivan writes this section at the end of the phase.
 ## Open questions and parked ideas
 
 - Traefik's JSON field names are still to be verified against its documentation and a real lab log (P4/P5).
+- SR-BH's 2 empty rows: P3 drops rows with an empty method and target, and reports the count.
 
 ## Handoff
 

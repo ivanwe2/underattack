@@ -1,0 +1,86 @@
+[
+  {
+    "Time": "2021-08-03T10:00:00+02:00",
+    "Client": "203.0.113.10",
+    "Method": "GET",
+    "Path": "/blog/",
+    "Query": "p=12&lang=en",
+    "Status": 200,
+    "HasBody": false,
+    "Label": "benign",
+    "AttackType": "",
+    "Source": "srbh"
+  },
+  {
+    "Time": "2021-08-03T10:00:07+02:00",
+    "Client": "203.0.113.66",
+    "Method": "GET",
+    "Path": "/wp-login.php",
+    "Query": "user=admin%27%20OR%20%271%27%3D%271",
+    "Status": 404,
+    "HasBody": false,
+    "Label": "attack",
+    "AttackType": "66",
+    "Source": "srbh"
+  },
+  {
+    "Time": "2021-08-03T10:01:15+02:00",
+    "Client": "198.51.100.23",
+    "Method": "CONNECT",
+    "Path": "www.example.com:443",
+    "Query": "",
+    "Status": 404,
+    "HasBody": false,
+    "Label": "attack",
+    "AttackType": "272;274",
+    "Source": "srbh"
+  },
+  {
+    "Time": "2021-08-03T10:02:30+02:00",
+    "Client": "203.0.113.10",
+    "Method": "POST",
+    "Path": "/wp-comments-post.php",
+    "Query": "",
+    "Status": 302,
+    "HasBody": true,
+    "Label": "benign",
+    "AttackType": "",
+    "Source": "srbh"
+  },
+  {
+    "Time": "2021-08-03T10:03:00+02:00",
+    "Client": "203.0.113.11",
+    "Method": "GET",
+    "Path": "/search",
+    "Query": "q=what?&x=1",
+    "Status": 200,
+    "HasBody": false,
+    "Label": "benign",
+    "AttackType": "",
+    "Source": "srbh"
+  },
+  {
+    "Time": "2021-08-03T10:04:45+02:00",
+    "Client": "198.51.100.7",
+    "Method": "GET",
+    "Path": "http://198.51.100.7:8080/pass",
+    "Query": "",
+    "Status": 404,
+    "HasBody": false,
+    "Label": "attack",
+    "AttackType": "272",
+    "Source": "srbh"
+  },
+  {
+    "Time": "0001-01-01T00:00:00Z",
+    "Client": "",
+    "Method": "",
+    "Path": "",
+    "Query": "",
+    "Status": 0,
+    "HasBody": false,
+    "Label": "benign",
+    "AttackType": "",
+    "Source": "srbh"
+  }
+]
