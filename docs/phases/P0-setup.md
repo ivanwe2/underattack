@@ -312,6 +312,45 @@ clones, 3e VS Code Remote SSH, 3f Claude Code in ml-lab (+ `CLAUDE.local.md` and
 - `kubectl get nodes`: three nodes `Ready`; client v1.36.8, server v1.36.5+k3s1. The nodes report only
   IPv4 addresses to Kubernetes; whether their OS also has global IPv6 addresses is still a P4 question.
 
+**Step 3d, GitHub access and clones.**
+- A new ed25519 key in ml-lab, added on GitHub as a **deploy key with write access for this repo only**,
+  and used only for `github.com` (`IdentitiesOnly yes` in `~/.ssh/config`). No passphrase, so pushes work
+  without typing; acceptable because the key can only touch one repo. Not agent forwarding: the laptop key
+  also reaches the Proxmox host, and forwarding would let anything in ml-lab use it during a session.
+- GitHub's host key was pinned only after its fingerprint matched the one published at
+  `https://api.github.com/meta`, fetched separately from the laptop:
+
+  ```bash
+  ssh-keyscan -t ed25519 github.com 2>/dev/null > /tmp/gh_hostkey
+  ssh-keygen -lf /tmp/gh_hostkey | grep -q 'SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU' \
+    && cat /tmp/gh_hostkey >> ~/.ssh/known_hosts
+  ```
+- `ssh -T git@github.com` greeted the repo (`Hi ivanwe2/underattack!`), with no host-key prompt (the pin
+  worked). Cloned this repo over SSH and `homelab-k8s` over HTTPS (public, read-only here; changes go
+  through Ivan's pull requests) side by side in the home directory. `git push --dry-run`:
+  `Everything up-to-date`. Git name and email set to the same values as on the laptop.
+
+**Step 3e, VS Code Remote SSH.**
+- On the laptop: an SSH alias `ml-lab` (user `ivan`, the laptop key, `IdentitiesOnly yes`,
+  `ForwardAgent no`), then `code --install-extension ms-vscode-remote.remote-ssh` and
+  `code --remote ssh-remote+ml-lab <repo path>`.
+- VS Code installed its server in ml-lab: 561 MB, not the "about 300 MB" estimated. From now on files,
+  terminals and extensions run in ml-lab; the laptop only draws the editor.
+- VS Code's terminal is a **non-login** shell, so it doesn't read `~/.profile` itself, yet `go`, `uv` and
+  `kubectl` are all on `PATH`: the VS Code server was started through an SSH login and passes its
+  environment on to the terminals. No `~/.bashrc` change needed.
+
+**Step 3f-a, Claude Code in ml-lab.** Downloaded the official install script to a file, read it, then ran
+it (instead of `curl | bash`). The script fetches the latest version number and that version's
+`manifest.json` from `downloads.claude.ai`, downloads the binary, checks its SHA-256 against the manifest
+and installs it into `~/.local/bin`. Same caveat as uv: checksum and binary come from the same server.
+Installed 2.1.346, the same version as on the laptop.
+
+**Step 3f-b, moving the context.** The last doc changes from the laptop were pushed and pulled in ml-lab.
+The gitignored `CLAUDE.local.md` and Claude Code's memory files were copied from the laptop with `scp`
+(they are not in Git, so a clone doesn't bring them). From here on, ml-lab's copy of `CLAUDE.local.md`
+is the one to keep up to date.
+
 ## Decisions
 
 - D20: main working copy and Claude Code in ml-lab (step 3).
