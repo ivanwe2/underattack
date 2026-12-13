@@ -1,7 +1,7 @@
 # P2: Go featurizer + dataset parsers
 
-**Status: in progress** (started 2026-12-13). The running log below is condensed into the standard sections
-when the phase closes.
+**Status: in progress** (started 2026-12-13). The detailed plan below was agreed on 2026-12-13; the running
+log after it records what happened. Both are condensed into the standard sections when the phase closes.
 
 ## Goal and outcome
 
@@ -9,13 +9,347 @@ Goal: one Go implementation that turns any request source (CSIC, SR-BH, later Tr
 vector, used offline for training now and online in P8 (D6, plan section P2).
 Outcome: (fill in at the end of the phase)
 
+## Plan
+
+### 1. What P2 delivers, and why
+
+```
+CSIC files ───► parse/csic ─────┐
+SR-BH CSV ────► parse/srbh ─────┼──► schema.Request ──► features.Extract ──► []float64 ──► cmd/featurize
+Traefik log ──► parse/traefik ──┘          (one struct)       (one implementation)           │
+                                                                                             ▼
+                                         data/processed/<source>.features.csv.gz  +  features.json
+```
+
+- **Why one implementation:** P3 trains on these vectors and P8 computes them live from Traefik logs. If Python
+  and Go computed features separately, they would drift (training-serving skew) and the live model would see
+  numbers unlike the ones it was trained on. So Go is the only implementation (D6), and `features.json` names
+  the columns and their version so the model service can refuse a mismatch.
+- **Done when** (plan): feature files exist for CSIC and SR-BH; `go test ./...` and `go vet ./...` are green;
+  `docs/features.md` and `features.json` exist.
+- **Not in P2:** dedupe, splits and training (P3); parsing real Traefik logs (P5, a stub now); the window layer
+  (P8).
+
+### 2. How we work: copy-writing
+
+Ivan (2026-12-13) learns Go by retyping explained code. For every [Ivan] piece:
+1. Claude shows one small piece in chat (one type, one function or one test table, at most about 40 lines).
+2. Claude explains each new piece of syntax, the C# equivalent and the best practice behind it.
+3. Ivan types it into the file himself (no paste) and runs the test.
+4. Claude reads the file, reviews it against the intent, and explains any error or difference.
+5. When a step is reviewed and green, Claude commits it (CLAUDE.md rule 5).
+
+[Claude] pieces are boilerplate: Claude writes them directly and points out the two or three lines worth
+reading.
+
+| File | Who | Session |
+|---|---|---|
+| `internal/schema/request.go`, `request_test.go` | Ivan | 1 |
+| `internal/parse/parse.go` (the interface) | Ivan | 1 |
+| `internal/parse/csic/csic.go`, `csic_test.go` | Ivan | 1 |
+| `internal/parse/csic/testdata/*` (fixtures, golden file) | Claude (fixtures), generated (golden) | 1 |
+| `internal/parse/srbh/srbh.go`, tests, fixtures | Claude | 1 |
+| `internal/parse/traefik/traefik.go`, tests, fixture (stub) | Claude | 1 |
+| `internal/parse/realdata_test.go` (counts on the real files) | Claude | 1 |
+| `internal/features/features.go`, `features_test.go`, `testdata/*` | Ivan | 2 |
+| `internal/features/bench_test.go` | Ivan | 2 |
+| `cmd/featurize/*` | Claude | 3 |
+| `docs/features.md` | Claude | 3 |
+
+Conventions: standard library only (nothing to pin); `gofmt` on save; doc comments on every exported name;
+error messages lowercase, without a final period, wrapped with context (`fmt.Errorf("line %d: %w", n, err)`);
+test fixtures are small samples written by us in each format, never copied dataset rows (no datasets in Git).
+
+### 3. Data facts the design rests on (measured on the raw files, 2026-12-13)
+
+| Fact | Consequence |
+|---|---|
+| CSIC: three files, 36,000 + 36,000 normal, 25,065 anomalous requests. Each request line has exactly three fields: method, **absolute URL** (`http://localhost:8080/tienda1/...`), protocol. | The parser strips `scheme://host[:port]` before splitting path and query. |
+| CSIC: a request is a request line, headers, a blank line, then for POST/PUT **exactly one body line** whose length equals `Content-Length` (17,977 checked, 0 mismatches); GETs have no body and no `Content-Length`. Requests are separated by blank lines. | A small state machine: request line → headers → blank → optional body line → blank lines. |
+| CSIC: every POST and PUT carries its parameters in the body, none has a query (9,977 of 25,065 anomalous, 16,000 normal POSTs). | `HasBody` is set; P3 leaves them out (D25). |
+| CSIC: longest line 899 bytes; LF line endings in our copy, CRLF in another. | `bufio.Scanner`'s default 64 KB line limit is enough, but we raise it to 1 MB for lab payloads; strip a trailing `\r`. |
+| CSIC: no broken `%`-escapes in any request line. | Lenient decoding is still required: fuzzers (P5) send them. |
+| SR-BH: 907,815 rows + header, 38 columns, **no line breaks inside fields**; longest request target 681 bytes. | `encoding/csv` with `FieldsPerRecord` fixed to the header length; stream row by row. |
+| SR-BH: `timestamp` like `17/Jul/2020:12:23:34 +0100`. | Go layout `02/Jan/2006:15:04:05 -0700`. Real timestamps make a time split possible in P3. |
+| SR-BH: methods include WebDAV verbs (453 each), `TRACE` 2,340, `HEAD` 1,103 (all attacks), 2 empty, 1 `THBQ`. | The parser keeps the method exactly as written; the features map anything unusual to `method_other`. |
+| SR-BH: 1 label set on 898,577 rows, 2 on 8,132, 3 on 1,088, 4 on 18 (9,238 multi-label rows, all attacks). | `AttackType` lists every CAPEC code set, in header order, joined by `;`. |
+| SR-BH: 23,658 of 382,620 attacks and 3,085 normal rows have a body. | `HasBody` from `request_body`; kept and measured in P3 (D25). |
+
+### 4. Packages and types
+
+```
+internal/
+├── schema/request.go         Request, Label
+├── parse/parse.go            the Parser interface
+├── parse/csic/               CSIC raw-text parser
+├── parse/srbh/               SR-BH CSV parser
+├── parse/traefik/            Traefik JSON stub
+└── features/features.go      SchemaVersion, Names, Extract
+```
+
+**`schema.Request`** (step 2): the plan's struct, plus `HasBody`, with `Label` as a named type. *Proposed in
+step 2:* the plan's `Label int // 0 benign, 1 attack, -1 unknown` makes the zero value mean benign, so a
+parser that forgets to set it silently produces benign rows. Instead:
+
+```go
+type Label int
+const (
+	LabelUnknown Label = iota // the zero value: a forgotten Label is unknown, never benign
+	LabelBenign
+	LabelAttack
+)
+```
+
+The CSV writer (session 3) maps benign → 0 and attack → 1, and refuses unknown labels for dataset sources.
+
+**`parse.Parser`** (step 3a):
+
+```go
+type Parser interface {
+	// Parse yields every request in r in order. On a malformed input or a read error it yields the
+	// zero Request with an error that names the line (or row), then stops.
+	Parse(r io.Reader) iter.Seq2[schema.Request, error]
+}
+```
+
+The caller: `for req, err := range p.Parse(f) { if err != nil { return err }; ... }`. A parse error is fatal:
+the counts must match `docs/datasets.md` exactly, so nothing is skipped silently. C# equivalent: an
+`IEnumerable<(Request, Exception?)>` written with `yield return`.
+
+### 5. Parser specifications
+
+#### 5.1 CSIC (`internal/parse/csic`, Ivan)
+
+`csic.Parser{Label: schema.LabelAttack, Source: "csic-test-anomalous"}`: one parser value per file, because the
+label comes from which file a request is in. The file → (label, source) mapping lives in `cmd/featurize`:
+
+| File | Label | Source |
+|---|---|---|
+| `normalTrafficTraining.txt` | benign | `csic-train-normal` |
+| `normalTrafficTest.txt` | benign | `csic-test-normal` |
+| `anomalousTrafficTest.txt` | attack | `csic-test-anomalous` |
+
+Rules:
+- Read lines with `bufio.Scanner` (buffer limit 1 MB); strip one trailing `\r` (CRLF files).
+- **Between requests:** skip blank lines. Any other line must be a request line, or it's an error
+  (`line N: expected a request line, got "..."`).
+- **Request line:** exactly three space-separated fields: method, target, protocol. Otherwise an error.
+- **Target:** if it starts with `http://` or `https://`, drop the scheme and the host (everything up to the
+  next `/`); then `path, query, _ := strings.Cut(target, "?")`. Path and query stay raw (no decoding).
+  An absolute URL without a path gives `/`.
+- **Headers:** read until the first blank line. Only `Content-Length` is looked at (case-insensitive name).
+- **Body:** if `Content-Length` > 0, the next line is the body: skipped, `HasBody = true`. Its content is never
+  stored (D7).
+- **Not available in CSIC:** `Time` (zero), `Client` (empty), `Status` (0), `AttackType` (empty).
+- End of input: yield the last request; a request cut off mid-headers is an error.
+
+Table-driven tests (`csic_test.go`), on small strings via `strings.NewReader`:
+
+| Case | Expected |
+|---|---|
+| GET with an absolute URL and a query | method, path, query split; host gone; label and source copied from the parser |
+| GET without a query | `Query == ""` |
+| POST with `Content-Length` and a body line | `HasBody == true`, body not in any field, `Query == ""` |
+| two requests back to back, with extra blank lines between | two requests, in order |
+| the same input with CRLF line endings | identical result |
+| a target that is already a bare path (`/a?b=1`) | works the same (Traefik-style targets) |
+| a request line with two fields | error naming the line number |
+| garbage where a request line should be | error naming the line number |
+| input ending in the middle of the headers | error |
+| empty input | zero requests, no error |
+
+Golden test: `testdata/sample.txt` (about 6 requests written by us in CSIC's format, including a POST, a PUT
+and URL-encoded attacks) → `testdata/sample.golden.json`, the parsed requests as indented JSON. The test
+compares the output with the golden file; `go test ./internal/parse/csic -update` rewrites it, and the diff is
+reviewed in Git. That's how a parser change shows up as a readable diff.
+
+#### 5.2 SR-BH (`internal/parse/srbh`, Claude)
+
+- `encoding/csv` reader, `FieldsPerRecord` = header length, `ReuseRecord = true` (one buffer for 907,815 rows).
+- Columns are found **by header name**, not position, so a reordered file fails loudly instead of silently.
+- **Used:** `timestamp` → `Time` (layout above), `src_ip` → `Client`, `request_http_method` → `Method` (as
+  written), `request_http_request` → `Path` and `Query` (split at the first `?`, raw),
+  `response_http_status_code` → `Status` (window layer only, never a feature), `request_body` non-empty →
+  `HasBody`, the 14 label columns → `Label` and `AttackType`.
+- **Labels:** `000 - Normal` = 1 → benign, `AttackType` empty. Otherwise attack, `AttackType` = the CAPEC codes
+  of every set column in header order, joined by `;` (e.g. `66;194`). A row with no label set, or with
+  normal plus a CAPEC class, is an error (datasets.md: none exist).
+- **Ignored on purpose:** every other request header (User-Agent per D8, cookie, referer, host, ...), the body
+  content (D7), and every response field except the status code (they leak the label, D7).
+- `Source` = `srbh`.
+- Tests: a fixture of about 5 rows written by us with the real header (normal, one attack, a multi-label
+  attack, a POST with a body, a query with a `?` in its value), plus error cases: a missing column, a bad
+  timestamp, a row with no label.
+
+#### 5.3 Traefik (`internal/parse/traefik`, Claude, stub; first cut if time runs short)
+
+- One JSON object per line → `Request`. Expected fields: `StartUTC` (time), `ClientHost`, `RequestMethod`,
+  `RequestPath` (path plus query), `DownstreamStatus`, `RequestContentSize` (> 0 → `HasBody`). **To verify**
+  against Traefik's documentation and a real log line from the lab in P4/P5 before relying on them.
+- `Label` stays unknown (live traffic); `Source` = `traefik`. Lab labels come from the pod-IP map (D10) in P5.
+- Test: one fixture line → one request.
+
+#### 5.4 Real-file check (Claude)
+
+`internal/parse/realdata_test.go`: parses every real file and checks the counts against `docs/datasets.md`. It
+calls `t.Skip` when `data/raw` is missing (CI has no datasets) and under `go test -short`.
+
+| File | Requests | Breakdown to check |
+|---|---|---|
+| CSIC `normalTrafficTraining.txt` | 36,000 | 28,000 GET, 8,000 POST with a body |
+| CSIC `normalTrafficTest.txt` | 36,000 | same |
+| CSIC `anomalousTrafficTest.txt` | 25,065 | 15,088 GET, 9,580 POST and 397 PUT, all with a body |
+| SR-BH | 907,815 | 525,195 benign, 382,620 attack; 9,238 multi-label; 26,743 with a body |
+
+### 6. Feature specification v1 (session 2; a draft for Ivan's review)
+
+**Inputs:** `Method`, `Path`, `Query`, and nothing else (D7). A test enforces it (section 8).
+
+**Decoding** (one function, lenient, written by Ivan):
+- Percent-decode once: a valid `%XX` (two hex digits) becomes that byte; a `%` not followed by two hex digits
+  stays as it is and counts as a broken escape. Never fails.
+- `+` becomes a space in the query (form encoding), but stays `+` in the path.
+- `P` = decoded path, `Q` = decoded query. Character counts and keywords run on `P` and `Q` separately and are
+  summed, so a match never spans the path/query boundary. Keywords compare in lowercase.
+
+| # | Name | Definition | Why (attack it targets) |
+|---|---|---|---|
+| 1 | `path_len` | bytes in the raw path | long paths: overflows, traversal chains |
+| 2 | `query_len` | bytes in the raw query | payloads live in the query |
+| 3 | `path_depth` | non-empty segments of `P` split on `/` | traversal, deep scanner probes |
+| 4 | `param_count` | non-empty `&`-separated pieces of the raw query | parameter pollution, fuzzing |
+| 5 | `max_value_len` | longest decoded parameter value (after the first `=`); 0 without parameters | a payload in one parameter |
+| 6 | `pct_count` | valid `%XX` sequences in the raw path and query | obfuscation by encoding |
+| 7 | `double_enc_count` | valid `%XX` still present in `P` and `Q` after one decode (`%2527` → `%27`) | double-encoding evasion |
+| 8 | `bad_escape_count` | `%` not followed by two hex digits, in the raw path and query | fuzzers, malformed input |
+| 9 | `non_ascii_count` | bytes ≥ 0x80 in `P` and `Q` | binary payloads, overflows, odd encodings |
+| 10 | `digit_ratio` | digits / bytes of `P`+`Q` (0 if empty) | numeric injection, encoded payloads |
+| 11 | `upper_ratio` | uppercase letters / bytes | case-mixing evasion (`UnIoN`) |
+| 12 | `special_ratio` | non-alphanumeric bytes / bytes | payloads are punctuation-heavy |
+| 13–24 | `n_squote`, `n_dquote`, `n_lt`, `n_gt`, `n_semicolon`, `n_lparen`, `n_rparen`, `n_percent`, `n_eq`, `n_amp`, `n_pipe`, `n_backtick` | counts of `' " < > ; ( ) % = & \| `` ` `` in `P` and `Q` | SQL string breaks, tags, stacked queries, function calls, leftover encoding, command chaining |
+| 25 | `query_entropy` | Shannon entropy of `Q` in bits per byte (0 if empty) | encoded or random payloads |
+| 26 | `path_entropy` | the same for `P` *(proposed, not in the plan's list)* | random scanner paths |
+| 27 | `kw_sql` | occurrences of `union`, `select`, `or 1=1`, `sleep(`, `--`, `/*` | SQL injection |
+| 28 | `kw_xss` | `<script`, `onerror=`, `javascript:`, `<iframe` | XSS |
+| 29 | `kw_traversal` | `../`, `/etc/passwd`, `win.ini` | path traversal, file disclosure |
+| 30 | `kw_cmd` | `$(`, `/bin/`, `cmd.exe`, `wget`, `curl` *(proposed: the plan's `;`, `\|` and backtick are already counted in 17, 23, 24)* | OS command injection |
+| 31–35 | `method_get`, `method_post`, `method_put`, `method_delete`, `method_other` | one-hot, exact and case-sensitive (`get` is other); empty and unknown methods are other | verb tampering, method shortcuts |
+| 36 | `path_suspicious_ext` | 1 if the last path segment ends in `.bak .old .orig .swp .inc .sql .log .conf .cfg .ini .env .sh .tar .gz .zip` *(proposed)* | scanners (nikto, ffuf) probing for leftovers |
+| 37 | `path_dotfile` | 1 if a segment starts with `.` and isn't `.` or `..` (`/.env`, `/.git/config`) *(proposed)* | the same |
+
+- **Never features:** `Time`, `Client`, `Status`, `HasBody`, `Label`, `AttackType`, `Source`, the body, every
+  header including User-Agent (D7, D8).
+- **Order and version:** `Names` is a fixed slice in table order; `Extract` returns `[]float64` of the same
+  length and order. `SchemaVersion = "1"`. Any change to a name, the order or a definition bumps it.
+- **Known evasions** (ПАКП discussion, and a test that documents them): `UN/**/ION` and `uni%0bon` slip past
+  the keyword list; `sel%2565ct` is decoded only once, so its keyword is caught only through
+  `double_enc_count`.
+- **Ivan decides at the start of session 2:** the proposed extras (26, 30, 36, 37), and whether method matching
+  stays case-sensitive.
+
+### 7. Output format (session 3)
+
+- `go run ./cmd/featurize csic [-in data/raw/csic2010] [-out data/processed]` reads all three CSIC files with
+  the mapping from 5.1; `featurize srbh [-in <csv>] [-out <dir>]` reads SR-BH. `traefik` stays a stub.
+- `data/processed/<source>.features.csv.gz`, one row per request, header first:
+  1. the 37 feature columns, in `Names` order;
+  2. then metadata, never features: `label` (0/1), `attack_type`, `source`, `has_body` (0/1), `time` (RFC 3339
+     UTC, empty if unknown), and the raw `method`, `path` and `query`, for error analysis in P3 and P6.
+- `data/processed/features.json`: `{"schema_version": "1", "names": [...]}`. P3 selects the training columns
+  from it, never from the CSV header, so a metadata column can't slip into training.
+- A dataset row with an unknown label stops the run with an error.
+
+### 8. Tests and quality gates
+
+| Check | Where |
+|---|---|
+| Table-driven unit tests per function | every package |
+| Golden files, with an `-update` flag | parsers; the whole feature vector |
+| Determinism: `Extract` twice on the same request gives the same vector; `Names` has no duplicates; `len(Extract(r)) == len(Names)` | features |
+| **D7 test:** changing `Time`, `Client`, `Status`, `HasBody`, `Label`, `AttackType` or `Source` never changes the vector | features |
+| Counts on the real files | `realdata_test.go` (skipped in CI) |
+| `gofmt`, `go vet`, `go test ./...` | CI on every push (fixtures only, no datasets) |
+| `BenchmarkExtract` (`b.Loop`, `-benchmem`) and a timed full SR-BH run | session 2 and 3, recorded in `reports/` |
+
+### 9. Sessions, step by step
+
+**Session 1 (2026-12-13, about 2.5 h; the schema and the parsers)**
+
+| # | Step | Who | Time | Go concepts | Done when |
+|---|---|---|---|---|---|
+| 1.1 | Primer part 1 | Claude | 20 min | modules, packages, `internal/`, exported names, structs, zero values, methods, implicit interfaces, `io.Reader`, errors as values, `defer`, gofmt | done |
+| 1.2 | `schema.Request` and `Label` | Ivan | 15 min | doc comments, named types, `iota`, `switch`, `fmt.Stringer`, first table-driven test | `go test ./internal/schema/` passes |
+| 1.3 | `parse.Parser` | Ivan | 10 min | iterators (`iter.Seq2`, `yield`), generics in a signature | builds |
+| 1.4 | CSIC: target splitting | Ivan | 15 min | `strings.HasPrefix`, `strings.Cut`, multiple returns, `t.Run` subtests | its table test passes |
+| 1.5 | CSIC: the line state machine | Ivan | 30 min | `bufio.Scanner`, `strings.Fields`, `strconv.Atoi`, closures, `yield` returning false | the table from 5.1 passes |
+| 1.6 | CSIC: golden test | Claude (fixture), Ivan (test) | 20 min | `testdata/`, `flag.Bool`, `os.ReadFile`, `encoding/json`, `bytes.Equal` | golden file reviewed and committed |
+| 1.7 | SR-BH parser | Claude | 15 min | `encoding/csv`, a header-name map, `time.Parse` layouts | its tests pass |
+| 1.8 | Traefik stub | Claude | 5 min | `encoding/json`, struct tags | its test passes |
+| 1.9 | Real-file counts | Claude | 10 min | `t.Skip`, `testing.Short` | counts match section 5.4 |
+| | Discussion (interfaces Go vs C#; errors vs exceptions) | | 20 min | | |
+
+Commits: schema + interface; CSIC; SR-BH + Traefik + real-file check.
+
+**Session 2 (about 2.5 h; `internal/features`)**
+
+| # | Step | Who | Time | Go concepts |
+|---|---|---|---|---|
+| 2.1 | Primer part 2; Ivan decides section 6's open points | Claude | 20 min | bytes vs runes and UTF-8, slices, maps and their random iteration order, constants, `math` |
+| 2.2 | API skeleton: `SchemaVersion`, `Names`, `Extract` | Ivan | 15 min | package-level `var`, slices of strings, designing a small API |
+| 2.3 | Lenient decoder + double and broken escapes, test first | Ivan | 30 min | byte loops, `strings.Builder`, hex digits |
+| 2.4 | Lengths and structure (1–5) | Ivan | 20 min | `strings.Split`, `strings.Count` |
+| 2.5 | Character classes and counts (10–24) | Ivan | 20 min | a byte switch, ratios with `float64` |
+| 2.6 | Entropy (25–26) | Ivan | 10 min | a `[256]int` array, `math.Log2` |
+| 2.7 | Keywords, method, path extras (27–37) | Ivan | 20 min | `strings.ToLower`, `strings.HasSuffix`, a `switch` on strings |
+| 2.8 | Whole-vector golden, determinism and D7 tests | Ivan | 15 min | copying a struct to change one field, `slices.Equal` |
+| 2.9 | Benchmark | together | 10 min | `testing.B`, `b.Loop`, `-benchmem`, allocations |
+| | Discussion (training-serving skew; which features an attacker can evade) | | 25 min | |
+
+**Session 3 (about 1.5 h; wiring, real runs, docs)**
+
+| # | Step | Who | Time |
+|---|---|---|---|
+| 3.1 | `cmd/featurize csic` and `srbh`; `features.json` | Claude, Ivan reads `flag`, `defer`, `gzip`, `bufio.Writer` and `Flush` | 30 min |
+| 3.2 | Run both, time the full SR-BH run, record it in `reports/` | together | 15 min |
+| 3.3 | `docs/features.md` (each feature, its rationale and attack class) | Claude | 15 min |
+| 3.4 | P2 phase documentation; Ivan writes *Concepts learned* | Claude drafts | 30 min |
+
+### 10. Where each Go concept first appears
+
+| Concept | First used in | C# equivalent |
+|---|---|---|
+| package = folder, `internal/` | 1.2 | namespace; `internal` |
+| exported = capital letter | 1.2 | `public` / `private` |
+| zero values | 1.2 | `default(T)`, but never null for structs |
+| named types and `iota` | 1.2 | `enum` |
+| implicit interfaces (`fmt.Stringer`, `io.Reader`) | 1.2, 1.3 | explicit `: IInterface` |
+| iterators `iter.Seq2` | 1.3 | `IEnumerable<T>` with `yield return` |
+| errors as values, `%w`, `errors.Is` | 1.5 | exceptions, `InnerException`, `catch (T)` |
+| `defer` | 1.6 | `using` / `finally` |
+| struct tags (`json:"..."`) | 1.6 | `[JsonPropertyName]` |
+| slices | 2.2 | `List<T>` / `Span<T>` |
+| bytes, runes, UTF-8 | 2.3 | `byte[]` vs `char` (UTF-16) |
+| maps and random iteration order | 2.1 | `Dictionary` (Go randomizes the order on purpose) |
+| benchmarks | 2.9 | BenchmarkDotNet, built into `go test` |
+| `flag` | 3.1 | `System.CommandLine` |
+
+### 11. Risks and cuts
+
+| Risk | Plan |
+|---|---|
+| Copy-writing is slower than estimated | Cut in this order: (1) the Traefik stub moves to P5; (2) the proposed extra features (26, 30, 36, 37); (3) the benchmark shrinks to one `BenchmarkExtract` run; (4) `docs/features.md` becomes one table. |
+| The feature list changes after P3's first results | `SchemaVersion` is bumped; the files are regenerated in minutes. |
+| SR-BH is 436 MB | Stream row by row, never load the file. |
+| CSIC's "anomalous" includes non-attacks ("unintentional illegal requests") | Not a P2 problem; it shows up in P3's error analysis. |
+| A parser change silently alters the output | Golden files: the change shows up as a diff to review. |
+
 ## Progress
 
 | Plan step | What | Status |
 |---|---|---|
-| 1 | Primer, part 1 (packages, structs, interfaces, errors) | |
-| 2 | `internal/schema` (Ivan) | |
-| 3 | Parsers: CSIC (Ivan), SR-BH and Traefik stub (Claude); parse every real file | |
+| 1 | Primer, part 1 | done |
+| 2 | `internal/schema` (Ivan) | in progress |
+| 3 | Parsers: CSIC (Ivan), SR-BH and Traefik stub (Claude); real-file counts | |
 | 4 | `internal/features` (Ivan), with primer part 2 | |
 | 5 | `cmd/featurize` (Claude) | |
 | 6 | Benchmark | |
@@ -26,33 +360,22 @@ Outcome: (fill in at the end of the phase)
 ### 2026-12-13
 
 **Planning, and a new way of writing the Go code.** Ivan: "i am not great at writing the code myself but i do
-like copy-writing it as i find it helps me learn it. Obviously not all the boilerplate". So for [Ivan] steps,
-Claude shows the code in chat in small pieces with the syntax, the C# equivalent and the best practice; Ivan
-types it in and Claude reviews. Boilerplate is Claude's. CLAUDE.md rule 1 and the plan are updated. Standard
-library only, so nothing to pin. The plan splits P2 into three sessions (plan section P2).
+like copy-writing it as i find it helps me learn it. Obviously not all the boilerplate". CLAUDE.md rule 1 and
+the plan are updated (section 2 above).
 
-**Data check before designing the parsers** (counted on the raw files):
-- **CSIC:** every POST and PUT carries its parameters in the body; none has a query string.
-  - Normal files: 28,000 GET (8,000 with a query) and 8,000 POST each.
-  - Anomalous file: 15,088 GET (9,609 with a query), 9,580 POST, 397 PUT.
-  - So 9,977 of the 25,065 anomalous requests (40%) hide their attack where D7 features can't see it, and look
-    like the 16,000 normal POSTs. All PUTs are anomalous, a method shortcut.
-  - No request line has a broken `%`-escape. Every request line has exactly three fields (method, absolute
-    URL, protocol). The URLs are absolute (`http://localhost:8080/tienda1/...`), so the parser strips the
-    scheme and host.
-- **SR-BH:** 23,658 of the 382,620 attacks (6%) and 3,085 normal rows carry a body. 299,787 attacks are GETs
-  without a query, so their attack must be in the path.
-- **Decision D25** (Ivan): the detector covers attacks visible in the URL. Parsers set `HasBody`, never a
-  feature. P3 leaves CSIC's POST and PUT rows out and reports the count; SR-BH's body rows stay and are measured
-  separately.
+**Data check before designing the parsers:** the facts in section 3. The finding that matters: every CSIC POST
+and PUT hides its parameters, and so its attack, in the body. **Decision D25** (Ivan): the detector covers
+attacks visible in the URL; parsers set `HasBody`, never a feature; P3 leaves CSIC's POST and PUT rows out and
+reports the count; SR-BH's body rows stay and are measured separately.
 
-**Design choices agreed with the plan:**
-- Paths and queries stay raw and are split with `strings.Cut`. `url.Parse` would decode and normalize the path
-  (the features need it raw, to count double encodings) and reject broken escapes, which fuzzers send.
-- One interface for all sources: `Parse(r io.Reader) iter.Seq2[schema.Request, error]`.
-- CSIC's `Source` names the file: `csic-train-normal`, `csic-test-normal`, `csic-test-anomalous`. P3 needs it,
-  because the official training file is normal-only.
-- Test fixtures are small samples we write in each format, never copied dataset rows.
+**The first version of this plan was too thin.** Ivan opened this note and found a 70-line summary: the
+detailed plan had only been written in the chat. It's now here in full (sections 1–11), with three more
+measurements made to back it: CSIC bodies are exactly one line matching `Content-Length`, SR-BH has no line
+breaks inside fields, and the longest CSIC line is 899 bytes.
+
+**Step 1, primer part 1:** given in the session (packages, `internal/`, exported names, structs and zero values,
+methods, implicit interfaces and `io.Reader`, errors as values, `defer`, gofmt). Ivan installed the VS Code Go
+extension in ml-lab.
 
 ## Decisions
 
@@ -63,6 +386,8 @@ library only, so nothing to pin. The plan splits P2 into three sessions (plan se
 Ivan writes this section at the end of the phase.
 
 ## Open questions and parked ideas
+
+- Traefik's JSON field names are still to be verified against its documentation and a real lab log (P4/P5).
 
 ## Handoff
 
