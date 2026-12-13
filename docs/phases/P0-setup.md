@@ -18,7 +18,7 @@ Outcome: (fill in at the end of the phase)
 | 0 | First commit of the starter docs, pushed | done (`5fc1edb`) |
 | 1 | Create the ml-lab LXC with both GPUs (the step 2 explainer was given first) | done (snapshot `gpu-ok`) |
 | 3 | Tools in ml-lab (D20: working copy moves there) | done (snapshot `tools-ok`) |
-| 4 | Repo skeleton, `.gitattributes`, CI, `uv lock` | |
+| 4 | Repo skeleton, `.gitattributes`, CI, `uv lock` | in progress |
 | 5 | GPU check (torch `sm_120`, matmul on both GPUs) | |
 | 6 | Dataset download script, run, checksums recorded | |
 | 7 | CI green | |
@@ -389,6 +389,18 @@ and `torch 2.15.0+cpu` wheels for Python 3.12. torchvision's newest release is 0
 day as torch 2.15.0, now pinned only as `torch>=2.14.0`; 0.29.0 had pinned `torch==2.14.0`), but the
 `cu132` index lists torchvision only up to 0.29.1 for Python 3.12. Which torchvision pairs with torch 2.15
 is checked in step 4 before pinning; the fallback is the matched pair torch 2.14.1 + torchvision 0.29.1.
+
+**Step 4 primer** (Go modules, `cmd/` vs `internal/`, one repo with two toolchains) was given before
+starting. The discussion slot was skipped at Ivan's request (no time); its topics carry over to the next
+session.
+
+**Step 4a, `.gitattributes`.**
+- `* text=auto eol=lf`: Git decides what is text, stores text with LF, and checks it out with LF on every
+  OS. Common binary types (`*.png`, `*.gz`, `*.pt`, ...) are marked `binary`.
+- `git add --renormalize .` changed nothing: every file was already stored as LF (as `git ls-files --eol`
+  showed on the laptop in step 0). Now every file shows `attr/text=auto eol=lf`.
+- Test: a file written with CRLF and added showed `i/lf w/crlf`, and its staged content contained only
+  `\n`. So a Windows editor that writes CRLF can't get CRLF into the repo any more. Test file removed.
 
 ## Decisions
 

@@ -1,0 +1,13 @@
+# Line endings: Git stores LF, and every checkout gets LF, on Linux and on Windows.
+# Scripts run on Linux; a CRLF checkout on Windows would break them (P0 step 0).
+* text=auto eol=lf
+
+# Binary files: never convert or diff as text.
+*.png binary
+*.jpg binary
+*.gif binary
+*.gz binary
+*.zip binary
+*.pt binary
+*.pth binary
+*.pkl binary
