@@ -1,0 +1,314 @@
+# P3: Train and evaluate on public data
+
+**Status: planned** (plan written 2026-12-14, not started). The decisions in section 13 are Ivan's; the running
+log records what happens. Both are condensed into the standard sections when the phase closes.
+
+## Goal and outcome
+
+Goal: the best per-request model on public data, with honest metrics and a cross-dataset result. It is the main
+fastai deliverable for АГДИН and the model the lab uses from P6 on (plan section P3, D3, D16, D22).
+Outcome: (fill in at the end of the phase)
+
+## Plan
+
+### 1. What P3 delivers, and why
+
+```
+data/processed/*.features.csv.gz ──► data.py ────────────────► audit.py ──────────► splits
+   (P2, schema v1)                 filter (D25), dedupe,        SR-BH label audit    random / by-day / by-file
+                                   drop conflicts               (D22)                     │
+                                                                                          ▼
+          models/<name>/ ◄── export + calibrate ◄── choose ◄── evaluate.py ◄── train.py (RF, fastai NN)
+          (P6, P7 use it)                                      metrics, plots,         CPU and GPU
+                                                               results.json/md
+```
+
+- **Why this phase matters most for the grade:** it's the fastai model the АГДИН course asks for, and its
+  numbers (how well it catches attacks, at what false-positive cost, on data it has never seen) are what the
+  ПАКП report discusses. P6 compares it with the lab result (D3, the headline).
+- **The trap to avoid:** a 99% score that means nothing. Measured today (section 3), a random split of SR-BH
+  gives F1 0.99 with a plain random forest, while a split by day gives 0.83, and a model trained on CSIC flags
+  every SR-BH request as an attack. P3 reports the honest numbers next to the flattering ones and explains the
+  gap.
+- **Done when** (plan): the results table covers the experiments in section 6; the chosen model is exported
+  with `features.json`; CPU vs GPU training time is recorded. Added here: the SR-BH label audit is documented
+  with its effect on the metrics (D22), and the chosen model's recall on the ModSecurity 2025 attacks is
+  measured.
+- **Not in P3:** lab data (P4–P6), the model service (P7), the window model (P8), new features (schema v1 is
+  frozen; v2 ideas go to the parking lot).
+
+### 2. How we work
+
+- **Python is written as in P1** (memory and P1 agreement): Claude writes the code in small parts, each checked
+  in a scratch copy first, with `# C#:` comparisons where useful. Ivan runs it, makes every decision, and
+  answers the questions in the notebook (they feed *Concepts learned*). Depth goes into the ML concepts, not
+  pandas syntax.
+- **The notebook stays thin:** `ml/notebooks/02_public_training.ipynb` calls functions from
+  `ml/src/detector_ml/`, shows the tables and plots, and holds Ivan's questions. The same functions run from
+  the command line (`python -m detector_ml.train`), so the training image (step 3.3) needs no notebook.
+- **Go:** the ModSecurity parser (step 3.1) is Go; who writes it is decision 13.4.
+- **Rules from P1 that still apply:** one notebook or training run at a time (L9, 8 GB RAM); `gc.collect()`
+  after fastai runs (L8); deterministic GPU mode for reported numbers (L7); **unload the LLM in llama-swap
+  before any GPU training** (CLAUDE.md); seeds fixed and library versions logged (D16).
+
+### 3. Data facts the design rests on (measured 2026-12-14 on the P2 feature files)
+
+| Fact | Consequence |
+|---|---|
+| CSIC without bodies (D25): 71,088 rows, but only **17,977 unique requests** (method, path, query): 9,330 benign, 8,647 attack. Every request repeats about 4 times. | Dedupe before splitting, or the same request lands in train and test and the score is inflated (P1's lesson, much stronger here). CSIC is small after dedupe: NN training takes seconds. |
+| CSIC's two normal files share only 323 of about 4,800 unique requests each. No request appears with both labels; 1 feature vector does. | A split by file would work, but the plan's stratified 80/20 on unique requests is simpler and equivalent. |
+| SR-BH: 907,813 rows (2 empty dropped), **359,607 unique requests**: 88,703 benign, 270,904 attack. | Dedupe changes the class balance: 58% attack in rows, 75% attack in unique requests. |
+| SR-BH: **667 requests appear with both labels** (e.g. `GET /`, `GET /?-s`); 1,343 feature vectors do. | Drop the 667 (1,334 rows) and report it; the rest of the feature-level collisions are unavoidable ambiguity, reported. |
+| SR-BH time: **all attacks fall on 17–19 Jul 2020** (plus 1 on 1 Nov). 20–29 Jul and 1 Nov hold only benign rows, and **all of them repeat earlier requests**: only 11 unique requests are first seen after 19 Jul. 29 Jul alone has 279,777 benign rows. | A time split has only three usable days. **By first-seen day:** train on 17–18 Jul (325,060 unique), test on 19 Jul (33,202). It's P1's "by-day" idea again. |
+| SR-BH by day: CAPEC 274 (HTTP Verb Tampering, 3,847 unique) appears **only on 19 Jul**; 272 (Protocol Manipulation) is mostly new on 19 Jul; 34 (Response Splitting) is almost all on 18 Jul. | The by-day test contains an attack class never seen in training: a real "unseen attack" test, like P1. |
+| SR-BH label noise: **24,210 of the 88,703 unique benign requests (27.3%)** contain an obvious attack string once decoded twice: 21,134 `etc/passwd`, 1,506 `<script`, 1,501 Shellshock `() {`, 137 `../` or `..\`. (In rows: 29,945 of 525,195, 5.7%: the noisy ones repeat less.) | The audit (D22) is not optional: a quarter of the unique "benign" requests are attacks by intent. Precision measured against these labels is wrong. |
+| SR-BH 19 Jul: a quick random forest gives **5,167 false positives** among about 11,100 benign requests. Almost all are under `/blog`: backup-name probes (`Copy of buttons.min.css`, `wp-util.min - Copy (2).js`, `.orig`, `.~bk`, `.gz`), `TRACE` requests, template-injection probes (`{{ data.size }}`). None match the four patterns above. | A scanner run is labelled benign. The audit needs scanner rules too, and the "false positives" are largely correct detections. |
+| Quick random forest (100 trees, seed 0, 8 cores), original labels: SR-BH random 80/20 **F1 0.992, PR-AUC 0.998**; SR-BH 17–18 → 19 **F1 0.83, PR-AUC 0.91** (CAPEC 272 recall 0.60, the unseen 274 0.92 thanks to `method_other`); **CSIC → SR-BH flags everything** (recall 1.000, precision 0.754 = SR-BH's attack share, PR-AUC 0.763 ≈ chance); **SR-BH → CSIC F1 0.62**, PR-AUC 0.64. | The experiments in section 6 will show a large cross-dataset drop. Expected, and the main discussion point: CSIC is one synthetic shop app from 2010, SR-BH a real WordPress honeypot. |
+| A random forest fits 325,000 rows × 37 features in **about 2 s** on the CPU. | The forest needs no GPU and no sampling. The GPU question is the NN's (P1: the default net barely gains, a 200× net gains about 11×). |
+| ModSecurity 30-day: 151,845 transactions, 142,705 request lines matched with a strict pattern (counted in P0), 6% with a query: most attacks are in the path. Still zipped (`owasp.zip`, 398 MB unpacked). | Needs a Go parser (section B of each transaction) and `featurize modsec`. Attacks only: a recall test, no precision. |
+| Biblio-US17: access requested in P0, not received yet (as of this plan). | Conditional; see 13.5. |
+| ml-lab: 8 GB RAM (6.6 GB available), 24 GB disk free. | SR-BH's unique rows (358k × 45 columns) fit easily; still one run at a time (L9). |
+
+### 4. Data pipeline (`ml/src/detector_ml/data.py`, Claude)
+
+Each step logs its row counts; the notebook prints them as a table ("data report"). Expected counts from
+section 3:
+
+| Step | CSIC | SR-BH |
+|---|---|---|
+| Load via `features.json` (schema check: version 1, 37 names, `keep_default_na=False`) | 97,065 | 907,815 |
+| Drop empty requests (method, path and query all empty) | 97,065 | 907,813 |
+| D25: drop rows with a body | 71,088 | kept (26,743 marked; measured separately) |
+| Dedupe on (method, path, query, label), keep the **first-seen** row (by time where there is one) | 17,977 | 359,607 |
+| Drop requests seen with both labels | 17,977 | 358,273 |
+| Label audit (section 5), "audited" variant only | — | 330,677 (358,273 − 27,596, before the review) |
+
+- **Dedupe unit: the raw request** (decision 13.1). The model sees features, so different requests can share a
+  feature vector; those stay, and the evaluation reports how many test vectors were also in training.
+- **Schema guard:** `data.py` refuses a `features.json` whose version or names differ from what the model was
+  trained with. It's the Python side of D6's contract.
+- **Tests** (`ml/tests/test_data.py`, tiny hand-made frames): dedupe keeps the first-seen row; a request with
+  both labels is dropped from both classes; D25 drops only CSIC body rows; splits are disjoint and cover every
+  row; the by-day split puts each request on its first-seen day; the schema guard refuses a mismatch.
+
+### 5. SR-BH label audit (`ml/src/detector_ml/audit.py`, Claude writes the rules, Ivan reviews)
+
+**Why:** a quarter of the unique benign requests are attacks by intent (section 3). Measuring against those
+labels punishes the model for being right, and training on them teaches it that `/etc/passwd` is normal.
+
+**Rules** run on the twice-decoded, lowercased path and query of each unique **benign** request (hits counted
+2026-12-14, after dropping the 667 requests with both labels):
+
+| Rule | Matches | Hits (unique benign) |
+|---|---|---|
+| A1 file disclosure | `etc/passwd`, `boot.ini`, `win.ini` | 21,142 |
+| A2 traversal | `../`, `..\` | 137 |
+| A3 XSS | `<script`, `onerror=`, `javascript:` | 1,506 |
+| A4 Shellshock | `() {` | 1,501 |
+| A5 SQL tautology / union | `union … select`, `' or '` | 0 (kept for completeness) |
+| A6 backup-name probes | a path segment with ` - copy`, `copy of `, or ending in `.orig`, `.~bk`, `.bak`, `.old`, `.swp` | 2,054 |
+| A7 scanner methods | `TRACE`, `TRACK` | 391 |
+| A8 template injection | `{{` or `${` in the path or query | 1,397 |
+| **Any rule** | | **27,596 of 88,036 (31.3%)** |
+
+**Review protocol:** for each rule, the notebook shows 20 random hits; Ivan marks each as attack or not. A rule
+is kept if at least 19 of 20 are attacks; otherwise it's tightened or dropped. The kept rules and their sample
+precision go into `docs/datasets.md`.
+
+**Variants** (decision 13.3): every SR-BH experiment runs on **original** labels and on **audited** labels.
+Recommended audited variant: **flagged benign requests are removed** from training and testing, not
+relabelled.
+- Why remove rather than relabel: rules A6–A8 look at the same signals as some features
+  (`path_suspicious_ext`, `method_other`). Relabelling by those rules and then scoring a model on them is
+  partly circular: the model would get credit for agreeing with our rules. Removing the doubtful rows keeps
+  only labels nobody wrote with our features in mind.
+- What it costs: the audited test has fewer hard benign cases, so its false-positive rate is optimistic. The
+  report shows both variants and says which is which.
+
+### 6. Splits and experiments
+
+| # | Train | Test | Question it answers | Quick RF today (original labels) |
+|---|---|---|---|---|
+| E1 | CSIC, stratified 80% | CSIC, 20% | Can the model learn CSIC at all? (comparable with the literature) | to run |
+| E2 | SR-BH, stratified 80% | SR-BH, 20% | The same for SR-BH | F1 0.992, PR-AUC 0.998 |
+| **E3** | **SR-BH, first seen 17–18 Jul** | **SR-BH, first seen 19 Jul** (+ 11 later requests) | **Does it catch tomorrow's attacks, including a class it never saw? (headline for public data)** | F1 0.83, PR-AUC 0.91 |
+| E4 | CSIC, all | SR-BH, all | Cross-dataset: does a synthetic shop generalize to a real WordPress? | flags everything |
+| E5 | SR-BH, all | CSIC, all | The reverse | F1 0.62 |
+| E6 | CSIC 80% + SR-BH 17–18 Jul | CSIC 20%; SR-BH 19 Jul (each reported separately) | Does training on both help each? (the lab model's candidate) | to run |
+| E7 | the chosen model | ModSecurity 30-day (attacks only) | Recall on real 2025 attacks the model never saw | after 3.1 |
+| E8 (optional) | SR-BH 17–18 Jul | SR-BH 19 Jul, multi-class | Which CAPEC class is it? | cut first |
+
+- **Validation:** every training set keeps a random 10% (stratified, seed 0) as validation for early stopping,
+  the threshold and calibration. The test set is touched once per model, at the end.
+- **SR-BH experiments run twice:** original and audited labels (section 5).
+- **Both models in every experiment:** RF and fastai NN, 3 seeds each (as in P1 5c).
+
+### 7. Models
+
+| | Random forest (baseline) | fastai `tabular_learner` (the course model) |
+|---|---|---|
+| Library | scikit-learn 1.10 | fastai 2.8.12, torch 2.15.0+cu132 |
+| Inputs | the 37 features as they are | the 37 features as continuous inputs, `Normalize`; option: `log1p` on counts and lengths first (heavy tails) |
+| Settings | 300 trees, `min_samples_leaf` from {1, 5} on validation, `n_jobs=8` | layers [200, 100] (P1 default) and one wider net; batch 1024 and 4096; `fit_one_cycle`, epochs and learning rate from `lr_find` and validation |
+| Seeds | 0, 1, 2 | 0, 1, 2; deterministic mode for reported runs (L7) |
+| Time | CPU only (~2 s for 325k rows at 100 trees) | **CPU vs GPU per epoch recorded** (done-when), for the default and the wider net |
+| Export | `model.joblib` | `export.pkl` (`learn.export`) |
+
+- **`log1p` is model preprocessing, not a feature** (D6 still holds: Go computes the 37 numbers; the model
+  transforms them). It is saved with the model and applied in P7 by the same Python code, so it can't drift.
+  It's kept only if validation shows it helps.
+- **Export folder `models/<name>/`:** the model file, a copy of `features.json` (schema version 1),
+  `config.toml` (everything needed to retrain), `versions.json` (Python, torch, fastai, scikit-learn, CUDA),
+  `metrics.json` (validation), `threshold.json` (the chosen threshold and the recall it targets), and the
+  calibration parameters. Gitignored (hard rule: no models in Git); bigger than a few MB goes to GitHub Releases
+  later.
+
+### 8. Evaluation and calibration (`ml/src/detector_ml/evaluate.py`, Claude; reuses `metrics.py` from P1)
+
+- **Metrics** (D16): precision, recall, F1 and FPR at the chosen threshold; PR-AUC; FPR at 95% recall; per-CAPEC
+  recall (SR-BH); a confusion count per source. Never accuracy alone.
+- **Threshold:** chosen on validation, as the score that reaches 95% recall there; reported at that threshold
+  and at 0.5.
+- **Seen-vector share:** how many test feature vectors also occur in training, and the metrics on the novel
+  ones only. It shows how much of a score is recall from memory.
+- **Calibration:** "P(attack) = 0.8" should mean that 8 in 10 such requests are attacks. Measured with a
+  reliability diagram (predicted vs observed, 10 bins), expected calibration error (ECE) and the Brier score.
+  Fixed on validation: **temperature scaling** for the NN (one parameter dividing the logits), **isotonic
+  regression** for the RF (`CalibratedClassifierCV`, `method="isotonic"`, on the validation fold).
+- **Outputs:** `reports/p3/results.json` (every experiment, model, seed and label variant), the P3 section of
+  `reports/results.md`, and figures in `reports/p3/` (PR curves, reliability diagrams, per-CAPEC recall).
+
+### 9. Code layout
+
+| File | What | Who |
+|---|---|---|
+| `ml/src/detector_ml/data.py` | load with schema check, filters, dedupe, conflicts, splits, data report | Claude |
+| `ml/src/detector_ml/audit.py` | label-audit rules and their hit counts | Claude (rules reviewed by Ivan) |
+| `ml/src/detector_ml/train.py` | `python -m detector_ml.train --config ml/configs/<name>.toml`: trains RF or NN, saves `models/<name>/` | Claude |
+| `ml/src/detector_ml/evaluate.py` | metrics, threshold, calibration, plots, results JSON and Markdown | Claude |
+| `ml/configs/*.toml` | one config per experiment and model (Python's built-in `tomllib` reads them: no new dependency) | Claude, Ivan edits |
+| `ml/notebooks/02_public_training.ipynb` | the walk-through: data report, audit review, experiments, plots, questions | Claude writes, Ivan runs and answers |
+| `ml/tests/test_data.py`, `test_audit.py`, `test_evaluate.py` | unit tests on tiny frames | Claude |
+| `internal/parse/modsec/`, `featurize modsec` | ModSecurity section-B parser | decision 13.4 |
+| `ml/Dockerfile` | the training image (D14), build only | Claude |
+
+### 10. Quality gates
+
+| Check | Where |
+|---|---|
+| `uv run pytest` green; CI runs it on the CPU build | every commit |
+| Schema guard: version 1 and the 37 names, or refuse | `data.py`, tested |
+| Splits disjoint, every row in exactly one part; no test request in training | `test_data.py` |
+| Same seed, same numbers (CPU bit-identical; GPU in deterministic mode, L7) | one repeated run, recorded |
+| Every reported number regenerates from code: `reports/p3/results.json` written by `evaluate.py` | P3 close |
+| No absolute paths, hostnames or IPs in notebook outputs | before each notebook commit |
+
+### 11. Sessions, step by step (estimate 2.5 sessions; `docs/plan.md` said 1.75 before D22)
+
+**Session 1 (about 2.5 h): data, audit, forest baselines**
+
+| # | Step | Who | Time | Concepts | Done when |
+|---|---|---|---|---|---|
+| 1.1 | Primer A: dedupe-then-split, random vs time splits, label noise and audits, why cross-dataset drops | Claude | 20 min | leakage, distribution shift | |
+| 1.2 | Ivan's decisions (section 13) | Ivan | 10 min | | recorded as D-numbers |
+| 1.3 | `data.py` + tests; the data report in the notebook | Claude, Ivan runs | 30 min | dedupe, stratification | counts match section 4 |
+| 1.4 | `audit.py`; Ivan reviews 20 hits per rule | together | 30 min | label noise, circularity | rules kept, precision recorded |
+| 1.5 | RF on E1–E6, original and audited, 3 seeds | Claude, Ivan runs | 20 min | baseline, variance | first results table |
+| | Discussion: why cross-dataset scores collapse; labels as a security claim | | 20 min | | |
+
+**Session 2 (about 2.5 h): the fastai model, evaluation, calibration**
+
+| # | Step | Who | Time | Concepts | Done when |
+|---|---|---|---|---|---|
+| 2.1 | Primer B: PR-AUC vs ROC, choosing a threshold, calibration (reliability diagram, temperature scaling, isotonic) | Claude | 20 min | | |
+| 2.2 | `train.py` + configs: NN on E3 first, `lr_find`, log1p yes/no on validation | Claude, Ivan runs | 30 min | normalization, heavy tails, one-cycle | a validated NN config |
+| 2.3 | NN on E1–E6, 3 seeds; **CPU vs GPU timing** (LLM unloaded first) | Ivan runs | 40 min | GPU vs CPU, determinism | full results table |
+| 2.4 | `evaluate.py`: thresholds, seen-vector share, PR curves, reliability diagrams | Claude | 20 min | | `reports/p3/` filled |
+| 2.5 | Ivan picks the lab model; calibrate; export to `models/<name>/` | Ivan decides | 20 min | | export folder complete |
+| | Discussion: false-positive cost in a SOC; what "80% probability" means | | 20 min | | |
+
+**Session 3 (about 1.5 h): real 2025 attacks, image, docs**
+
+| # | Step | Who | Time | Done when |
+|---|---|---|---|---|
+| 3.1 | ModSecurity parser + `featurize modsec` (Go) | 13.4 | 20 min (Claude) or 45 min (Ivan) | counts match P0's |
+| 3.2 | E7: the chosen model's recall on ModSecurity, by CRS rule family if time allows | together | 15 min | number in results |
+| 3.3 | Training `Dockerfile`, build only (D14) | Claude | 20 min | image builds |
+| 3.4 | P3 phase documentation; Ivan writes *Concepts learned* | Claude drafts | 30 min | note closed |
+
+### 12. Where each concept first appears
+
+| Concept | Step | Everyday version |
+|---|---|---|
+| Dedupe before splitting | 1.1, 1.3 | an exam whose questions were in the homework measures memory, not skill |
+| Random vs time split | 1.1, E3 | predicting tomorrow from yesterday, not shuffled days |
+| Label noise, audit circularity | 1.4 | grading with an answer key that has a quarter of the answers wrong |
+| Distribution shift (cross-dataset) | 1.1, E4–E5 | a spam filter trained on one company's mail, used at another |
+| Stratified split, validation set | 1.3 | keeping the class balance; a practice exam you may look at |
+| PR-AUC vs ROC-AUC | 2.1 | why ROC looks great when benign traffic is huge |
+| Threshold choice | 2.1, 2.4 | trading missed attacks for alert load |
+| Normalization, heavy tails, `log1p` | 2.2 | one 2,000-byte query shouldn't dominate a thousand 20-byte ones |
+| Calibration | 2.1, 2.5 | a weather forecast where "70% rain" rains 7 days in 10 |
+| CPU vs GPU | 2.3 | when the GPU pays off (P1: only for bigger nets) |
+
+### 13. Decisions for Ivan (before or at the start of session 1)
+
+| # | Question | Options | Recommendation |
+|---|---|---|---|
+| 13.1 | Dedupe unit | raw request (method, path, query) / feature vector | **Raw request**: the unit the detector sees; feature collisions reported |
+| 13.2 | SR-BH headline split | by first-seen day (17–18 → 19 Jul) / random 80/20 | **By day**, random alongside (as P1) |
+| 13.3 | Audited labels | remove flagged benign requests / relabel them as attacks / no audit | **Remove**, after the review; original labels always reported too |
+| 13.4 | ModSecurity parser | Claude writes it / Ivan copy-writes it (Go practice, a CSIC-like state machine) | **Claude**, to keep P3's depth on training; Ivan reads it |
+| 13.5 | Biblio-US17 | include if access arrives before session 2 / move it to P6 / drop | **Move to P6** if not here by session 2: it needs a parser, 47M rows and a dedupe of its own |
+| 13.6 | Python authorship | as P1: Claude writes, Ivan runs and decides | **As P1** |
+
+The model for the lab is chosen in step 2.5, from the validation results, not now.
+
+### 14. Risks and cuts
+
+| Risk | Plan |
+|---|---|
+| P3 runs past 3.5 sessions (twice the old estimate) | Cut in this order: (1) E8 multi-class; (2) the Dockerfile moves to P7; (3) ModSecurity per-family recall (keep the overall recall); (4) the wider NN; (5) seeds 1–2 for the NN on E1, E4, E5. |
+| The audit review takes long (eight rules × 20 samples) | Review A1, A3, A4, A6 first (they hold almost all hits); the rest at 10 samples. |
+| The NN loses to the forest everywhere | A valid result (P1 saw the same on unseen attacks): report it. The lab model may be the forest; fastai still delivers the course part (training, `lr_find`, embeddings-free tabular net, calibration). |
+| GPU busy with the LLM | Unload it first (approved); the NN also trains on the CPU in minutes at these sizes. |
+| Notebook outputs leak paths | Check before committing (gate in section 10). |
+| Time split hides a leakage we haven't seen | The seen-vector share (section 8) and the per-CAPEC table expose it; P1-style sanity checks (a depth-3 tree) if a score looks too good. |
+
+## Progress
+
+| Step | What | Status |
+|---|---|---|
+| Plan | This plan | written 2026-12-14; decisions 13.1–13.6 open |
+
+## Running log
+
+### 2026-12-14
+
+**Planning measurements** (on the P2 feature files, quick scripts; the numbers are in section 3). Three findings
+changed the plan.
+- **SR-BH's attacks all fall on 17–19 Jul.** The later days only repeat earlier benign requests, so the time
+  split is by first-seen day: 17–18 → 19.
+- **A quarter of SR-BH's unique benign requests are attacks.** The label audit is a core step, not a footnote.
+- **A scanner run is labelled benign.** Most "false positives" of a quick forest on 19 Jul are backup-name
+  probes and `TRACE` requests, so the audit gets scanner rules (A6–A8).
+
+A mistake on the way: a shell check on the ModSecurity logs hung because they are still zipped (`find` found
+nothing, and `awk` then waited on standard input); stopped, and the P0 counts were used instead.
+
+## Decisions
+
+(D-numbers for section 13 when Ivan decides)
+
+## Concepts learned
+
+Ivan writes this section at the end of the phase.
+
+## Open questions and parked ideas
+
+- Biblio-US17 access (decision 13.5).
+- Why does ModSecurity's transaction count (151,845) differ from the paper's (147,205)? Check in step 3.1.
+
+## Handoff
+
+(fill in at the end of the phase)
