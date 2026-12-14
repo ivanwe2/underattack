@@ -205,7 +205,7 @@ calls `t.Skip` when `data/raw` is missing (CI has no datasets) and under `go tes
 | CSIC `anomalousTrafficTest.txt` | 25,065 | 15,088 GET, 9,580 POST and 397 PUT, all with a body |
 | SR-BH | 907,815 | 525,195 benign, 382,620 attack; 9,238 multi-label; 26,743 with a body |
 
-### 6. Feature specification v1 (session 2; a draft for Ivan's review)
+### 6. Feature specification v1 (decided 2026-12-14, D26)
 
 **Inputs:** `Method`, `Path`, `Query`, and nothing else (D7). A test enforces it (section 8).
 
@@ -232,14 +232,14 @@ calls `t.Skip` when `data/raw` is missing (CI has no datasets) and under `go tes
 | 12 | `special_ratio` | non-alphanumeric bytes / bytes | payloads are punctuation-heavy |
 | 13–24 | `n_squote`, `n_dquote`, `n_lt`, `n_gt`, `n_semicolon`, `n_lparen`, `n_rparen`, `n_percent`, `n_eq`, `n_amp`, `n_pipe`, `n_backtick` | counts of `' " < > ; ( ) % = & \| `` ` `` in `P` and `Q` | SQL string breaks, tags, stacked queries, function calls, leftover encoding, command chaining |
 | 25 | `query_entropy` | Shannon entropy of `Q` in bits per byte (0 if empty) | encoded or random payloads |
-| 26 | `path_entropy` | the same for `P` *(proposed, not in the plan's list)* | random scanner paths |
+| 26 | `path_entropy` | the same for `P` *(added, D26)* | random scanner paths |
 | 27 | `kw_sql` | occurrences of `union`, `select`, `or 1=1`, `sleep(`, `--`, `/*` | SQL injection |
 | 28 | `kw_xss` | `<script`, `onerror=`, `javascript:`, `<iframe` | XSS |
 | 29 | `kw_traversal` | `../`, `/etc/passwd`, `win.ini` | path traversal, file disclosure |
-| 30 | `kw_cmd` | `$(`, `/bin/`, `cmd.exe`, `wget`, `curl` *(proposed: the plan's `;`, `\|` and backtick are already counted in 17, 23, 24)* | OS command injection |
+| 30 | `kw_cmd` | `$(`, `/bin/`, `cmd.exe`, `wget`, `curl` *(added, D26; the plan's `;`, `\|` and backtick are already counted in 17, 23, 24)* | OS command injection |
 | 31–35 | `method_get`, `method_post`, `method_put`, `method_delete`, `method_other` | one-hot, exact and case-sensitive (`get` is other); empty and unknown methods are other | verb tampering, method shortcuts |
-| 36 | `path_suspicious_ext` | 1 if the last path segment ends in `.bak .old .orig .swp .inc .sql .log .conf .cfg .ini .env .sh .tar .gz .zip` *(proposed)* | scanners (nikto, ffuf) probing for leftovers |
-| 37 | `path_dotfile` | 1 if a segment starts with `.` and isn't `.` or `..` (`/.env`, `/.git/config`) *(proposed)* | the same |
+| 36 | `path_suspicious_ext` | 1 if the last path segment ends in `.bak .old .orig .swp .inc .sql .log .conf .cfg .ini .env .sh .tar .gz .zip` *(added, D26)* | scanners (nikto, ffuf) probing for leftovers |
+| 37 | `path_dotfile` | 1 if a segment starts with `.` and isn't `.` or `..` (`/.env`, `/.git/config`) *(added, D26)* | the same |
 
 - **Never features:** `Time`, `Client`, `Status`, `HasBody`, `Label`, `AttackType`, `Source`, the body, every
   header including User-Agent (D7, D8).
@@ -248,8 +248,8 @@ calls `t.Skip` when `data/raw` is missing (CI has no datasets) and under `go tes
 - **Known evasions** (ПАКП discussion, and a test that documents them): `UN/**/ION` and `uni%0bon` slip past
   the keyword list; `sel%2565ct` is decoded only once, so its keyword is caught only through
   `double_enc_count`.
-- **Ivan decides at the start of session 2:** the proposed extras (26, 30, 36, 37), and whether method matching
-  stays case-sensitive.
+- **Decided by Ivan at the start of session 2 (D26):** all four extras (26, 30, 36, 37) stay, and method
+  matching is case-sensitive.
 
 ### 7. Output format (session 3)
 
@@ -354,7 +354,7 @@ Commits: schema + interface; CSIC; SR-BH + Traefik + real-file check.
 | 1 | Primer, part 1 | done |
 | 2 | `internal/schema` (Ivan) | done |
 | 3 | Parsers: CSIC (Ivan), SR-BH and Traefik stub (Claude); real-file counts | done (session 1) |
-| 4 | `internal/features` (Ivan), with primer part 2 | |
+| 4 | `internal/features` (Ivan), with primer part 2 | in progress: D26 decided |
 | 5 | `cmd/featurize` (Claude) | |
 | 6 | Benchmark | |
 | 7 | `docs/features.md` | |
@@ -455,6 +455,22 @@ JSON object per line into a small struct with `json:"..."` tags (`time.Time` par
 itself), leaves `Label` unknown, and splits `RequestPath` at the first `?`. Tests: 3 invented lines (Juice
 Shop-style paths, documentation IPs) and 4 error cases. Two points stay open for P4/P5 (section 5.3).
 **Session 1 is complete.**
+
+### 2026-12-14
+
+**Session 2 starts: step 2.1, the decisions.** Before asking, Claude counted how often each proposed extra fires
+on the raw files (rough Python counts for the decision only, not a feature implementation, D6):
+
+| Proposed feature | SR-BH benign | SR-BH attack | CSIC benign | CSIC attack |
+|---|---|---|---|---|
+| `path_suspicious_ext` | 0.23% | 0.43% | 0% | 8.5% |
+| `path_dotfile` | 0.01% | 1.09% | 0% | 1.71% |
+| `kw_cmd` | 0.43% | 0.04% | ~0% | 0% |
+| `path_entropy` (mean) | 4.08 | 4.30 | 3.94 | 3.96 |
+
+`kw_cmd`'s 2,271 "benign" SR-BH hits are Shellshock payloads (`() { :;}; /bin/sleep 15`) labelled normal: more
+label noise for the P3 audit. No dataset has a lowercase method. **Ivan kept all four extras and case-sensitive
+method matching (D26).**
 
 ## Decisions
 
