@@ -73,7 +73,7 @@ Counts marked "verify" come from papers or mirrors and must be re-counted after 
 | Cite | Sureda Riera, Bermejo Higuera, Bermejo Higuera, Martínez Herraiz, Sicilia Montalvo. "A new multi-label dataset for Web attacks CAPEC classification using machine learning techniques." Computers & Security 120, 102788 (2022). |
 | Used mirror / checksum | Dataverse, downloaded 2026-12-13; MD5 matched Dataverse's (`173ec515…`). SHA-256 in `scripts/download_datasets.sh`. |
 
-### Biblio-US17 (P3, D22; access requested)
+### Biblio-US17 (D22; access requested, no answer as of 2026-12-14: plugs in later, D29)
 
 | | |
 |---|---|

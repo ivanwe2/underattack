@@ -1,7 +1,7 @@
 # P3: Train and evaluate on public data
 
-**Status: planned** (plan written 2026-12-14, not started). The decisions in section 13 are Ivan's; the running
-log records what happens. Both are condensed into the standard sections when the phase closes.
+**Status: planned** (plan written 2026-12-14, not started). Ivan took all six recommendations in section 13
+(D27–D29, 2026-12-14); the running log records what happens. Both are condensed into the standard sections when the phase closes.
 
 ## Goal and outcome
 
@@ -182,7 +182,7 @@ relabelled.
 
 | File | What | Who |
 |---|---|---|
-| `ml/src/detector_ml/data.py` | load with schema check, filters, dedupe, conflicts, splits, data report | Claude |
+| `ml/src/detector_ml/data.py` | the dataset registry (section 9a), load with schema check, filters, dedupe, conflicts, splits, data report | Claude |
 | `ml/src/detector_ml/audit.py` | label-audit rules and their hit counts | Claude (rules reviewed by Ivan) |
 | `ml/src/detector_ml/train.py` | `python -m detector_ml.train --config ml/configs/<name>.toml`: trains RF or NN, saves `models/<name>/` | Claude |
 | `ml/src/detector_ml/evaluate.py` | metrics, threshold, calibration, plots, results JSON and Markdown | Claude |
@@ -191,6 +191,34 @@ relabelled.
 | `ml/tests/test_data.py`, `test_audit.py`, `test_evaluate.py` | unit tests on tiny frames | Claude |
 | `internal/parse/modsec/`, `featurize modsec` | ModSecurity section-B parser | decision 13.4 |
 | `ml/Dockerfile` | the training image (D14), build only | Claude |
+
+### 9a. Adding a dataset (D29: pluggable, for Biblio-US17 and the lab data)
+
+A dataset is three small pieces, and nothing else changes:
+
+1. **Go parser:** `internal/parse/<name>` implementing `parse.Parser` (like CSIC, SR-BH and ModSecurity).
+2. **Featurizer entry:** one entry in `cmd/featurize`'s `sources` table (default input path, the files it reads,
+   the parser per file). `featurize <name>` then writes `data/processed/<name>.features.csv.gz`.
+3. **Python registry entry** in `data.py`, one `DatasetSpec` per dataset:
+
+   ```python
+   DATASETS = {
+       "csic":   DatasetSpec(file="csic.features.csv.gz", drop_body=True,  split="stratified",     audit=None),
+       "srbh":   DatasetSpec(file="srbh.features.csv.gz", drop_body=False, split="first_seen_day", audit="srbh"),
+       "modsec": DatasetSpec(file="modsec.features.csv.gz", drop_body=False, split="test_only",    audit=None),
+       # "biblio": DatasetSpec(file="biblio.features.csv.gz", drop_body=False, split="partition", audit=None),
+   }
+   ```
+
+   Split modes: `stratified` (random, by class), `first_seen_day` (train and test days in the config),
+   `partition` (a column the dataset ships, such as Biblio-US17's 60/30/10 time partitions), `test_only`
+   (attacks-only sets like ModSecurity). Experiments name datasets in their TOML configs, so a new dataset is
+   usable in any experiment without code changes.
+
+**Biblio-US17, when access arrives:** its files are tab-separated `IDENTIFIER METHOD URI PROTOCOL RESP_CODE
+RESP_SIZE` (`docs/datasets.md`), so its parser is small (split the URI with `strings.Cut`, labels from the file
+it comes from). Its size (47M requests) is the work: dedupe and the authors' partitions. `docs/datasets.md` gets
+an "Adding a dataset" section at P3's close, with these steps.
 
 ### 10. Quality gates
 
@@ -210,8 +238,8 @@ relabelled.
 | # | Step | Who | Time | Concepts | Done when |
 |---|---|---|---|---|---|
 | 1.1 | Primer A: dedupe-then-split, random vs time splits, label noise and audits, why cross-dataset drops | Claude | 20 min | leakage, distribution shift | |
-| 1.2 | Ivan's decisions (section 13) | Ivan | 10 min | | recorded as D-numbers |
-| 1.3 | `data.py` + tests; the data report in the notebook | Claude, Ivan runs | 30 min | dedupe, stratification | counts match section 4 |
+| 1.2 | Ivan's decisions (section 13) | Ivan | done | | D27–D29 (2026-12-14) |
+| 1.3 | `data.py` with the dataset registry (9a) + tests; the data report in the notebook | Claude, Ivan runs | 30 min | dedupe, stratification | counts match section 4 |
 | 1.4 | `audit.py`; Ivan reviews 20 hits per rule | together | 30 min | label noise, circularity | rules kept, precision recorded |
 | 1.5 | RF on E1–E6, original and audited, 3 seeds | Claude, Ivan runs | 20 min | baseline, variance | first results table |
 | | Discussion: why cross-dataset scores collapse; labels as a security claim | | 20 min | | |
@@ -251,16 +279,16 @@ relabelled.
 | Calibration | 2.1, 2.5 | a weather forecast where "70% rain" rains 7 days in 10 |
 | CPU vs GPU | 2.3 | when the GPU pays off (P1: only for bigger nets) |
 
-### 13. Decisions for Ivan (before or at the start of session 1)
+### 13. Decisions (Ivan took every recommendation, 2026-12-14: D27–D29)
 
 | # | Question | Options | Recommendation |
 |---|---|---|---|
-| 13.1 | Dedupe unit | raw request (method, path, query) / feature vector | **Raw request**: the unit the detector sees; feature collisions reported |
-| 13.2 | SR-BH headline split | by first-seen day (17–18 → 19 Jul) / random 80/20 | **By day**, random alongside (as P1) |
-| 13.3 | Audited labels | remove flagged benign requests / relabel them as attacks / no audit | **Remove**, after the review; original labels always reported too |
-| 13.4 | ModSecurity parser | Claude writes it / Ivan copy-writes it (Go practice, a CSIC-like state machine) | **Claude**, to keep P3's depth on training; Ivan reads it |
-| 13.5 | Biblio-US17 | include if access arrives before session 2 / move it to P6 / drop | **Move to P6** if not here by session 2: it needs a parser, 47M rows and a dedupe of its own |
-| 13.6 | Python authorship | as P1: Claude writes, Ivan runs and decides | **As P1** |
+| 13.1 (D27) | Dedupe unit | raw request (method, path, query) / feature vector | **Raw request**: the unit the detector sees; feature collisions reported |
+| 13.2 (D27) | SR-BH headline split | by first-seen day (17–18 → 19 Jul) / random 80/20 | **By day**, random alongside (as P1) |
+| 13.3 (D28) | Audited labels | remove flagged benign requests / relabel them as attacks / no audit | **Remove**, after the review; original labels always reported too |
+| 13.4 (D29) | ModSecurity parser | Claude writes it / Ivan copy-writes it (Go practice, a CSIC-like state machine) | **Claude**, to keep P3's depth on training; Ivan reads it |
+| 13.5 (D29) | Biblio-US17 | include if access arrives before session 2 / move it to P6 / drop | **Move to P6** if not here by session 2: it needs a parser, 47M rows and a dedupe of its own |
+| 13.6 (D29) | Python authorship | as P1: Claude writes, Ivan runs and decides | **As P1** |
 
 The model for the lab is chosen in step 2.5, from the validation results, not now.
 
@@ -279,7 +307,7 @@ The model for the lab is chosen in step 2.5, from the validation results, not no
 
 | Step | What | Status |
 |---|---|---|
-| Plan | This plan | written 2026-12-14; decisions 13.1–13.6 open |
+| Plan | This plan | written 2026-12-14; decisions taken (D27–D29) |
 
 ## Running log
 
@@ -296,9 +324,15 @@ changed the plan.
 A mistake on the way: a shell check on the ModSecurity logs hung because they are still zipped (`find` found
 nothing, and `awk` then waited on standard input); stopped, and the P0 counts were used instead.
 
+**Decisions** (Ivan, 2026-12-14): all six recommendations of section 13, recorded as D27–D29. Biblio-US17 has
+still not answered; Ivan: "we go without it i guess, maybe make it plug-innable so we can use it easily once it
+comes". Section 9a now describes the plug-in path (Go parser, featurizer entry, Python registry entry).
+
 ## Decisions
 
-(D-numbers for section 13 when Ivan decides)
+- D27: dedupe on the raw request; SR-BH headline split by first-seen day.
+- D28: audited variant removes flagged benign requests; original labels always reported.
+- D29: no Biblio-US17 for now, datasets pluggable; Claude writes the ModSecurity parser; Python as in P1.
 
 ## Concepts learned
 
@@ -306,7 +340,7 @@ Ivan writes this section at the end of the phase.
 
 ## Open questions and parked ideas
 
-- Biblio-US17 access (decision 13.5).
+- Biblio-US17 access: no answer as of 2026-12-14; plugs in via section 9a when it arrives (D29).
 - Why does ModSecurity's transaction count (151,845) differ from the paper's (147,205)? Check in step 3.1.
 
 ## Handoff
