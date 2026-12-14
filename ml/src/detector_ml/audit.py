@@ -61,6 +61,11 @@ RULESETS: dict[str, list[Rule]] = {
 }
 
 
+# The rules kept after the review (D28, D30): round 1 (A1-A7, Ivan, 2026-12-14) found all 140 samples to be
+# attacks; Ivan accepted the round-2 rules (A2 and A6 extended, A9-A13) on 2026-12-14.
+KEPT: dict[str, list[str]] = {"srbh": [r.id for r in RULESETS["srbh"]]}
+
+
 def decode(s: str) -> str:
     """Decode twice and lowercase. `+` becomes a space in paths too: strictly it's a literal plus there, but
     SR-BH's scanner wrote spaces as `+` in paths (`/()+{+:;};+/bin/sleep+15/`), and the audit judges intent."""

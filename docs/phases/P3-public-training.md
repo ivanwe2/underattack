@@ -1,6 +1,6 @@
 # P3: Train and evaluate on public data
 
-**Status: planned** (plan written 2026-12-14, not started). Ivan took all six recommendations in section 13
+**Status: in progress.** Session 1 (data, audit, forest baselines) done 2026-12-14; session 2 (fastai) next. Ivan took all six recommendations in section 13
 (D27–D29, 2026-12-14); the running log records what happens. Both are condensed into the standard sections when the phase closes.
 
 ## Goal and outcome
@@ -316,6 +316,7 @@ The model for the lab is chosen in step 2.5, from the validation results, not no
 | 1.1 | Primer A (dedupe, time splits, label noise, distribution shift) | done 2026-12-14 |
 | 1.3 | `data.py` (registry, pipeline, three split modes) + 11 tests; notebook sections 0–2 | done 2026-12-14 (counts match section 4) |
 | 1.4 | `audit.py` (12 rules, D30) + 32 tests; notebook section 3 | done 2026-12-14: round 1 reviewed by Ivan (all attacks); round 2 rules accepted; leftovers 34 of 40 probes (Claude) |
+| 1.5 | `experiments.py` (E1–E6, generic loop), `train.py` (forest) + 5 tests; notebook section 4; `reports/p3/rf_baselines.csv` | done 2026-12-14 |
 
 ## Running log
 
@@ -335,6 +336,37 @@ nothing, and `awk` then waited on standard input); stopped, and the P0 counts we
 **Decisions** (Ivan, 2026-12-14): all six recommendations of section 13, recorded as D27–D29. Biblio-US17 has
 still not answered; Ivan: "we go without it i guess, maybe make it plug-innable so we can use it easily once it
 comes". Section 9a now describes the plug-in path (Go parser, featurizer entry, Python registry entry).
+
+**Session 1 closed** (2026-12-14). Next: session 2, the fastai model (primer B, `lr_find`, NN on E1–E6 through `experiments.run`, CPU vs GPU with the LLM unloaded, threshold and calibration).
+
+**Step 1.5, forest baselines** (300 trees, seeds 0–2, 33 fits in 129 s on 8 cores, peak 1.6 GB; one SR-BH fit
+about 6 s; mean over seeds, threshold 0.5 for P/R/F1):
+
+| | Test | Labels | P | R | F1 | PR-AUC | FPR at 95% recall |
+|---|---|---|---|---|---|---|---|
+| E1 | CSIC 20% | — | 0.933 | 0.807 | 0.865 | 0.958 | 0.317 |
+| E2 | SR-BH random 20% | original | 0.992 | 0.992 | 0.992 | 0.998 | 0.005 |
+| E3 | SR-BH 19 Jul | original | 0.788 | 0.863 | 0.824 | 0.918 | 0.708 |
+| E4 | SR-BH (from CSIC) | original | 0.754 | 1.000 | 0.860 | 0.775 | 0.897 |
+| E5 | CSIC (from SR-BH) | original | 0.636 | 0.609 | 0.622 | 0.626 | 0.998 |
+| E6 | CSIC 20% | original | 0.933 | 0.803 | 0.863 | 0.957 | 0.323 |
+| E6 | SR-BH 19 Jul | original | 0.758 | 0.875 | 0.812 | 0.909 | 0.716 |
+| E2 | SR-BH random 20% | audited | 0.996 | 0.994 | 0.995 | 1.000 | 0.005 |
+| E3 | SR-BH 19 Jul | audited | 0.876 | 0.954 | 0.913 | 0.959 | 0.489 |
+| E4 | SR-BH (from CSIC) | audited | 0.928 | 1.000 | 0.963 | 0.935 | 0.795 |
+| E5 | CSIC (from SR-BH) | audited | 0.484 | 0.945 | 0.640 | 0.703 | 0.996 |
+| E6 | CSIC 20% | audited | 0.934 | 0.809 | 0.867 | 0.958 | 0.320 |
+| E6 | SR-BH 19 Jul | audited | 0.858 | 0.967 | 0.909 | 0.955 | 0.554 |
+
+- Random vs by day: F1 0.99 vs 0.82. The audit lifts E3 to 0.91 and lowers its FPR at 95% recall from 0.71 to 0.49.
+- Cross-dataset collapses to "flag everything" (E4 both variants, E5 audited: precision = the attack share).
+  Permutation importance of the CSIC model shows why: its top features include `query_len` (CSIC normal ~141
+  characters, SR-BH ~4), `query_entropy`, `max_value_len` and `non_ascii_count` (Spanish names exist only in
+  CSIC's normal traffic). It learned the shop's forms, a shortcut; it flags 100% of SR-BH's benign requests.
+- E3 per class (seed 0): unseen 274 (verb tampering) 0.93 (0.99 audited), thanks to the method features; 272
+  (protocol manipulation) is the hardest at 0.62 (0.73); 66 (SQL injection) 0.90 → 0.9995 audited.
+- E6 (both datasets) neither helps nor hurts. E1 is below the often-published 0.99 because of dedupe, D25 and
+  path+query-only features.
 
 **Step 1.4 closed.** Ivan's kernel kept the old `audit` module after the change (Python caches imports per
 kernel), which caused errors on "Run All"; a kernel restart fixed it, and the setup cell now loads `%autoreload`.
