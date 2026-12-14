@@ -30,7 +30,7 @@ Details: [`docs/plan.md`](docs/plan.md), decisions: [`docs/decisions.md`](docs/d
 |---|---|---|
 | P0 | Setup: training container, repo, GPU check, dataset downloads | done |
 | P1 | fastai warm-up on corrected CIC-IDS2017 | done |
-| P2 | Go featurizer and dataset parsers | not started |
+| P2 | Go featurizer and dataset parsers | done |
 | P3 | Train and evaluate on public data | not started |
 | P4 | Lab target on k3s (Juice Shop, JSON access logs) | not started |
 | P5 | Go traffic generator and attack jobs, lab dataset | not started |

@@ -87,7 +87,7 @@ Total: about 14 sessions.
 |---|---|---|---|---|---|
 | P0 | Setup: ml-lab, repo, GPU check, downloads | 1.25 | Must | ☑ | 2 (12–13 Dec) |
 | P1 | fastai warm-up on corrected CIC-IDS2017 (NSL-KDD reference cut, D24) | 1.5 | Must (cut 4) | ☑ | 2 (13 Dec) |
-| P2 | Go featurizer + dataset parsers | 2.25 | Must | ☐ | |
+| P2 | Go featurizer + dataset parsers | 2.25 | Must | ☑ | 2 (13–14 Dec) |
 | P3 | Train and evaluate on public data | 1.75 | Must | ☐ | |
 | P4 | Lab target on k3s (Juice Shop, Traefik JSON logs) | 0.75 | Must | ☐ | |
 | P5 | Go traffic generator + attack Jobs → lab dataset | 2.25 | Must | ☐ | |
@@ -261,6 +261,8 @@ Claude writes directly. Standard library only.
 
 **Sessions:** (1) primer part 1, schema, parsers, a parse of every real file; (2) primer part 2,
 `internal/features` with its tests and benchmark; (3) `cmd/featurize`, full runs, `docs/features.md`, phase docs.
+
+**As built (2026-12-14, done in 2 sessions):** see `docs/phases/P2-featurizer.md` and `docs/features.md`. Differences from the list below: `Label` is a named type whose zero value is unknown; `Extract` takes only method, path and query (D7 enforced by the compiler); schema v1 has 37 features (D26), adding path entropy, command keywords `$(`, `/bin/`, `cmd.exe`, `wget`, `curl` (the plan's `;`, `|` and backtick are single-character counts), suspicious extensions and dotfiles.
 
 1. **[Claude] Concept primer:**
    - Go packages and `internal/`

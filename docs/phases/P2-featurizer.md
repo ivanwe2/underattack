@@ -1,15 +1,132 @@
 # P2: Go featurizer + dataset parsers
 
-**Status: in progress** (started 2026-12-13). The detailed plan below was agreed on 2026-12-13; the running
-log after it records what happened. Both are condensed into the standard sections when the phase closes.
+**Status: done** (2026-12-14, 2 sessions: 13 and 14 Dec; estimate 2.25 in `docs/plan.md`, 3 in the detailed
+plan). *Concepts learned* is still open: Ivan writes it, together with P1's, before P3 starts.
+
+The standard sections come first. The plan as agreed on 2026-12-13 follows them, then the running log written
+as the work happened.
 
 ## Goal and outcome
 
 Goal: one Go implementation that turns any request source (CSIC, SR-BH, later Traefik) into the same feature
-vector, used offline for training now and online in P8 (D6, plan section P2).
-Outcome: (fill in at the end of the phase)
+vector, used offline for training now and online in P8 (D6).
 
-## Plan
+Outcome:
+- **Every dataset file parses**, and the counts match `docs/datasets.md` exactly: CSIC 97,065 requests (three
+  files), SR-BH 907,815. A test checks this on every run where the data is present.
+- **`internal/features` computes 37 features (schema v1, D26)** in about 1 µs per request. Ivan typed all of
+  the core code (schema, interface, CSIC parser, features) by copy-writing, with Claude reviewing each piece.
+- **`cmd/featurize`** writes `csic.features.csv.gz` (0.35 s) and `srbh.features.csv.gz` (3.2 s) plus
+  `features.json`; repeated runs are byte-identical, and pandas reads them back.
+- **A Traefik stub** with field names checked in the v3.8 documentation, for P5.
+- **Data findings for P3:** SR-BH's "benign" rows include real attacks (2,271 Shellshock payloads, about 30,000
+  rows with obvious attack strings), 2 empty rows, and 477 targets that don't start with `/`.
+
+## What was built
+
+| Path | What | Written by |
+|---|---|---|
+| `internal/schema/` | `Request`; `Label` with `LabelUnknown` as the zero value, `String`, `MarshalText` | Ivan |
+| `internal/parse/parse.go` | `Parser` interface: `Parse(io.Reader) iter.Seq2[schema.Request, error]` | Ivan |
+| `internal/parse/csic/` | CSIC parser, table tests, golden test (fixture by Claude) | Ivan |
+| `internal/parse/srbh/` | SR-BH CSV parser, golden and error tests | Claude |
+| `internal/parse/traefik/` | Traefik JSON access-log stub and tests | Claude |
+| `internal/parse/realdata_test.go` | counts on the real files (skipped without data or with `-short`) | Claude |
+| `internal/features/` | lenient decoder, `Names`, `Extract`, 35 feature checks, golden vectors, shape test, benchmark (`doc.go` by Claude) | Ivan |
+| `cmd/featurize/` | CLI, CSV → gzip writer with temp-file-and-rename, `features.json`, end-to-end tests | Claude |
+| `docs/features.md` | the feature reference | Claude |
+
+```bash
+go test ./...                                   # all tests; the real-file counts run when data/raw exists
+go test -short ./...                            # skip the real-file counts
+go run ./cmd/featurize csic                     # -> data/processed/csic.features.csv.gz + features.json
+go run ./cmd/featurize srbh                     # -> data/processed/srbh.features.csv.gz + features.json
+go test ./internal/features/ -run '^$' -bench . -benchmem
+go test ./internal/parse/csic/ -update          # rewrite a golden file, then review it with git diff
+```
+
+## Decisions
+
+- **D25:** the detector covers attacks visible in the URL; `HasBody` is recorded, never a feature.
+- **D26:** feature schema v1 has 37 features, including `path_entropy`, `kw_cmd`, `path_suspicious_ext` and
+  `path_dotfile`; method matching is case-sensitive.
+- Design choices without a D-number (details in the plan and the log below):
+  - `Label`'s zero value is unknown, so a forgotten label can't become benign.
+  - `Extract(method, path, query)` takes only the D7 fields, so the compiler enforces D7.
+  - A parse error stops the run, so nothing is skipped silently; odd rows (SR-BH's 2 empty ones) are kept as
+    zero values for P3 to drop with a count.
+  - CSIC targets lose their `http://localhost:8080`; SR-BH targets are kept as written (an absolute URL there is
+    itself a proxy probe).
+  - Keywords match on an ASCII-only lowercase copy; all counting is on bytes.
+  - `featurize` writes to a temporary file and renames it at the end.
+
+## Results
+
+Full numbers in `reports/results.md` (P2 section).
+
+| | CSIC | SR-BH |
+|---|---|---|
+| Requests (benign / attack) | 97,065 (72,000 / 25,065) | 907,815 (525,195 / 382,620) |
+| With a body (D25) | 25,977 | 26,743 |
+| Parse only | ~20 ms per file | 0.56 s |
+| Parse + features + write | 0.35 s | 3.2 s |
+| Output (gzip) | 1.8 MB | 12.7 MB |
+
+`BenchmarkExtract`: about 1 µs and 6 allocations per request. Per-class means and the known evasions are in
+`docs/features.md`.
+
+## What broke and why
+
+- **The first P2 plan lived only in the chat** (L11): the phase note got a 70-line summary. Rewritten in full.
+- **A float check that passes on NaN** (L10), found before it could hide a bug; the tests now fail on NaN.
+- Smaller ones, no lesson entry:
+  - A helper named `flag` in the SR-BH package clashed with the `flag` package imported by its test file in
+    the same package; renamed `labelSet`.
+  - The golden test needs its `testdata/` folder to exist; `os.WriteFile` doesn't create folders.
+  - A test file named `feature_test.go` was renamed `features_test.go`, after the file it tests.
+  - A first count of odd SR-BH targets (459, from a list of first characters cut at 8) was wrong; the full
+    count in Go is 477.
+
+## Concepts learned
+
+*Ivan writes this section, in his own words.* Prompts:
+1. What does "make the zero value useful" mean, and how does `Label` use it?
+2. How does an `iter.Seq2` iterator compare to C#'s `yield return`, and what is the one rule Go adds?
+3. Why does Go return errors instead of throwing them? What do `%w` and `errors.Is` add?
+4. Why does every feature count bytes, not characters? What would `range` over a decoded URL do?
+5. Why does `Extract` take three strings instead of the whole `Request`?
+6. What is a golden file, and what do you do when a golden test fails?
+7. What is training-serving skew, and how does P2's design prevent it?
+8. Pick one evasion from `docs/features.md`: how would you catch it in schema v2?
+
+## Open questions and parked ideas
+
+- Traefik (P4/P5): check with a real log line that `RequestPath` keeps the client's percent-encoding and how
+  `StartUTC` is formatted; keep query parameters in the access-log config. Field names are confirmed (v3.8 docs).
+- SR-BH's 2 empty rows: P3 drops rows with an empty method and target, and reports the count.
+- Feature v2 candidates (parked): `..\` in `kw_traversal`, a quoted tautology (`' or '`) in `kw_sql`.
+- The session-2 discussion (training-serving skew, evasions) is still open; the first session's was skipped
+  by Ivan.
+
+## Handoff
+
+What P3 needs to know:
+- **Inputs:** `data/processed/csic.features.csv.gz`, `srbh.features.csv.gz` and `features.json`. They are
+  gitignored; regenerate them with the two `featurize` commands above (about 4 s).
+- **Columns:** take the training columns from `features.json` (`names`, schema version 1), never from the CSV
+  header. The target is `label` (0 benign, 1 attack). Read with `keep_default_na=False`, or empty text fields
+  become NaN.
+- **D25:** leave out CSIC rows with `has_body` = 1 (25,977: every POST and PUT) and report the count; keep
+  SR-BH's 26,743 body rows and measure them separately.
+- **CSIC has no timestamps** (`time` is empty): split by source file. **SR-BH has them** (RFC 3339 UTC, July
+  2020) except its 2 empty rows: a time split is possible.
+- **Dedupe before splitting** (D16): many requests repeat, so expect large duplicate counts.
+- **SR-BH's labels need the audit (D22):** about 30,000 benign rows contain obvious attack strings, 2,271 of
+  them Shellshock payloads; `kw_cmd` already fires on those.
+- Any change to a feature bumps `SchemaVersion` and regenerates the files.
+
+## Plan (as agreed 2026-12-13)
+
 
 ### 1. What P2 delivers, and why
 
@@ -354,7 +471,7 @@ Commits: schema + interface; CSIC; SR-BH + Traefik + real-file check.
 | CSIC's "anomalous" includes non-attacks ("unintentional illegal requests") | Not a P2 problem; it shows up in P3's error analysis. |
 | A parser change silently alters the output | Golden files: the change shows up as a diff to review. |
 
-## Progress
+### Progress
 
 | Plan step | What | Status |
 |---|---|---|
@@ -364,9 +481,9 @@ Commits: schema + interface; CSIC; SR-BH + Traefik + real-file check.
 | 4 | `internal/features` (Ivan), with primer part 2 | done |
 | 5 | `cmd/featurize` (Claude) | done |
 | 6 | Benchmark | done: about 1 µs and 6 allocations per request |
-| 7 | `docs/features.md` | |
+| 7 | `docs/features.md` | done |
 
-## Running log
+## Appendix: running log
 
 ### 2026-12-13
 
@@ -524,19 +641,3 @@ samples, a failed run leaving no file, an unlabelled request refused.
 with `keep_default_na=False`**: by default pandas turns empty strings, and values like `NA` or `null`, in the
 text columns into NaN. Noted for P3.
 
-## Decisions
-
-- D25 (planning).
-
-## Concepts learned
-
-Ivan writes this section at the end of the phase.
-
-## Open questions and parked ideas
-
-- Traefik (P4/P5): check with a real log line that `RequestPath` keeps the client's percent-encoding and how `StartUTC` is formatted; keep query parameters in the access-log config. Field names are confirmed (v3.8 docs).
-- SR-BH's 2 empty rows: P3 drops rows with an empty method and target, and reports the count.
-
-## Handoff
-
-(fill in at the end of the phase)
