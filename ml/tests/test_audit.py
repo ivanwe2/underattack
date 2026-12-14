@@ -29,6 +29,19 @@ def requests(rows):
         ("A6", "GET", "/config.php.orig", ""),
         ("A6", "GET", "/backup.bak/index", ""),
         ("A7", "TRACE", "/", ""),
+        ("A2", "GET", "/files/c:%5Cwindows/win.txt", ""),
+        ("A6", "GET", "/assets/site.css.gz", ""),
+        ("A6", "GET", "/index.php~", ""),
+        ("A9", "GET", "/news%7Csleep%2010%23/today", ""),
+        ("A9", "GET", "/news%60id%60/today", ""),
+        ("A9", "GET", "/news;cat$x%20$x/etc$x/hosts", ""),  # shell-variable evasion
+        ("A9", "GET", "/%3C!--%23exec%20cmd=%22ls%22--%3E/", ""),
+        ("A10", "GET", "/index.php", "-s"),
+        ("A11", "GET", "/img/http://example.com/x.png", ""),
+        ("A11", "GET", "/img/https:%5C%5Cexample.com", ""),
+        ("A12", "GET", "/files/report.pdf%00.txt", ""),
+        ("A13", "GET", "/shop/zappx123ss", ""),
+        ("A13", "GET", "/shop/thishouldnotexist", ""),
     ],
 )
 def test_each_rule_finds_its_example(rule, method, path, query):
@@ -46,6 +59,9 @@ def test_each_rule_finds_its_example(rule, method, path, query):
         ("GET", "/c++/tips", ""),
         ("POST", "/wp-login.php", ""),
         ("trace", "/", ""),  # methods are matched as sent (D26), like the features
+        ("GET", "/blog/category/catalog/", "a=1&id=2&ls=3"),  # command names only count after a shell separator
+        ("GET", "/go", "next=http://example.com/"),  # a URL in the query is normal (A11 checks the path)
+        ("GET", "/index.php", "s=-sale"),  # A10 needs the whole query to be -s or -d
     ],
 )
 def test_normal_requests_are_not_flagged(method, path, query):
@@ -77,3 +93,16 @@ def test_sample_is_numbered_and_shows_the_match():
     out = audit.sample(df, audit.flags(df, "srbh"), "A1", "srbh", n=20)
     assert out.index.tolist() == [1, 2]
     assert all("etc/passwd" in t for t in out["text"])
+
+
+def test_leftovers_are_unflagged_benign_requests():
+    df = requests([("GET", "/home", "", 0), ("GET", "/etc/passwd", "", 0), ("GET", "/about", "", 1), ("GET", "/x%00", "", 0)])
+    out = audit.leftovers(df, audit.flags(df, "srbh"), n=40)
+    assert out["text"].tolist() == ["/home?"]
+
+
+def test_wilson_interval():
+    lo, hi = audit.wilson(0, 40)
+    assert lo == 0.0 and 0.08 < hi < 0.09  # 0 of 40: the true share could still be up to about 9%
+    lo, hi = audit.wilson(20, 40)
+    assert lo < 0.5 < hi

@@ -81,7 +81,7 @@ section 3:
 | D25: drop rows with a body | 71,088 | kept (26,743 marked; measured separately) |
 | Dedupe on (method, path, query, label), keep the **first-seen** row (by time where there is one) | 17,977 | 359,607 |
 | Drop requests seen with both labels | 17,977 | 358,273 |
-| Label audit (section 5), "audited" variant only | — | 326,012 (358,273 − 32,261, if every rule is kept) |
+| Label audit (section 5), "audited" variant only | — | 291,180 (358,273 − 67,093, if every rule is kept) |
 
 - **Dedupe unit: the raw request** (decision 13.1). The model sees features, so different requests can share a
   feature vector; those stay, and the evaluation reports how many test vectors were also in training.
@@ -102,14 +102,19 @@ labels punishes the model for being right, and training on them teaches it that 
 | Rule | Matches | Hits (unique benign) |
 |---|---|---|
 | A1 file disclosure | `etc/passwd`, `boot.ini`, `win.ini` | 21,142 |
-| A2 traversal | `../`, `..\` | 137 |
+| A2 traversal | `../`, `..\`, `c:\`, `c://` | 3,150 |
 | A3 XSS | `<script`, `onerror=`, `javascript:` | 1,506 |
 | A4 Shellshock | `() {` | 1,501 |
 | A5 SQL injection | `union … select`, `' or '`, `sleep(<digit>`, `benchmark(`, `waitfor delay` | 5,605 |
-| A6 backup-name probes | a path with ` - copy`, `copy of `, or a segment ending in `.orig`, `.~bk`, `.bak`, `.old`, `.swp` | 2,054 |
+| A6 backup-name probes | in the path: ` - copy`, `copy of `, `backup`, a segment ending in `.orig .~bk .bak .old .swp .zip .7z .gz .tar .tgz .rar` or `~` | 4,488 |
 | A7 scanner methods | `TRACE`, `TRACK` | 391 |
 | ~~A8 template injection~~ | dropped before the review: `{{ data.id }}` is WordPress's own template syntax (log 2026-12-14) | — |
-| **Any rule** | | **32,261 of 88,036 (36.6%)** |
+| A9 command execution | in the path: a shell separator (`; \| \` & $(`) then `sleep cat id ls ...`; `sleep 15`; `<!--#exec` | 24,484 |
+| A10 PHP-CGI argument | a query of exactly `-s` or `-d` (CVE-2012-1823) | 270 |
+| A11 URL in the path | `http://`, `https:\` in the path | 12,080 |
+| A12 null byte | `%00` | 1,361 |
+| A13 scanner markers | `zappx<n>ss`, `0w45pz4p`, `owasp.org`, `thishouldnotexist` | 22,805 |
+| **Any rule** | (each rule hits 0 of CSIC's 9,330 normal requests) | **67,093 of 88,036 (76.2%)** |
 
 **Review protocol:** for each rule, the notebook shows 20 random hits; Ivan marks each as attack or not. A rule
 is kept if at least 19 of 20 are attacks; otherwise it's tightened or dropped. The kept rules and their sample
@@ -310,7 +315,7 @@ The model for the lab is chosen in step 2.5, from the validation results, not no
 | Plan | This plan | written 2026-12-14; decisions taken (D27–D29) |
 | 1.1 | Primer A (dedupe, time splits, label noise, distribution shift) | done 2026-12-14 |
 | 1.3 | `data.py` (registry, pipeline, three split modes) + 11 tests; notebook sections 0–2 | done 2026-12-14 (counts match section 4) |
-| 1.4 | `audit.py` (7 rules) + 25 tests; notebook section 3 | code done 2026-12-14; Ivan reviews 20 hits per rule |
+| 1.4 | `audit.py` (12 rules, D30) + 32 tests; notebook section 3 | round 1 (A1–A7) reviewed: all attacks; round 2 (A2, A6, A9–A13, 40 leftovers) open |
 
 ## Running log
 
@@ -330,6 +335,23 @@ nothing, and `awk` then waited on standard input); stopped, and the P0 counts we
 **Decisions** (Ivan, 2026-12-14): all six recommendations of section 13, recorded as D27–D29. Biblio-US17 has
 still not answered; Ivan: "we go without it i guess, maybe make it plug-innable so we can use it easily once it
 comes". Section 9a now describes the plug-in path (Go parser, featurizer entry, Python registry entry).
+
+**Step 1.4, round 1 and what came after.** Ivan reviewed A1–A7 (20 samples each): all 140 are attacks. He
+accepted the definition "a request sent to find or exploit a weakness; reconnaissance counts" and noted that he
+still saw command injections among the requests. Checking the 55,775 unflagged benign requests confirmed it:
+command execution with other commands and shell-variable evasions (`&cat$jj $jj/etc$jj/passwd&`, `|sleep 15#`),
+SSI (`<!--#exec cmd="ls /"-->`), URLs injected into paths (`https://8501779237819759495.owasp.org`), PHP-CGI `?-s`,
+null bytes, and ZAP markers (`zappx2038ss`, `thishouldnotexistandhopefullyitwillnot`). Rules A9–A13 were added and A2
+and A6 extended, each tested first on CSIC's normal traffic (0 hits). Flagged: 67,093 of 88,036 (76.2%); by rows,
+73,258 of 525,193 benign rows (13.9%) for the first extension.
+- The leftovers were still mostly fuzzing (`/blog/@/`, `/blog/|/`, `%` appended to segments, `/.svn`). Two
+  positive definitions of benign were tested and failed: the scanner-free days (20–29 Jul, 362,033 rows) hold only
+  117 distinct requests, a monitoring loop; and repetition doesn't separate probes from browsing (requests seen
+  11–100 times are flagged more often, 88%, than one-offs, 76%).
+- Ivan chose option A (D30): stop at signature and fingerprint rules, because rules for "weird paths" would measure
+  what the features measure; estimate the remaining noise from 40 random leftovers with a 95% interval instead.
+- Consequence for the results: SR-BH's attack labels and per-CAPEC recall are usable; its precision and FPR are
+  unreliable in both variants. Trustworthy FPR comes from the lab (P4–P6), where we generate the benign traffic.
 
 **Step 1.4, the audit rules.** Checking random hits of each planned rule before Ivan's review changed three
 things:

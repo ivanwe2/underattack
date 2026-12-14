@@ -26,18 +26,37 @@ class Rule:
     field: str = "target"  # target: decoded path + "?" + decoded query | path: decoded path | method: as sent
 
 
-# Rule sets by dataset (DatasetSpec.audit). A8 was dropped before the review (2026-12-14): `{{ data.id }}` is
-# WordPress's own client-side template syntax, which crawlers follow as links; 13,743 attack-labelled
-# requests contain it too.
+# Rule sets by dataset (DatasetSpec.audit). Every rule matches an attack signature or a scanner's fingerprint,
+# never general "weirdness" (odd characters, invalid escapes): that is what the features measure, so such a rule
+# would grade the model against itself (D30). What the rules miss is measured by reviewing a random sample.
+# A8 was dropped before the review (2026-12-14): `{{ data.id }}` is WordPress's own client-side template
+# syntax, which crawlers follow as links; 13,743 attack-labelled requests contain it too.
 RULESETS: dict[str, list[Rule]] = {
     "srbh": [
         Rule("A1", "file disclosure", r"etc/passwd|boot\.ini|win\.ini"),
-        Rule("A2", "path traversal", r"\.\./|\.\.\\"),
+        Rule("A2", "path traversal", r"\.\./|\.\.\\|(?:^|/)c:[/\\]"),
         Rule("A3", "XSS", r"<script|onerror\s*=|javascript:"),
         Rule("A4", "Shellshock", r"\(\)\s*\{"),
         Rule("A5", "SQL injection", r"union\W.{0,40}select|'\s*or\s*'|sleep\(\d|benchmark\(|waitfor\s+delay"),
-        Rule("A6", "backup-file probe", r" - copy|copy of |\.(?:orig|~bk|bak|old|swp)(?:/|$)", field="path"),
+        Rule(
+            "A6",
+            "backup-file probe",
+            r" - copy|copy of |backup|\.(?:orig|~bk|bak|old|swp|zip|7z|gz|tar|tgz|rar)(?:/|$)|~(?:/|$)",
+            field="path",
+        ),
         Rule("A7", "TRACE/TRACK method", r"^(?:TRACE|TRACK)$", field="method"),
+        Rule(
+            "A9",
+            "command execution",
+            # a shell separator, then a command name that ends where a shell word would; `sleep 15`; SSI exec
+            r"(?:[;|`&\n]|\$\()\s*(?:sleep|ping|id|whoami|uname|cat|echo|nslookup|wget|curl|ls)(?=[\s$#;|&`'\")]|$)"
+            r"|sleep\s+\d|<!--#\s*exec",
+            field="path",
+        ),
+        Rule("A10", "PHP-CGI argument (CVE-2012-1823)", r"\?-[sd](?:\s|&|$)"),
+        Rule("A11", "URL in the path", r"https?:[/\\]", field="path"),
+        Rule("A12", "null byte", r"\x00"),
+        Rule("A13", "scanner marker", r"zappx\d+ss|0w45pz4p|owasp\.org|thishouldnotexist"),
     ],
 }
 
@@ -92,7 +111,8 @@ def sample(df: pd.DataFrame, f: pd.DataFrame, rule_id: str, ruleset: str, n: int
     def snippet(s: str) -> str:
         m = re.search(pattern, s)
         start = max(0, m.start() - 50)
-        return ("…" if start else "") + s[start : start + 110] + ("…" if len(s) > start + 110 else "")
+        out = ("…" if start else "") + s[start : start + 110] + ("…" if len(s) > start + 110 else "")
+        return out.replace("\x00", "\\0")  # make a null byte visible
 
     out = pd.DataFrame({"method": picked["method"], "text": text.map(snippet)})
     out.index = range(1, len(out) + 1)  # numbered 1..n for the review
@@ -103,3 +123,23 @@ def remove_flagged(df: pd.DataFrame, f: pd.DataFrame, rule_ids: list[str]) -> pd
     """The audited variant (D28): drop benign requests that any of `rule_ids` flags. Attack rows always stay."""
     flagged = f[rule_ids].any(axis=1) & (df["label"] == 0)
     return df[~flagged]
+
+
+def leftovers(df: pd.DataFrame, f: pd.DataFrame, n: int = 40, seed: int = 0) -> pd.DataFrame:
+    """`n` random benign requests that no rule flags, numbered 1..n: the sample that estimates what the rules miss."""
+    rest = df[(df["label"] == 0) & ~f.any(axis=1)]
+    picked = rest.sample(min(n, len(rest)), random_state=seed)
+    text = texts(picked)["target"].str.replace("\x00", "\\0").str.slice(0, 130)
+    out = pd.DataFrame({"method": picked["method"], "text": text})
+    out.index = range(1, len(out) + 1)
+    return out
+
+
+def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
+    """95% Wilson interval for a share k/n: how sure a sample of n lets us be about the true share."""
+    if n == 0:
+        return 0.0, 1.0
+    p = k / n
+    centre = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * ((p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5) / (1 + z * z / n)
+    return max(0.0, centre - half), min(1.0, centre + half)
