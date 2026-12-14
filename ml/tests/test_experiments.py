@@ -29,9 +29,12 @@ def test_every_experiment_builds_and_never_tests_on_its_training_data():
 
 def test_by_day_test_set_holds_only_the_test_days():
     prepared = {"csic": fake(50, 50, "c"), "srbh": fake(90, 90, "s")}
-    test = ex.build(ex.EXPERIMENTS["E3"], ex.parts(prepared, seed=0))["tests"]["SR-BH 19 Jul"]
+    sets = ex.build(ex.EXPERIMENTS["E3"], ex.parts(prepared, seed=0))
+    test = sets["tests"]["SR-BH 19 Jul"]
     assert (test["first_seen"] >= pd.Timestamp(ex.TEST_FROM, tz="UTC")).all()
     assert len(test) == 60
+    assert (sets["valid"]["first_seen"] == pd.Timestamp(ex.VALID_FROM, tz="UTC")).all()  # D31: a separate day
+    assert (sets["train"]["first_seen"] < pd.Timestamp(ex.VALID_FROM, tz="UTC")).all()
 
 
 def test_combined_training_uses_both_datasets():
@@ -50,3 +53,23 @@ def test_audited_variant_removes_only_flagged_srbh_benign():
 def test_uses_srbh():
     assert not ex.EXPERIMENTS["E1"].uses_srbh
     assert all(ex.EXPERIMENTS[k].uses_srbh for k in ("E2", "E3", "E4", "E5", "E6"))
+
+
+def test_run_fits_twice_and_takes_the_threshold_from_validation():
+    prepared = {"csic": fake(60, 60, "c"), "srbh": fake(90, 90, "s")}
+    calls = []
+
+    def fit(X, y, seed):
+        calls.append(len(y))
+        return None
+
+    def score(model, X):
+        return X[:, 0] / X[:, 0].max()  # any ranking will do
+
+    import numpy as np
+
+    out = ex.run(fit, score, prepared, ["f1"], seeds=(0,), variants=["original"], only=["E3"], log=lambda m: None)
+    assert len(calls) == 2 and calls[1] > calls[0]  # a selection fit on train, then a final fit on train + valid
+    row = out.iloc[0]
+    assert row["n_train"] == calls[1]
+    assert 0 <= row["threshold"] <= 1 and not np.isnan(row["recall_at_threshold"])

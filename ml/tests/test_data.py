@@ -117,3 +117,12 @@ def test_registry_entries_are_valid():
     for name, spec in data.DATASETS.items():
         assert spec.file == f"{name}.features.csv.gz"
         assert spec.split in {"stratified", "first_seen_day", "partition", "test_only"}
+
+
+def test_first_seen_day_split_with_a_validation_day():
+    rows = many(30, 30, "2020-07-17") + [(m, p + "-18", q, lab, b, "2020-07-18T00:00:00Z") for m, p, q, lab, b, _ in many(10, 10)]
+    rows += [(m, p + "-19", q, lab, b, "2020-07-19T00:00:00Z") for m, p, q, lab, b, _ in many(5, 5)]
+    df = data.prepare(frame(rows), data.DatasetSpec("x"))
+    parts = data.split(df, data.DatasetSpec("x", split="first_seen_day"), test_from="2020-07-19", valid_from="2020-07-18")
+    assert [len(parts[k]) for k in ("train", "valid", "test")] == [60, 20, 10]
+    assert parts["valid"]["path"].str.endswith("-18").all()

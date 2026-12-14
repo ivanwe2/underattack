@@ -143,8 +143,10 @@ relabelled.
 | E7 | the chosen model | ModSecurity 30-day (attacks only) | Recall on real 2025 attacks the model never saw | after 3.1 |
 | E8 (optional) | SR-BH 17–18 Jul | SR-BH 19 Jul, multi-class | Which CAPEC class is it? | cut first |
 
-- **Validation:** every training set keeps a random 10% (stratified, seed 0) as validation for early stopping,
-  the threshold and calibration. The test set is touched once per model, at the end.
+- **Validation** (changed by D31, 2026-12-14): random splits keep a random 10% (stratified) as validation; the
+  SR-BH by-day split validates on a separate day (train 17 Jul, valid 18 Jul). Every experiment fits twice: a
+  selection fit on train, scored on valid, gives the threshold, calibration and settings; the final fit on
+  train + valid is scored once on the test set.
 - **SR-BH experiments run twice:** original and audited labels (section 5).
 - **Both models in every experiment:** RF and fastai NN, 3 seeds each (as in P1 5c).
 
@@ -317,6 +319,9 @@ The model for the lab is chosen in step 2.5, from the validation results, not no
 | 1.3 | `data.py` (registry, pipeline, three split modes) + 11 tests; notebook sections 0–2 | done 2026-12-14 (counts match section 4) |
 | 1.4 | `audit.py` (12 rules, D30) + 32 tests; notebook section 3 | done 2026-12-14: round 1 reviewed by Ivan (all attacks); round 2 rules accepted; leftovers 34 of 40 probes (Claude) |
 | 1.5 | `experiments.py` (E1–E6, generic loop), `train.py` (forest) + 5 tests; notebook section 4; `reports/p3/rf_baselines.csv` | done 2026-12-14 |
+| 2.1 | Primer B (PR-AUC vs ROC, threshold, calibration) | done 2026-12-14 |
+| 2.2 | D31 (validation day, two fits); `train.fit_tabular` + tests; `lr_find`; settings chosen on 17 → 18 Jul | done 2026-12-14 |
+| 2.3 | Network on E1–E6 (CPU), comparison with the forest; `reports/p3/nn_baselines.csv` | done 2026-12-14; CPU vs GPU timing next |
 
 ## Running log
 
@@ -336,6 +341,42 @@ nothing, and `awk` then waited on standard input); stopped, and the P0 counts we
 **Decisions** (Ivan, 2026-12-14): all six recommendations of section 13, recorded as D27–D29. Biblio-US17 has
 still not answered; Ivan: "we go without it i guess, maybe make it plug-innable so we can use it easily once it
 comes". Section 9a now describes the plug-in path (Go parser, featurizer entry, Python registry entry).
+
+**Steps 2.2 and 2.3, the network** (2026-12-14, evening; Ivan went to sleep during 2.3 and agreed that Claude
+finishes the runs and the GPU timing).
+- **D31 before the network:** with the forest, a random 10% of 17–18 Jul validated at PR-AUC 1.000 while day 19
+  gave 0.918, and its 95%-recall threshold (0.977) caught 52% of day 19's attacks; the latest 10% by time is 99.4%
+  attacks. Validating 17 → 18 Jul gives 0.899 and a threshold (0.667) that catches 77% on day 19. So every
+  experiment now fits twice (selection on train → valid; final on train + valid → test).
+- **Settings** (17 → 18 Jul fold, 3 seeds, original labels): no `log1p` 0.721; `log1p` 3 epochs 0.794; **`log1p` 10
+  epochs 0.815** (chosen); weight decay 0.1 0.806; layers [1000, 500] 0.773; forest 0.888. `lr_find` valley 8e-4
+  to 1.7e-3 across runs; the config uses 1e-3.
+- **CPU threads:** torch used all 8 threads, and the same fit took 3.5–11.7 s; with 4 threads a steady 3.7 s
+  (probably contention with the host's other guests: an assumption). The network now uses 4 threads; CPU results
+  are reproducible for a fixed thread count.
+- **Forest vs network** (mean of 3 seeds; PR-AUC, FPR at 95% recall):
+
+  | | Test | Labels | Forest | Network |
+  |---|---|---|---|---|
+  | E1 | CSIC 20% | — | 0.959, 0.312 | 0.950, 0.340 |
+  | E2 | SR-BH random | original | 0.998, 0.005 | 0.999, 0.003 |
+  | E3 | SR-BH 19 Jul | original | **0.917, 0.696** | 0.836, 0.958 |
+  | E3 | SR-BH 19 Jul | audited | **0.957, 0.498** | 0.947, 0.805 |
+  | E4 | SR-BH (from CSIC) | original | 0.789, 0.873 | 0.802, 0.921 |
+  | E5 | CSIC (from SR-BH) | original | 0.646, 0.998 | 0.590, 0.933 |
+  | E6 | CSIC 20% | original | 0.958, 0.315 | 0.924, 0.512 |
+  | E6 | SR-BH 19 Jul | original | 0.909, 0.710 | 0.899, 0.938 |
+
+  Threshold transfer (chosen on validation for 95% recall, applied to the test set): the forest keeps 95% on the
+  random splits, gives 77% (81% audited) on day 19, flags everything across apps (E4) or catches 2% (E5). The
+  network's threshold on the day fold falls to about 0.01 (0.000 audited): it scores some new attacks at almost
+  exactly 0, and the threshold then flags 88–100% of day 19's benign requests. Network seed spread up to 0.56
+  (forest at most 0.10). The forest is the stronger candidate for the lab model (step 2.5, Ivan's decision).
+- **A mistake on the way:** the script that edits the notebook failed on a wrong cell index (20 instead of 21),
+  and the headless run, on a separate shell line instead of chained with `&&`, ran the old notebook anyway: its
+  per-class table trained on 17 Jul only (class 34 "never in training", benign FPR 0.82). Caught from the odd
+  numbers; the edit now finds cells by their text, and the rerun is correct. Prevention: chain a run to the edit
+  it depends on.
 
 **Session 1 closed** (2026-12-14). Next: session 2, the fastai model (primer B, `lr_find`, NN on E1–E6 through `experiments.run`, CPU vs GPU with the LLM unloaded, threshold and calibration).
 

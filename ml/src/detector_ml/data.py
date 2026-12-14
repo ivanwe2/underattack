@@ -130,14 +130,17 @@ def split(
     test_size: float = 0.2,
     valid_size: float = 0.1,
     test_from: str | None = None,
+    valid_from: str | None = None,
 ) -> dict[str, pd.DataFrame]:
     """Split a prepared frame into train, valid and test (P3 plan, section 6).
 
     - stratified: a random test part with the same attack share as the whole.
     - first_seen_day: test = requests first seen on or after `test_from` (a date, UTC); train = before it.
+      With `valid_from`, valid = requests first seen from `valid_from` to `test_from` (D31: a separate day
+      predicts the next day far better than a random sample of the training days does).
     - test_only: everything is test (attacks-only sets like ModSecurity).
-    Valid is always a stratified `valid_size` share of train: for early stopping, the threshold and
-    calibration. The test part is only used once per model, at the end.
+    Otherwise valid is a stratified `valid_size` share of train. Valid is for choices (threshold, calibration,
+    epochs); the test part is used once per model, at the end.
     """
     if spec.split == "test_only":
         return {"train": df.iloc[:0], "valid": df.iloc[:0], "test": df}
@@ -148,6 +151,9 @@ def split(
             raise ValueError("split 'first_seen_day' needs test_from, e.g. '2020-07-19'")
         in_test = df["first_seen"] >= pd.Timestamp(test_from, tz="UTC")
         train, test = df[~in_test], df[in_test]
+        if valid_from is not None:
+            in_valid = train["first_seen"] >= pd.Timestamp(valid_from, tz="UTC")
+            return {"train": train[~in_valid], "valid": train[in_valid], "test": test}
     elif spec.split == "partition":
         raise NotImplementedError("split 'partition' arrives with the first dataset that ships partitions (Biblio-US17)")
     else:

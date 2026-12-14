@@ -12,12 +12,14 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
+import numpy as np
 import pandas as pd
 from sklearn.model_selection import train_test_split
 
 from detector_ml import audit, data, metrics
 
 TEST_FROM = "2020-07-19"  # SR-BH by day: train on requests first seen 17-18 Jul 2020, test from 19 Jul (D27)
+VALID_FROM = "2020-07-18"  # ... and choose the threshold on a fit to 17 Jul, validated on 18 Jul (D31)
 VARIANTS = ["original", "audited"]  # SR-BH labels as published, or with flagged benign requests removed (D28)
 
 
@@ -75,14 +77,14 @@ def whole(df: pd.DataFrame, seed: int, valid_size: float = 0.1) -> dict[str, pd.
 
 
 def parts(prepared: dict[str, pd.DataFrame], seed: int) -> dict[str, dict[str, pd.DataFrame]]:
-    """Every split the experiments use, for one seed. The seed changes the random splits and the validation
-    sets; the by-day test set is the same for every seed."""
+    """Every split the experiments use, for one seed. The seed changes the random splits and the random
+    validation sets; the by-day split (train 17 Jul, valid 18 Jul, test from 19 Jul) is the same for every seed."""
     csic, srbh = prepared["csic"], prepared["srbh"]
     spec = data.DATASETS["srbh"]
     return {
         "csic": data.split(csic, data.DATASETS["csic"], seed=seed),
         "srbh_random": data.split(srbh, replace(spec, split="stratified"), seed=seed),
-        "srbh_by_day": data.split(srbh, spec, seed=seed, test_from=TEST_FROM),
+        "srbh_by_day": data.split(srbh, spec, seed=seed, test_from=TEST_FROM, valid_from=VALID_FROM),
         "csic_all": whole(csic, seed),
         "srbh_all": whole(srbh, seed),
     }
@@ -110,12 +112,15 @@ def run(
     seeds=(0, 1, 2),
     variants=VARIANTS,
     only: list[str] | None = None,
+    target_recall: float = 0.95,
     log: Callable = print,
 ) -> pd.DataFrame:
-    """Train `fit(X, y, seed)` on every experiment, variant and seed; score each test set with `score(model, X)`.
+    """Train `fit(X, y, seed)` on every experiment, variant and seed; score with `score(model, X)` (D31).
 
-    One row per (experiment, test set, variant, seed), with the metrics of metrics.binary_report at threshold 0.5
-    plus the threshold-free PR-AUC and FPR at 95% recall. Experiments without SR-BH run only once (variant "-").
+    1. Selection fit on `train`, scored on `valid`: the threshold that reaches `target_recall` there.
+    2. Final fit on `train` + `valid`, scored once on each test set: precision, recall and F1 at 0.5 and at the
+       chosen threshold, plus the threshold-free PR-AUC and FPR at `target_recall`.
+    One row per (experiment, test set, variant, seed). Experiments without SR-BH run only once (variant "-").
     """
     rows = []
     for variant in variants:
@@ -127,21 +132,39 @@ def run(
                     continue
                 sets = build(experiment, p)
                 X, y = data.xy(sets["train"], names)
-                start = time.perf_counter()
+                Xv, yv = data.xy(sets["valid"], names)
                 model = fit(X, y, seed)
+                valid_scores = score(model, Xv)
+                _, threshold = metrics.fpr_at_recall(yv, valid_scores, target_recall)
+                valid_pr_auc = metrics.binary_report(yv, valid_scores)["pr_auc"]
+                del model
+                gc.collect()
+
+                start = time.perf_counter()
+                model = fit(np.concatenate([X, Xv]), np.concatenate([y, yv]), seed)
                 fit_s = time.perf_counter() - start
                 for test_name, test in sets["tests"].items():
                     Xt, yt = data.xy(test, names)
-                    rows.append({"experiment": key, "test": test_name,
-                                 "variant": variant if experiment.uses_srbh else "-", "seed": seed,
-                                 "n_train": len(y), "fit_s": round(fit_s, 2), **metrics.binary_report(yt, score(model, Xt))})
-                log(f"{variant:8} seed {seed} {key} fitted in {fit_s:.1f}s")
+                    test_scores = score(model, Xt)
+                    at_half = metrics.binary_report(yt, test_scores, target_recall=target_recall)
+                    at_thr = metrics.binary_report(yt, test_scores, threshold=threshold, target_recall=target_recall)
+                    rows.append({
+                        "experiment": key, "test": test_name, "variant": variant if experiment.uses_srbh else "-",
+                        "seed": seed, "n_train": len(y) + len(yv), "fit_s": round(fit_s, 2), **at_half,
+                        "valid_pr_auc": valid_pr_auc, "threshold": threshold, "recall_at_threshold": at_thr["recall"],
+                        "fpr_at_threshold": at_thr["fpr"], "precision_at_threshold": at_thr["precision"],
+                    })
+                log(f"{variant:8} seed {seed} {key}: final fit {fit_s:.1f}s")
                 del model
                 gc.collect()
     return pd.DataFrame(rows)
 
 
-def summarize(results: pd.DataFrame, columns=("precision", "recall", "f1", "pr_auc", "fpr_at_recall_0.95")) -> pd.DataFrame:
+SUMMARY_COLUMNS = ("f1", "pr_auc", "fpr_at_recall_0.95", "valid_pr_auc", "threshold", "recall_at_threshold",
+                   "fpr_at_threshold")
+
+
+def summarize(results: pd.DataFrame, columns=SUMMARY_COLUMNS) -> pd.DataFrame:
     """Mean over seeds, with the largest distance of any seed from the mean (a quick read of seed variance)."""
     keys = ["experiment", "test", "variant"]
     grouped = results.groupby(keys, sort=False)
