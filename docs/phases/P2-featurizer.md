@@ -493,6 +493,13 @@ by the compiler, and keywords use an ASCII-only lowercase. The package doc moved
 Identical to the verified version; the test file was renamed `feature_test.go` → `features_test.go` (Go names a
 test file after the file it tests).
 
+**Batch 2 (steps 2.4–2.6)** (Ivan typed): `Extract` with features 1–26 from two byte histograms, the helpers
+(`histogram`, `sum`, `ratio`, `entropy`, `pathDepth`, `paramCount`, `maxValueLen`) and 21 hand-computed
+feature checks. Identical to the verified version except `Extract`'s doc comment, which comes with batch 3.
+Found while preparing it: a float tolerance check `math.Abs(got-want) > 1e-9` passes silently on NaN (every
+comparison with NaN is false), so the test also checks `math.IsNaN`; verified by removing `ratio`'s zero guard,
+which then fails the test.
+
 ## Decisions
 
 - D25 (planning).
