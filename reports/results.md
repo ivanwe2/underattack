@@ -117,3 +117,24 @@ notebook (L9).
    infrastructure" (443 next to 88, 389, 445): a lab shortcut, not knowledge about services.
 7. **The GPU pays off only for big networks:** 1.1–1.8× for the default 39,228 weights, where per-batch
    overhead dominates, and about 11× for 8.4 million weights.
+
+## P2: Go featurizer (feature schema v1, D26)
+
+Source: `go run ./cmd/featurize csic` and `go run ./cmd/featurize srbh` → `data/processed/`
+(gitignored); `go test ./internal/features/ -bench . -benchmem`. Go 1.27.5, standard library only.
+Measured 2026-12-14 on ml-lab (8 cores of a Ryzen 9 9950X).
+
+| Output | Requests | Benign / attack | With a body | Time | Size (gzip) |
+|---|---|---|---|---|---|
+| `csic.features.csv.gz` | 97,065 | 72,000 / 25,065 | 25,977 | 0.35 s | 1.8 MB |
+| `srbh.features.csv.gz` | 907,815 | 525,195 / 382,620 | 26,743 | 3.2 s | 12.7 MB |
+
+- **Columns:** the 37 features of schema v1 in `features.json` order, then `label`, `attack_type`, `source`,
+  `has_body`, `time`, `method`, `path`, `query` (never features).
+- **Reproducible:** two runs give byte-identical files (SHA-256 prefixes `0c3e482cfb77e27b` CSIC,
+  `180a13698827a08b` SR-BH, `78cb7c60b306da0f` `features.json`); gzip writes no timestamp.
+- **Read back with pandas** (`keep_default_na=False`): 45 columns, numeric feature dtypes, 0 NaN; labels match
+  the parsers' counts.
+- **Benchmark:** `Extract` takes about 1 µs and 6 allocations per request (11,335 ns and 66 allocations for
+  11 requests).
+- **Where the time goes:** SR-BH parsing alone takes 0.56 s (P2 session 1), features plus writing about 2.6 s.

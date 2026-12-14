@@ -362,7 +362,7 @@ Commits: schema + interface; CSIC; SR-BH + Traefik + real-file check.
 | 2 | `internal/schema` (Ivan) | done |
 | 3 | Parsers: CSIC (Ivan), SR-BH and Traefik stub (Claude); real-file counts | done (session 1) |
 | 4 | `internal/features` (Ivan), with primer part 2 | done |
-| 5 | `cmd/featurize` (Claude) | |
+| 5 | `cmd/featurize` (Claude) | done |
 | 6 | Benchmark | done: about 1 µs and 6 allocations per request |
 | 7 | `docs/features.md` | |
 
@@ -509,6 +509,20 @@ cores given to the container): 11,335 ns, 5,480 B and 66 allocations per 11 requ
 allocations per request**; nothing worth optimizing. The golden file shows the spec's known evasions in numbers:
 `' OR '1'='1` gets `kw_sql` 0 (caught by `n_squote` 4), `sel%2565ct` gets `kw_sql` 0 but `double_enc_count` 1.
 Ivan: "i really like how direct go is, no unnecessary verbosity".
+
+**Step 3.1, `cmd/featurize`** (Claude). `featurize csic|srbh [-in] [-out]`: one `flag.FlagSet` per source,
+the CSIC file → (label, source) mapping of section 5.1, a writer stack CSV → gzip → 1 MB buffer → file,
+written to a temporary file and renamed at the end (a failed run leaves nothing behind; `CreateTemp` makes
+files 0600, so the file is set to 0644), floats as the shortest text that reads back exactly
+(`strconv.FormatFloat(x, 'g', -1, 64)`), times as RFC 3339 UTC, unknown labels refused. Checked first: no raw
+method, path or query in either dataset contains non-ASCII bytes (so the CSV is plain ASCII); 840 SR-BH paths
+need CSV quoting, which `encoding/csv` does. Tests: CLI errors, CSIC and SR-BH end to end on the parsers'
+samples, a failed run leaving no file, an unlabelled request refused.
+
+**Step 3.2, real runs** (`reports/results.md`, P2 section). CSIC: 97,065 requests in 0.35 s, 1.8 MB. SR-BH:
+907,815 in 3.2 s, 12.7 MB. Two runs are byte-identical. pandas reads both back (45 columns, 0 NaN), **but only
+with `keep_default_na=False`**: by default pandas turns empty strings, and values like `NA` or `null`, in the
+text columns into NaN. Noted for P3.
 
 ## Decisions
 

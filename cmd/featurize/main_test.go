@@ -2,9 +2,19 @@ package main
 
 import (
 	"bytes"
+	"compress/gzip"
+	"encoding/csv"
+	"encoding/json"
 	"errors"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/ivanwe2/underattack/internal/features"
+	"github.com/ivanwe2/underattack/internal/parse/csic"
 )
 
 // TestRun is table-driven: each row is one case, and the loop below runs
@@ -20,8 +30,12 @@ func TestRun(t *testing.T) {
 	}{
 		{name: "no args", args: nil, wantErr: true, wantUsage: true, wantStderr: "Usage: featurize"},
 		{name: "help", args: []string{"--help"}, wantStdout: "Usage: featurize"},
-		{name: "known source, not implemented yet", args: []string{"csic"}, wantErr: true},
+		{name: "source help", args: []string{"csic", "-h"}, wantStderr: "-out"},
+		{name: "traefik is not implemented yet", args: []string{"traefik"}, wantErr: true},
 		{name: "unknown source", args: []string{"nginx"}, wantErr: true, wantUsage: true, wantStderr: "Usage: featurize"},
+		{name: "unknown flag", args: []string{"csic", "-bogus"}, wantErr: true, wantUsage: true},
+		{name: "extra argument", args: []string{"srbh", "extra"}, wantErr: true, wantUsage: true},
+		{name: "missing input", args: []string{"srbh", "-in", "does-not-exist.csv", "-out", t.TempDir()}, wantErr: true},
 	}
 
 	for _, tt := range tests {
@@ -42,5 +56,152 @@ func TestRun(t *testing.T) {
 				t.Errorf("stderr = %q, want it to contain %q", stderr.String(), tt.wantStderr)
 			}
 		})
+	}
+}
+
+// readCSV reads a gzipped CSV written by featurize.
+func readCSV(t *testing.T, path string) [][]string {
+	t.Helper()
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	zr, err := gzip.NewReader(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, err := csv.NewReader(zr).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rows
+}
+
+// column returns one column of rows (header excluded) by its header name.
+func column(t *testing.T, rows [][]string, name string) []string {
+	t.Helper()
+	i := slices.Index(rows[0], name)
+	if i < 0 {
+		t.Fatalf("no column %q", name)
+	}
+	var col []string
+	for _, r := range rows[1:] {
+		col = append(col, r[i])
+	}
+	return col
+}
+
+// count returns how often each value occurs in col.
+func count(col []string) map[string]int {
+	m := map[string]int{}
+	for _, v := range col {
+		m[v]++
+	}
+	return m
+}
+
+func TestCSIC(t *testing.T) {
+	// The CSIC parser's sample, copied under the three real file names.
+	in := t.TempDir()
+	sample, err := os.ReadFile(filepath.Join("..", "..", "internal", "parse", "csic", "testdata", "sample.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"normalTrafficTraining.txt", "normalTrafficTest.txt", "anomalousTrafficTest.txt"} {
+		if err := os.WriteFile(filepath.Join(in, name), sample, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out := t.TempDir()
+	var stdout bytes.Buffer
+	if err := run([]string{"csic", "-in", in, "-out", out}, &stdout, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	if want := "csic: 21 requests (14 benign, 7 attack; 6 with a body)"; !strings.Contains(stdout.String(), want) {
+		t.Errorf("stdout = %q, want it to contain %q", stdout.String(), want)
+	}
+
+	rows := readCSV(t, filepath.Join(out, "csic.features.csv.gz"))
+	if want := append(features.Names(), metaColumns...); !slices.Equal(rows[0], want) {
+		t.Errorf("header = %q, want %q", rows[0], want)
+	}
+	if len(rows) != 22 {
+		t.Fatalf("got %d rows, want a header and 21 requests", len(rows))
+	}
+	if got, want := count(column(t, rows, "label")), map[string]int{"0": 14, "1": 7}; !maps.Equal(got, want) {
+		t.Errorf("labels = %v, want %v", got, want)
+	}
+	if got, want := count(column(t, rows, "source")), map[string]int{"csic-train-normal": 7, "csic-test-normal": 7, "csic-test-anomalous": 7}; !maps.Equal(got, want) {
+		t.Errorf("sources = %v, want %v", got, want)
+	}
+	if got := column(t, rows, "query")[2]; got != "id=7%27%20OR%20%271%27%3D%271&lang=en" {
+		t.Errorf("row 3 query = %q, want the raw query", got)
+	}
+
+	// features.json names the feature columns, in order, with the version.
+	b, err := os.ReadFile(filepath.Join(out, "features.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sf schemaFile
+	if err := json.Unmarshal(b, &sf); err != nil {
+		t.Fatal(err)
+	}
+	if sf.SchemaVersion != features.SchemaVersion || !slices.Equal(sf.Names, features.Names()) {
+		t.Errorf("features.json = %+v, want version %s and Names()", sf, features.SchemaVersion)
+	}
+	entries, _ := os.ReadDir(out)
+	if len(entries) != 2 {
+		t.Errorf("output directory holds %d files, want 2 (no temporary files left)", len(entries))
+	}
+}
+
+func TestSRBH(t *testing.T) {
+	out := t.TempDir()
+	in := filepath.Join("..", "..", "internal", "parse", "srbh", "testdata", "sample.csv")
+	if err := run([]string{"srbh", "-in", in, "-out", out}, &bytes.Buffer{}, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	rows := readCSV(t, filepath.Join(out, "srbh.features.csv.gz"))
+	if len(rows) != 8 {
+		t.Fatalf("got %d rows, want a header and 7 requests", len(rows))
+	}
+	times := column(t, rows, "time")
+	if times[0] != "2021-08-03T08:00:00Z" || times[6] != "" {
+		t.Errorf("time column = %q: want UTC (+0200 converted) and empty for the empty row", times)
+	}
+	if got := column(t, rows, "attack_type")[2]; got != "272;274" {
+		t.Errorf("row 3 attack_type = %q, want 272;274", got)
+	}
+}
+
+func TestFailedRunLeavesNoFile(t *testing.T) {
+	// A CSV whose only row has no label set: the parser stops with an error.
+	in := filepath.Join(t.TempDir(), "broken.csv")
+	sample, err := os.ReadFile(filepath.Join("..", "..", "internal", "parse", "srbh", "testdata", "sample.csv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	header, _, _ := strings.Cut(string(sample), "\n")
+	row := strings.Repeat(",", 24) + strings.Repeat("0,", 13) + "0\n" // every label column 0
+	if err := os.WriteFile(in, []byte(header+"\n"+row), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := t.TempDir()
+	err = run([]string{"srbh", "-in", in, "-out", out}, &bytes.Buffer{}, &bytes.Buffer{})
+	if err == nil || !strings.Contains(err.Error(), "no label set") {
+		t.Fatalf("error = %v, want it to contain %q", err, "no label set")
+	}
+	if entries, _ := os.ReadDir(out); len(entries) != 0 {
+		t.Errorf("output directory holds %v after a failed run, want nothing", entries)
+	}
+}
+
+func TestUnknownLabelIsRefused(t *testing.T) {
+	in := filepath.Join("..", "..", "internal", "parse", "csic", "testdata", "sample.txt")
+	_, err := writeFeatures(filepath.Join(t.TempDir(), "x.csv.gz"), []input{{in, csic.Parser{}}}) // no Label set
+	if err == nil || !strings.Contains(err.Error(), "request 1: label is unknown") {
+		t.Fatalf("error = %v, want an unknown-label error for request 1", err)
 	}
 }
