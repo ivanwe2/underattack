@@ -315,7 +315,7 @@ The model for the lab is chosen in step 2.5, from the validation results, not no
 | Plan | This plan | written 2026-12-14; decisions taken (D27–D29) |
 | 1.1 | Primer A (dedupe, time splits, label noise, distribution shift) | done 2026-12-14 |
 | 1.3 | `data.py` (registry, pipeline, three split modes) + 11 tests; notebook sections 0–2 | done 2026-12-14 (counts match section 4) |
-| 1.4 | `audit.py` (12 rules, D30) + 32 tests; notebook section 3 | round 1 (A1–A7) reviewed: all attacks; round 2 (A2, A6, A9–A13, 40 leftovers) open |
+| 1.4 | `audit.py` (12 rules, D30) + 32 tests; notebook section 3 | done 2026-12-14: round 1 reviewed by Ivan (all attacks); round 2 rules accepted; leftovers 34 of 40 probes (Claude) |
 
 ## Running log
 
@@ -335,6 +335,18 @@ nothing, and `awk` then waited on standard input); stopped, and the P0 counts we
 **Decisions** (Ivan, 2026-12-14): all six recommendations of section 13, recorded as D27–D29. Biblio-US17 has
 still not answered; Ivan: "we go without it i guess, maybe make it plug-innable so we can use it easily once it
 comes". Section 9a now describes the plug-in path (Go parser, featurizer entry, Python registry entry).
+
+**Step 1.4 closed.** Ivan's kernel kept the old `audit` module after the change (Python caches imports per
+kernel), which caused errors on "Run All"; a kernel restart fixed it, and the setup cell now loads `%autoreload`.
+The review cell first printed "0 of 40 leftovers are attacks" because the verdict list was empty: an empty default
+read like a conclusion; it now prints no estimate until verdicts exist. Ivan asked why he should judge the
+leftovers ("isn't this why we are training the model?"): the model learns from the labels, so it can't check them,
+but the judging doesn't have to be his every round. Ivan accepted the round-2 rules without a sample review, and
+Claude judged the 40 leftovers: **34 are probes** (response-splitting `set-cookie: tamper=`, backup-name guesses,
+backslash and `/|/` tricks, random-token forced browsing, doubled or blank segments), 2 plausibly a visitor, 4
+uncertain (counted benign). 95% interval 71–93%: about 17,800 of the 20,943 audited benign requests are still probes.
+- This makes SR-BH's benign class unreliable even after the audit. Open question for step 2.5: should the lab
+  model use SR-BH's benign requests at all, or only its attacks (with CSIC's and later the lab's benign traffic)?
 
 **Step 1.4, round 1 and what came after.** Ivan reviewed A1–A7 (20 samples each): all 140 are attacks. He
 accepted the definition "a request sent to find or exploit a weakness; reconnaissance counts" and noted that he
@@ -394,6 +406,7 @@ Ivan writes this section at the end of the phase.
 ## Open questions and parked ideas
 
 - Biblio-US17 access: no answer as of 2026-12-14; plugs in via section 9a when it arrives (D29).
+- Step 2.5: use SR-BH's benign requests for the lab model at all? Even audited, about 85% are scanner probes (D30).
 - Why does ModSecurity's transaction count (151,845) differ from the paper's (147,205)? Check in step 3.1.
 
 ## Handoff
