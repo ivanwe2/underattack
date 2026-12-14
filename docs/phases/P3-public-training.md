@@ -62,7 +62,7 @@ data/processed/*.features.csv.gz ──► data.py ─────────�
 | SR-BH time: **all attacks fall on 17–19 Jul 2020** (plus 1 on 1 Nov). 20–29 Jul and 1 Nov hold only benign rows, and **all of them repeat earlier requests**: only 11 unique requests are first seen after 19 Jul. 29 Jul alone has 279,777 benign rows. | A time split has only three usable days. **By first-seen day:** train on 17–18 Jul (325,060 unique), test on 19 Jul (33,202). It's P1's "by-day" idea again. |
 | SR-BH by day: CAPEC 274 (HTTP Verb Tampering, 3,847 unique) appears **only on 19 Jul**; 272 (Protocol Manipulation) is mostly new on 19 Jul; 34 (Response Splitting) is almost all on 18 Jul. | The by-day test contains an attack class never seen in training: a real "unseen attack" test, like P1. |
 | SR-BH label noise: **24,210 of the 88,703 unique benign requests (27.3%)** contain an obvious attack string once decoded twice: 21,134 `etc/passwd`, 1,506 `<script`, 1,501 Shellshock `() {`, 137 `../` or `..\`. (In rows: 29,945 of 525,195, 5.7%: the noisy ones repeat less.) | The audit (D22) is not optional: a quarter of the unique "benign" requests are attacks by intent. Precision measured against these labels is wrong. |
-| SR-BH 19 Jul: a quick random forest gives **5,167 false positives** among about 11,100 benign requests. Almost all are under `/blog`: backup-name probes (`Copy of buttons.min.css`, `wp-util.min - Copy (2).js`, `.orig`, `.~bk`, `.gz`), `TRACE` requests, template-injection probes (`{{ data.size }}`). None match the four patterns above. | A scanner run is labelled benign. The audit needs scanner rules too, and the "false positives" are largely correct detections. |
+| SR-BH 19 Jul: a quick random forest gives **5,167 false positives** among about 11,100 benign requests. Almost all are under `/blog`: backup-name probes (`Copy of buttons.min.css`, `wp-util.min - Copy (2).js`, `.orig`, `.~bk`, `.gz`), `TRACE` requests, WordPress template links (`{{ data.size }}`, not injection: see the log). None match the four patterns above. | A scanner run is labelled benign. The audit needs scanner rules too, and the "false positives" are largely correct detections. |
 | Quick random forest (100 trees, seed 0, 8 cores), original labels: SR-BH random 80/20 **F1 0.992, PR-AUC 0.998**; SR-BH 17–18 → 19 **F1 0.83, PR-AUC 0.91** (CAPEC 272 recall 0.60, the unseen 274 0.92 thanks to `method_other`); **CSIC → SR-BH flags everything** (recall 1.000, precision 0.754 = SR-BH's attack share, PR-AUC 0.763 ≈ chance); **SR-BH → CSIC F1 0.62**, PR-AUC 0.64. | The experiments in section 6 will show a large cross-dataset drop. Expected, and the main discussion point: CSIC is one synthetic shop app from 2010, SR-BH a real WordPress honeypot. |
 | A random forest fits 325,000 rows × 37 features in **about 2 s** on the CPU. | The forest needs no GPU and no sampling. The GPU question is the NN's (P1: the default net barely gains, a 200× net gains about 11×). |
 | ModSecurity 30-day: 151,845 transactions, 142,705 request lines matched with a strict pattern (counted in P0), 6% with a query: most attacks are in the path. Still zipped (`owasp.zip`, 398 MB unpacked). | Needs a Go parser (section B of each transaction) and `featurize modsec`. Attacks only: a recall test, no precision. |
@@ -81,7 +81,7 @@ section 3:
 | D25: drop rows with a body | 71,088 | kept (26,743 marked; measured separately) |
 | Dedupe on (method, path, query, label), keep the **first-seen** row (by time where there is one) | 17,977 | 359,607 |
 | Drop requests seen with both labels | 17,977 | 358,273 |
-| Label audit (section 5), "audited" variant only | — | 330,677 (358,273 − 27,596, before the review) |
+| Label audit (section 5), "audited" variant only | — | 326,012 (358,273 − 32,261, if every rule is kept) |
 
 - **Dedupe unit: the raw request** (decision 13.1). The model sees features, so different requests can share a
   feature vector; those stay, and the evaluation reports how many test vectors were also in training.
@@ -105,11 +105,11 @@ labels punishes the model for being right, and training on them teaches it that 
 | A2 traversal | `../`, `..\` | 137 |
 | A3 XSS | `<script`, `onerror=`, `javascript:` | 1,506 |
 | A4 Shellshock | `() {` | 1,501 |
-| A5 SQL tautology / union | `union … select`, `' or '` | 0 (kept for completeness) |
-| A6 backup-name probes | a path segment with ` - copy`, `copy of `, or ending in `.orig`, `.~bk`, `.bak`, `.old`, `.swp` | 2,054 |
+| A5 SQL injection | `union … select`, `' or '`, `sleep(<digit>`, `benchmark(`, `waitfor delay` | 5,605 |
+| A6 backup-name probes | a path with ` - copy`, `copy of `, or a segment ending in `.orig`, `.~bk`, `.bak`, `.old`, `.swp` | 2,054 |
 | A7 scanner methods | `TRACE`, `TRACK` | 391 |
-| A8 template injection | `{{` or `${` in the path or query | 1,397 |
-| **Any rule** | | **27,596 of 88,036 (31.3%)** |
+| ~~A8 template injection~~ | dropped before the review: `{{ data.id }}` is WordPress's own template syntax (log 2026-12-14) | — |
+| **Any rule** | | **32,261 of 88,036 (36.6%)** |
 
 **Review protocol:** for each rule, the notebook shows 20 random hits; Ivan marks each as attack or not. A rule
 is kept if at least 19 of 20 are attacks; otherwise it's tightened or dropped. The kept rules and their sample
@@ -309,7 +309,8 @@ The model for the lab is chosen in step 2.5, from the validation results, not no
 |---|---|---|
 | Plan | This plan | written 2026-12-14; decisions taken (D27–D29) |
 | 1.1 | Primer A (dedupe, time splits, label noise, distribution shift) | done 2026-12-14 |
-| 1.3 | `data.py` (registry, pipeline, three split modes) + 11 tests; notebook sections 0–2 | code done 2026-12-14; Ivan runs the notebook |
+| 1.3 | `data.py` (registry, pipeline, three split modes) + 11 tests; notebook sections 0–2 | done 2026-12-14 (counts match section 4) |
+| 1.4 | `audit.py` (7 rules) + 25 tests; notebook section 3 | code done 2026-12-14; Ivan reviews 20 hits per rule |
 
 ## Running log
 
@@ -329,6 +330,23 @@ nothing, and `awk` then waited on standard input); stopped, and the P0 counts we
 **Decisions** (Ivan, 2026-12-14): all six recommendations of section 13, recorded as D27–D29. Biblio-US17 has
 still not answered; Ivan: "we go without it i guess, maybe make it plug-innable so we can use it easily once it
 comes". Section 9a now describes the plug-in path (Go parser, featurizer entry, Python registry entry).
+
+**Step 1.4, the audit rules.** Checking random hits of each planned rule before Ivan's review changed three
+things:
+- **A8 (template injection, `{{`) was a misfire.** `{{ data.id }}` is WordPress's own client-side template syntax:
+  crawlers find it in the page source and request it as a link. 13,743 attack-labelled requests contain it too,
+  because the scanner injected payloads into the same URLs. Dropped before the review. The plan's section 3 had
+  called these "template-injection probes"; that was wrong.
+- **Time-based SQL injection was missing:** `' / sleep(15) / '` is in 5,605 distinct benign requests that no other
+  rule catches. Added to A5.
+- **Shellshock first got 0 hits** after the decoding was made "correct" (a `+` stays a plus in a path): the scanner
+  wrote spaces as `+` even in paths (`/()+{+:;};+/bin/sleep+15/`). The audit judges intent, so it decodes `+` as a
+  space everywhere.
+
+Result: 32,261 of the 88,036 distinct benign requests (36.6%) match a rule, almost all exactly one. **The payload
+is in the path in 99–100% of them, never in the query**: a likely reason (hypothesis) is that SR-BH's labelling
+looked for attacks in parameters only. `X - Copy (2).js` backup probes and markers like `zappx900ss` are
+fingerprints of OWASP ZAP, so a ZAP scan seems to have landed in the benign class. Flags take 1.2 s for SR-BH.
 
 **Session 1, step 1.3** (`data.py`, `tests/test_data.py`, notebook sections 0–2). The counts match section 4
 exactly: CSIC 17,977 distinct requests (9,330 / 8,647); SR-BH 358,273 (88,036 / 270,237) after dropping the 667
