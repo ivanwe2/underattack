@@ -308,6 +308,8 @@ The model for the lab is chosen in step 2.5, from the validation results, not no
 | Step | What | Status |
 |---|---|---|
 | Plan | This plan | written 2026-12-14; decisions taken (D27–D29) |
+| 1.1 | Primer A (dedupe, time splits, label noise, distribution shift) | done 2026-12-14 |
+| 1.3 | `data.py` (registry, pipeline, three split modes) + 11 tests; notebook sections 0–2 | code done 2026-12-14; Ivan runs the notebook |
 
 ## Running log
 
@@ -327,6 +329,17 @@ nothing, and `awk` then waited on standard input); stopped, and the P0 counts we
 **Decisions** (Ivan, 2026-12-14): all six recommendations of section 13, recorded as D27–D29. Biblio-US17 has
 still not answered; Ivan: "we go without it i guess, maybe make it plug-innable so we can use it easily once it
 comes". Section 9a now describes the plug-in path (Go parser, featurizer entry, Python registry entry).
+
+**Session 1, step 1.3** (`data.py`, `tests/test_data.py`, notebook sections 0–2). The counts match section 4
+exactly: CSIC 17,977 distinct requests (9,330 / 8,647); SR-BH 358,273 (88,036 / 270,237) after dropping the 667
+requests with both labels. Load and prepare take 0.1 s (CSIC) and 1.3 s (SR-BH). E3's split: train 292,554, valid
+32,506, test 33,213 (first seen 19 Jul, plus 11 requests from 20–25 Jul); attack share 0.763 in train, 0.670 in
+test. E3's test attacks by primary CAPEC class: 66 12,689; 274 3,847 (never in training); 272 3,266; 242 1,669;
+126 428; 194 202; 88 83; 34 62; 16 7.
+- Found while writing it: `str.replace("", None)` is the wrong way to turn empty times into missing values in
+  pandas 3; `Series.where(s != "")` is explicit and was used instead.
+- `first_seen` is a helper column for the split, not a feature: `xy()` selects the 37 names from `features.json`
+  only.
 
 ## Decisions
 
