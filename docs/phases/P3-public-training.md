@@ -321,7 +321,7 @@ The model for the lab is chosen in step 2.5, from the validation results, not no
 | 1.5 | `experiments.py` (E1–E6, generic loop), `train.py` (forest) + 5 tests; notebook section 4; `reports/p3/rf_baselines.csv` | done 2026-12-14 |
 | 2.1 | Primer B (PR-AUC vs ROC, threshold, calibration) | done 2026-12-14 |
 | 2.2 | D31 (validation day, two fits); `train.fit_tabular` + tests; `lr_find`; settings chosen on 17 → 18 Jul | done 2026-12-14 |
-| 2.3 | Network on E1–E6 (CPU), comparison with the forest; `reports/p3/nn_baselines.csv` | done 2026-12-14; CPU vs GPU timing next |
+| 2.3 | Network on E1–E6 (CPU), comparison with the forest, CPU vs GPU timing; `reports/p3/nn_baselines.csv`, `device_timing.csv` | done 2026-12-14 |
 
 ## Running log
 
@@ -341,6 +341,30 @@ nothing, and `awk` then waited on standard input); stopped, and the P0 counts we
 **Decisions** (Ivan, 2026-12-14): all six recommendations of section 13, recorded as D27–D29. Biblio-US17 has
 still not answered; Ivan: "we go without it i guess, maybe make it plug-innable so we can use it easily once it
 comes". Section 9a now describes the plug-in path (Go parser, featurizer entry, Python registry entry).
+
+**Step 2.3, CPU vs GPU** (2026-12-14, late; the GPUs were free: llama-swap had no model loaded, 2 and 18 MiB used).
+E3's final fit (325,060 requests), 10 epochs, seed 0, each setting twice (notebook section 6,
+`reports/p3/device_timing.csv`):
+
+| Network | CPU, 4 threads, batch 1024 | GPU, batch 1024 | GPU, batch 4096 |
+|---|---|---|---|
+| [200, 100] (chosen) | 10.1 s (test PR-AUC 0.890) | 7.3 s, 1.4× (0.888) | 2.8 s, 3.7× (0.889) |
+| [1000, 500] | 42.1 s (0.808) | 7.1 s, 5.9× (0.891) | 3.4 s, 12.3× (0.889) |
+
+- Both runs of every setting gave identical scores, on the CPU and the GPU (L7's deterministic mode holds).
+- For the chosen network the CPU is enough (seconds per training run); the GPU pays off for the wide network, as
+  in P1.
+- Same seed and settings, the wide network scores 0.81 on the CPU and 0.89 on the GPU: the device only changes
+  the order of floating-point additions, and that moves the result as much as a seed does. Its training is
+  unstable on this data.
+- Rerunning the whole notebook reproduced every table; the forest's PR-AUC moved in 3 of 39 rows by 1e-6 (its
+  8-thread prediction adds the trees' votes in a varying order), everything else is identical.
+- Lesson L12 recorded (the unchained notebook edit and run, below).
+
+**Where session 2 stands** (for Ivan, morning of 2026-12-15): steps 2.1–2.3 are done. Open: step 2.4 (calibration:
+reliability diagrams, temperature scaling for the network, isotonic for the forest, PR curves) and **step 2.5,
+Ivan's decision: which model goes to the lab.** The evidence so far favours the forest (better ranking on the next
+day, far more stable, its threshold transfers better); the fastai model remains the course model in the notebook.
 
 **Steps 2.2 and 2.3, the network** (2026-12-14, evening; Ivan went to sleep during 2.3 and agreed that Claude
 finishes the runs and the GPU timing).
