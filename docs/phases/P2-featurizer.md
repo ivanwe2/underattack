@@ -361,9 +361,9 @@ Commits: schema + interface; CSIC; SR-BH + Traefik + real-file check.
 | 1 | Primer, part 1 | done |
 | 2 | `internal/schema` (Ivan) | done |
 | 3 | Parsers: CSIC (Ivan), SR-BH and Traefik stub (Claude); real-file counts | done (session 1) |
-| 4 | `internal/features` (Ivan), with primer part 2 | in progress: D26 decided |
+| 4 | `internal/features` (Ivan), with primer part 2 | done |
 | 5 | `cmd/featurize` (Claude) | |
-| 6 | Benchmark | |
+| 6 | Benchmark | done: about 1 µs and 6 allocations per request |
 | 7 | `docs/features.md` | |
 
 ## Running log
@@ -499,6 +499,16 @@ feature checks. Identical to the verified version except `Extract`'s doc comment
 Found while preparing it: a float tolerance check `math.Abs(got-want) > 1e-9` passes silently on NaN (every
 comparison with NaN is false), so the test also checks `math.IsNaN`; verified by removing `ratio`'s zero guard,
 which then fails the test.
+
+**Batch 3 (steps 2.7–2.9)** (Ivan typed): keywords on an ASCII-only lowercase, the method one-hot, the two
+path extras, 14 more feature checks (35 in all), the golden test over 11 invented requests keyed by feature name
+(`encoding/json` sorts map keys, so the file is stable; values rounded to 6 decimals because Go may fuse
+multiply-add on some CPUs), `TestVectorShape` (length, determinism, no NaN or Inf), and `BenchmarkExtract`.
+Everything identical to the verified version, golden file included. **Benchmark** (ml-lab, Ryzen 9 9950X, 8
+cores given to the container): 11,335 ns, 5,480 B and 66 allocations per 11 requests, so about **1 µs and 6
+allocations per request**; nothing worth optimizing. The golden file shows the spec's known evasions in numbers:
+`' OR '1'='1` gets `kw_sql` 0 (caught by `n_squote` 4), `sel%2565ct` gets `kw_sql` 0 but `double_enc_count` 1.
+Ivan: "i really like how direct go is, no unnecessary verbosity".
 
 ## Decisions
 

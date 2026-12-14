@@ -37,6 +37,9 @@ func Names() []string {
 	return slices.Clone(names)
 }
 
+// Extract returns the feature vector of one request, in Names order. It sees
+// only the method, path and query, so no other field can leak into the
+// features (D7): the compiler enforces it.
 func Extract(method, path, query string) []float64 {
 	p, pPct, pBad := decode(path, false)
 	q, qPct, qBad := decode(query, true)
@@ -46,6 +49,7 @@ func Extract(method, path, query string) []float64 {
 		h[i] = hp[i] + hq[i]
 	}
 	n := len(p) + len(q)
+	lp, lq := lowerASCII(p), lowerASCII(q)
 
 	v := make([]float64, 0, len(names))
 	v = append(v,
@@ -71,8 +75,14 @@ func Extract(method, path, query string) []float64 {
 		// entropy
 		entropy(hq, len(q)),
 		entropy(hp, len(p)),
-		// batch 3: keywords, method one-hot, path extras
+		// keywords
+		float64(keywords(lp, kwSQL)+keywords(lq, kwSQL)),
+		float64(keywords(lp, kwXSS)+keywords(lq, kwXSS)),
+		float64(keywords(lp, kwTraversal)+keywords(lq, kwTraversal)),
+		float64(keywords(lp, kwCmd)+keywords(lq, kwCmd)),
 	)
+	v = append(v, methodOneHot(method)...)
+	v = append(v, suspiciousExt(lp), dotfile(p))
 	return v
 }
 
@@ -154,4 +164,82 @@ func maxValueLen(query string) int {
 		longest = max(longest, len(decoded))
 	}
 	return longest
+}
+
+// lowerASCII lowercases A-Z and leaves every other byte alone. strings.ToLower
+// would turn invalid UTF-8 into U+FFFD and map some non-ASCII letters to ASCII
+// (the Kelvin sign becomes 'k'), changing the bytes we count.
+func lowerASCII(s string) string {
+	b := []byte(s)
+	for i, c := range b {
+		if 'A' <= c && c <= 'Z' {
+			b[i] = c + ('a' - 'A')
+		}
+	}
+	return string(b)
+}
+
+// Keyword lists, all lowercase. Matching runs on the lowercased, decoded path
+// and query separately, so a match never spans the two.
+var (
+	kwSQL       = []string{"union", "select", "or 1=1", "sleep(", "--", "/*"}
+	kwXSS       = []string{"<script", "onerror=", "javascript:", "<iframe"}
+	kwTraversal = []string{"../", "/etc/passwd", "win.ini"}
+	kwCmd       = []string{"$(", "/bin/", "cmd.exe", "wget", "curl"}
+)
+
+// keywords counts the occurrences of every keyword in s.
+func keywords(s string, list []string) int {
+	total := 0
+	for _, kw := range list {
+		total += strings.Count(s, kw)
+	}
+	return total
+}
+
+// methodOneHot returns get, post, put, delete, other: exactly one is 1.
+// Matching is case-sensitive (D26): "get" is other.
+func methodOneHot(method string) []float64 {
+	v := []float64{0, 0, 0, 0, 0}
+	switch method {
+	case "GET":
+		v[0] = 1
+	case "POST":
+		v[1] = 1
+	case "PUT":
+		v[2] = 1
+	case "DELETE":
+		v[3] = 1
+	default:
+		v[4] = 1
+	}
+	return v
+}
+
+var suspiciousExts = []string{
+	".bak", ".old", ".orig", ".swp", ".inc", ".sql", ".log", ".conf",
+	".cfg", ".ini", ".env", ".sh", ".tar", ".gz", ".zip",
+}
+
+// suspiciousExt is 1 if the last segment of the lowercased path ends in an
+// extension scanners probe for (leftover backups, configs, archives).
+func suspiciousExt(lp string) float64 {
+	last := lp[strings.LastIndexByte(lp, '/')+1:]
+	for _, ext := range suspiciousExts {
+		if strings.HasSuffix(last, ext) {
+			return 1
+		}
+	}
+	return 0
+}
+
+// dotfile is 1 if a path segment starts with '.' but isn't "." or ".."
+// (/.env, /.git/config).
+func dotfile(p string) float64 {
+	for _, seg := range strings.Split(p, "/") {
+		if strings.HasPrefix(seg, ".") && seg != "." && seg != ".." {
+			return 1
+		}
+	}
+	return 0
 }
