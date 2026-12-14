@@ -243,8 +243,15 @@ calls `t.Skip` when `data/raw` is missing (CI has no datasets) and under `go tes
 
 - **Never features:** `Time`, `Client`, `Status`, `HasBody`, `Label`, `AttackType`, `Source`, the body, every
   header including User-Agent (D7, D8).
-- **Order and version:** `Names` is a fixed slice in table order; `Extract` returns `[]float64` of the same
-  length and order. `SchemaVersion = "1"`. Any change to a name, the order or a definition bumps it.
+- **API (step 2.2, 2026-12-14):** `Extract(method, path, query string) []float64` takes only the three D7
+  fields, so the compiler enforces D7: no other field can reach a feature (the plan first had
+  `Extract(schema.Request)` plus a test). `Names()` returns a copy of an unexported slice, in table order, so no
+  caller can change it. `SchemaVersion = "1"`. Any change to a name, the order or a definition bumps it.
+- **Implementation choices:** path and query are decoded once, then each gets a `[256]int` byte histogram; most
+  features (9–26) are read from the histograms. Keywords match on an ASCII-only lowercase copy:
+  `strings.ToLower` turns invalid UTF-8 into U+FFFD and maps the Kelvin sign to `k` (checked 2026-12-14),
+  which would change the bytes counted. `max_value_len`: a piece without `=` counts whole, so a bare payload
+  (`?<script>...`) still counts.
 - **Known evasions** (ПАКП discussion, and a test that documents them): `UN/**/ION` and `uni%0bon` slip past
   the keyword list; `sel%2565ct` is decoded only once, so its keyword is caught only through
   `double_enc_count`.
@@ -270,7 +277,7 @@ calls `t.Skip` when `data/raw` is missing (CI has no datasets) and under `go tes
 | Table-driven unit tests per function | every package |
 | Golden files, with an `-update` flag | parsers; the whole feature vector |
 | Determinism: `Extract` twice on the same request gives the same vector; `Names` has no duplicates; `len(Extract(r)) == len(Names)` | features |
-| **D7 test:** changing `Time`, `Client`, `Status`, `HasBody`, `Label`, `AttackType` or `Source` never changes the vector | features |
+| **D7:** enforced by `Extract`'s signature (method, path, query only), so no test is needed | features |
 | Counts on the real files | `realdata_test.go` (skipped in CI) |
 | `gofmt`, `go vet`, `go test ./...` | CI on every push (fixtures only, no datasets) |
 | `BenchmarkExtract` (`b.Loop`, `-benchmem`) and a timed full SR-BH run | session 2 and 3, recorded in `reports/` |
@@ -471,6 +478,20 @@ on the raw files (rough Python counts for the decision only, not a feature imple
 `kw_cmd`'s 2,271 "benign" SR-BH hits are Shellshock payloads (`() { :;}; /bin/sleep 15`) labelled normal: more
 label noise for the P3 audit. No dataset has a lowercase method. **Ivan kept all four extras and case-sensitive
 method matching (D26).**
+
+**Pace:** Ivan asked to combine plan steps to move faster. Steps 2.2–2.9 go out in three batches.
+
+**Whole package verified first.** Claude wrote the complete `internal/features` in a scratch copy (37 features,
+decoder, tests, benchmark) and ran it over CSIC and SR-BH: 969,000 requests, **0 NaN or infinite values**,
+SR-BH in 2.0 s including parsing, about 1 µs and 6 allocations per request. Means per class already point the
+expected way (SR-BH attacks vs benign: `kw_sql` 0.99 vs 0.03, `n_rparen` 0.91 vs 0.03, `pct_count` 6.8 vs 0.8).
+Two design changes came out of it (section 6): `Extract` takes only method, path and query, so D7 is enforced
+by the compiler, and keywords use an ASCII-only lowercase. The package doc moved to `doc.go` (Claude).
+
+**Batch 1 (steps 2.2–2.3)** (Ivan typed): `SchemaVersion`, `names` and `Names()`, the lenient decoder with
+`validEscapes`, and their tests (11 decoder cases, the escape counter, the names check including the copy).
+Identical to the verified version; the test file was renamed `feature_test.go` → `features_test.go` (Go names a
+test file after the file it tests).
 
 ## Decisions
 
