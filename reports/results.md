@@ -138,3 +138,131 @@ Measured 2026-12-14 on ml-lab (8 cores of a Ryzen 9 9950X).
 - **Benchmark:** `Extract` takes about 1 µs and 6 allocations per request (11,335 ns and 66 allocations for
   11 requests).
 - **Where the time goes:** SR-BH parsing alone takes 0.56 s (P2 session 1), features plus writing about 2.6 s.
+
+## P3: public data (CSIC 2010, SR-BH 2020, ModSecurity 2025)
+
+Source: `ml/notebooks/02_public_training.ipynb` (sections 1–8), `reports/p3/*.csv` and figures. Measured
+2026-12-14 and 15 on ml-lab, CPU (8 cores of a Ryzen 9 9950X) unless stated. Python 3.12.16, scikit-learn
+1.10.0, torch 2.15.0, fastai 2.8.12. Models: a random forest (300 trees) and a fastai `tabular_learner`
+([200, 100], `log1p` on the features, 10 epochs, one-cycle at lr 1e-3, batch 1024).
+
+### Data and label audit
+
+| | CSIC (requests without a body, D25) | SR-BH |
+|---|---|---|
+| Rows → distinct requests (D27) | 97,065 → 71,088 → **17,977** | 907,813 → 359,607 → **358,273** (667 labelled both ways dropped) |
+| Benign / attack | 9,330 / 8,647 | 88,036 / 270,237 |
+| Split | random, stratified (no timestamps) | by first-seen day: train 17 Jul (123,945), validation 18 Jul (201,115), test 19 Jul on (33,213) |
+
+- **Audit (D28, D30):** 12 signature and scanner-fingerprint rules flag 67,093 of SR-BH's 88,036 distinct benign
+  requests (76%), mostly an OWASP ZAP scan; they flag none of CSIC's normal requests. Of 40 random unflagged
+  benign requests, 34 are still probes (95% interval 71–93%). The audited variant keeps 291,180 requests (20,943
+  benign). **SR-BH's attack labels are usable, its benign labels are not:** precision and FPR on SR-BH are
+  unreliable even after the audit.
+
+### Experiments (D31: threshold chosen on validation for 95% recall; mean of seeds 0–2)
+
+PR-AUC, and in brackets the FPR at 95% recall on the test set itself (an oracle threshold, for comparison).
+SR-BH rows: original labels, then audited.
+
+| Experiment | Train → test | Forest | Network |
+|---|---|---|---|
+| E1 | CSIC, random split | 0.959 (0.31) | 0.950 (0.34) |
+| E2 | SR-BH, random split | 0.998 (0.005) / 1.000 (0.005) | 0.999 (0.003) / 1.000 (0.001) |
+| **E3** | **SR-BH 17–18 Jul → 19 Jul** | **0.917 (0.70) / 0.957 (0.50)** | **0.836 (0.96) / 0.947 (0.81)** |
+| E4 | CSIC → SR-BH | 0.789 (0.87) / 0.940 (0.78) | 0.802 (0.92) / 0.964 (0.95) |
+| E5 | SR-BH → CSIC | 0.646 (1.00) / 0.735 (0.98) | 0.590 (0.93) / 0.481 (0.97) |
+| E6 | CSIC + SR-BH → CSIC | 0.958 / 0.959 | 0.924 / 0.931 |
+| E6 | CSIC + SR-BH → SR-BH 19 Jul | 0.909 / 0.954 | 0.899 / 0.932 |
+
+- **The threshold from the validation day, on the test day (E3):** forest 77% recall at 30% FPR (original), 81%
+  at 21% (audited). The network's validation threshold falls to about 0 (0.012 original, 0.000 audited), so it
+  flags 88–100% of day 19's benign requests.
+- **Across datasets the models fail:** trained on CSIC, the forest flags every SR-BH request (E4); trained on
+  SR-BH, its threshold catches 2% of CSIC's attacks (E5). CSIC's top features are artifacts of its one shop
+  (`query_len`, `non_ascii_count`). Training on both (E6) costs little: CSIC 0.959 → 0.958, SR-BH day 19 0.917 → 0.909 (forest).
+- **Stability:** PR-AUC spread across seeds is at most 0.04 for the forest, up to 0.09 (E3) and 0.16 (E5) for the
+  network.
+- **Per class on day 19** (forest, original / audited): CAPEC 274 (never in training) 0.93 / 0.99 recall, 272 0.61 /
+  0.71, 66 0.90 / 0.999.
+
+### Network settings (17 → 18 Jul fold, 3 seeds, PR-AUC on 18 Jul)
+
+| No `log1p` | `log1p`, 3 epochs | **`log1p`, 10 epochs** | + weight decay 0.1 | [1000, 500] | Forest |
+|---|---|---|---|---|---|
+| 0.721 | 0.794 | **0.815** | 0.806 | 0.773 | 0.888 |
+
+### Training time (E3 final fit, 325,060 requests)
+
+| Network | CPU, batch 1024 | GPU, batch 1024 | GPU, batch 4096 |
+|---|---|---|---|
+| [200, 100] | 10.1 s | 7.3 s | 2.8 s (3.7×) |
+| [1000, 500] | 42.1 s | 7.1 s | 3.4 s (12.3×) |
+
+Repeated runs give identical scores on each device. The wide network scores 0.81 PR-AUC on the CPU and 0.89 on
+the GPU: CPU and GPU runs are not interchangeable.
+
+### Calibration (seed 0; ECE on the test set, calibrators fitted on validation scores)
+
+| | Forest raw | Forest + isotonic | Network raw | Network + temperature (T) |
+|---|---|---|---|---|
+| E1 (CSIC random) | 0.017 | 0.016 | 0.028 | 0.027 (0.84) |
+| E3 original | **0.086** | 0.131 | 0.239 | 0.245 (11.6) |
+| E3 audited | **0.057** | 0.107 | 0.138 | 0.313 (26.4) |
+
+Within one distribution both models are already close to calibrated; fitted on 18 Jul, every calibrator made
+19 Jul worse. More than half of the requests the network scores near 0 on day 19 are attacks. Figures:
+`reports/p3/reliability_E1.png`, `reliability_E3.png`, `pr_E1.png`, `pr_E3.png`.
+
+### Lab models (D32)
+
+| | `lab-forest-v1` | `lab-fastai-v1` |
+|---|---|---|
+| Model | random forest, 100 trees | fastai, [200, 100], `log1p`, 10 epochs, CPU |
+| Training data | 309,157 requests (17,977 CSIC + 291,180 audited SR-BH), 90% attacks | same |
+| Training time / bundle size | 9 s / 18.8 MB | 24 s / 0.3 MB |
+| PR-AUC on a random 10% held out (in-distribution check only) | 0.9995 | 0.9995 |
+| Scores | uncalibrated, no threshold (set on lab traffic) | same |
+
+### E7: real 2025 attacks (ModSecurity 30-day, D33)
+
+151,845 logged requests, **17,393 distinct**, from a production site in Jul–Aug 2025 (paths partly anonymized).
+About 2% of their feature vectors occur in the training data.
+
+| Group (distinct requests) | n | Forest ≥ 0.5 | Network ≥ 0.5 |
+|---|---|---|---|
+| CRS attack rule matched the URL (**recall**) | 3,234 | **93.4%** | **92.0%** |
+| Attack rules matched only headers, cookies or body | 885 | 93.1% | 68.4% |
+| No attack rule (bad-bot rule, protocol checks) | 13,274 | 35.8% | 29.6% |
+| …of which anonymized paths: the site's ordinary pages | 11,749 | 30.9% | 25.6% |
+
+| Recall by CRS family (≥ 0.5) | n | Forest | Network |
+|---|---|---|---|
+| 942 SQL injection | 831 | 100% | 99% |
+| 941 XSS | 90 | 97% | 97% |
+| 932 command execution | 515 | 95% | 95% |
+| 930 file inclusion / restricted files | 2,066 | 93% | 92% |
+| 933 PHP injection | 145 | 67% | 63% |
+| 931 remote file inclusion | 11 | 27% | 9% |
+
+| Ordinary pages flagged | 1% | 5% | 10% |
+|---|---|---|---|
+| Forest recall | 22% | 50% | 79% |
+| Network recall | 30% | 70% | 77% |
+
+Figure: `reports/p3/e7_tradeoff.png`. At the network's 5% threshold, 833 of its 957 misses are restricted-file
+probes (`/.git/info/exclude`, `/.env.save`, `/wp-config.php.bak1`).
+
+### Findings
+
+- **Random splits flatter:** SR-BH scores 0.998 PR-AUC on a random split and 0.917 on the next day.
+- **SR-BH's benign labels are mostly scanner traffic;** with them audited, next-day PR-AUC rises from 0.917 to
+  0.957 (forest).
+- **Across datasets the models learn the dataset, not the attack:** E4 and E5 fail in both directions.
+- **The forest is the better and steadier model on public data; the network is better at the strict end of
+  E7.** Which wins depends on the traffic, so both go to the lab (D32).
+- **Probabilities don't transfer:** calibration and thresholds fitted on one day fail on the next, and on an
+  unseen site 0.5 flags about 30% of ordinary pages. Both are set on lab traffic (D32).
+- **On real attacks against an unseen site,** about 92–93% of URL-visible attacks score above 0.5; at a usable
+  5% false-alarm level the network catches 70%. The misses are mostly probes for sensitive file names, which
+  counting features can't recognize (parking lot: relabelled probes, text-aware features).

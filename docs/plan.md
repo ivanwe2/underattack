@@ -88,7 +88,7 @@ Total: about 14 sessions.
 | P0 | Setup: ml-lab, repo, GPU check, downloads | 1.25 | Must | ☑ | 2 (12–13 Dec) |
 | P1 | fastai warm-up on corrected CIC-IDS2017 (NSL-KDD reference cut, D24) | 1.5 | Must (cut 4) | ☑ | 2 (13 Dec) |
 | P2 | Go featurizer + dataset parsers | 2.25 | Must | ☑ | 2 (13–14 Dec) |
-| P3 | Train and evaluate on public data | 2.5 (was 1.75; D22, D28) | Must | ☐ | |
+| P3 | Train and evaluate on public data | 2.5 (was 1.75; D22, D28) | Must | ☑ | 3 (14–15 Dec) |
 | P4 | Lab target on k3s (Juice Shop, Traefik JSON logs) | 0.75 | Must | ☐ | |
 | P5 | Go traffic generator + attack Jobs → lab dataset | 2.25 | Must | ☐ | |
 | P6 | Evaluate on lab data, retrain | 1.25 | Must | ☐ | |
@@ -610,6 +610,14 @@ per-phase docs.
 - Alertmanager routing (for example a "P(attack) > 0.8 for 2 min" alert to Telegram).
 - An off-site copy of models and datasets in RustFS.
 - SR-BH CAPEC multi-label classification.
+- **Relabel the audited SR-BH probes as attacks** instead of removing them (D28). 87% of the network's E7 misses at
+  5% false alarms are restricted-file probes (`/.git/...`, `/.env.save`), which the training data hardly shows as
+  attacks. E7's labels come from ModSecurity, so it stays a fair test. **First experiment for P6** (Ivan, 2026-12-15).
+- **A combined model** (average of the forest's and the network's ranks). On E7: 36% / 62% / 86% recall at 1% / 5% /
+  10% of ordinary pages flagged, against 22 / 50 / 79 (forest) and 30 / 70 / 77 (network). Modest and mixed (P3).
+- **Text-aware features** (for example hashed character n-grams computed in Go, feature schema v2), so the model sees
+  names like `.env` rather than counts. The biggest model-side lever, but a new schema and a retrain of everything,
+  and close to the raw-request text model above (P3).
 - **Dependabot for GitHub Actions** (P0 step 4d): the actions are pinned to commit SHAs, which never
   update by themselves; a small `.github/dependabot.yml` would open pull requests for new versions.
 - **actionlint** for the workflow files: catches expression and input mistakes that a YAML parse misses.

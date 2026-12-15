@@ -9,12 +9,13 @@ that this app is under attack right now?**
 
 ## How it works
 
-1. **Per-request classifier.** A fastai tabular model scores each request (method, path and query only)
-   as attack or benign.
+1. **Per-request classifier.** A tabular model scores each request (method, path and query only) as attack
+   or benign. Two candidates go to the lab: a fastai network and a random forest (D32).
 2. **Window scorer.** A small model turns one minute of request scores and traffic signals (request rate,
    4xx ratio) into **P(under attack)** per minute.
-3. **Training data.** Public labeled HTTP datasets: CSIC 2010 and SR-BH 2020 (later also Biblio-US17 and a
-   2025 ModSecurity attack set), after a fastai warm-up on the corrected CIC-IDS2017.
+3. **Training data.** Public labeled HTTP datasets: CSIC 2010 and SR-BH 2020 (its benign labels audited, D28),
+   after a fastai warm-up on the corrected CIC-IDS2017. Tested on real 2025 attacks from a ModSecurity
+   dataset; Biblio-US17 plugs in when access arrives.
 4. **Lab test.** OWASP Juice Shop on a home Kubernetes (k3s) cluster, with benign traffic from a Go
    generator and attacks from standard tools (sqlmap, nikto, ffuf, hydra, an XSS payload replay).
 5. **Live demo.** A Go tailer streams the ingress controller's access logs, calls the model service and
@@ -31,7 +32,7 @@ Details: [`docs/plan.md`](docs/plan.md), decisions: [`docs/decisions.md`](docs/d
 | P0 | Setup: training container, repo, GPU check, dataset downloads | done |
 | P1 | fastai warm-up on corrected CIC-IDS2017 | done |
 | P2 | Go featurizer and dataset parsers | done |
-| P3 | Train and evaluate on public data | not started |
+| P3 | Train and evaluate on public data | done |
 | P4 | Lab target on k3s (Juice Shop, JSON access logs) | not started |
 | P5 | Go traffic generator and attack jobs, lab dataset | not started |
 | P6 | Evaluate on lab data, retrain | not started |
@@ -39,7 +40,8 @@ Details: [`docs/plan.md`](docs/plan.md), decisions: [`docs/decisions.md`](docs/d
 | P8 | Go tailer, windows, Prometheus, Grafana | not started |
 | P9 | Wrap-up: README, results, report | not started |
 
-Each finished phase has a note in [`docs/phases/`](docs/phases/).
+Each finished phase has a note in [`docs/phases/`](docs/phases/); measured results are in
+[`reports/results.md`](reports/results.md).
 
 ## Repository layout
 
@@ -48,7 +50,8 @@ cmd/         Go programs: featurize (offline), trafficgen (lab traffic), tailer 
 internal/    Go packages shared by the programs: schema, parse, features, window
 ml/          Python project (uv): training, evaluation, model service
 docs/        plan, decisions, datasets, lessons learned, phase notes
-.github/     CI: go vet / go test, and pytest with CPU-only PyTorch
+.github/     CI: go vet / go test, and pytest with CPU-only PyTorch; a manual training-image build
+reports/     measured results and figures
 ```
 
 ## Quick start
@@ -63,6 +66,14 @@ cd ml
 uv sync                  # default: PyTorch for CUDA 13.2 (GPU machine)
 # CPU only, as in CI: uv sync --no-default-groups --group dev --group cpu
 uv run pytest
+```
+
+Data and models (both gitignored):
+
+```bash
+scripts/download_datasets.sh                       # datasets, with checksums
+go run ./cmd/featurize csic                         # and srbh, modsec: feature files in data/processed/
+cd ml && uv run python -m detector_ml.train --config configs/lab-forest.toml   # -> models/lab-forest-v1/
 ```
 
 ## Scope and safety
