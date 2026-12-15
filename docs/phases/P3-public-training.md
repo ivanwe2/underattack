@@ -1,6 +1,6 @@
 # P3: Train and evaluate on public data
 
-**Status: in progress.** Session 1 (data, audit, forest baselines) done 2026-12-14; session 2 (fastai) next. Ivan took all six recommendations in section 13
+**Status: in progress.** Session 1 (data, audit, forest baselines) done 2026-12-14; session 2 (fastai, calibration, export) done 2026-12-15; session 3 (ModSecurity, Dockerfile, docs) next. Ivan took all six recommendations in section 13
 (D27–D29, 2026-12-14); the running log records what happens. Both are condensed into the standard sections when the phase closes.
 
 ## Goal and outcome
@@ -323,7 +323,7 @@ The model for the lab is chosen in step 2.5, from the validation results, not no
 | 2.2 | D31 (validation day, two fits); `train.fit_tabular` + tests; `lr_find`; settings chosen on 17 → 18 Jul | done 2026-12-14 |
 | 2.3 | Network on E1–E6 (CPU), comparison with the forest, CPU vs GPU timing; `reports/p3/nn_baselines.csv`, `device_timing.csv` | done 2026-12-14 |
 | 2.4 | `evaluate.py` (reliability, ECE, Brier, temperature scaling, isotonic, figures) + 6 tests; notebook section 7; `reports/p3/*.png` | done 2026-12-15 |
-| 2.5 | Ivan's decisions (D32); `bundle.py`, `train.py` command line, `configs/lab-*.toml` + 5 tests; export both lab models | code done 2026-12-15; export after the notebook run |
+| 2.5 | Ivan's decisions (D32); `bundle.py`, `train.py` command line, `configs/lab-*.toml` + 5 tests; both lab models exported and loaded back | done 2026-12-15 |
 
 ## Running log
 
@@ -367,6 +367,17 @@ comes". Section 9a now describes the plug-in path (Go parser, featurizer entry, 
   validated as well as 300 (PR-AUC 0.903 vs 0.899 on 17 → 18 Jul) at a third of the size (8.2 vs 24.7 MB
   compressed on 124k requests); larger leaves shrink it further but cost FPR at 95% recall (0.69–0.74 vs 0.61).
 - matplotlib and scipy became direct dependencies at the locked versions (no package changed in `uv.lock`).
+- **Export** (from the clean commit `6221cbc`, CPU): `uv run python -m detector_ml.train --config configs/lab-forest.toml`
+  (9 s, 18.8 MB) and `--config configs/lab-fastai.toml` (24 s, 0.3 MB). Both train on 309,157 requests (17,977 CSIC
+  + 291,180 audited SR-BH), 278,884 of them attacks (**90%**). In-distribution check (a random 10% held out, then
+  trained on too): PR-AUC 0.9995 for both, which says the training worked, not how the lab will go (D31).
+  Loaded back in a fresh process with `bundle.load(..., expected_names=<current features.json>)`: 0.2 s and 0.8 s;
+  scoring all 309k requests takes 0.1 s (forest) and 0.5 s (network); mean score on benign 0.046 / 0.162, on
+  attacks 0.995 / 0.982; the two models agree (same side of 0.5) on 97.9% of the requests.
+- **For P6:** the training data is 90% attacks and the lab's normal traffic will be mostly benign, so raw scores
+  will run high on lab traffic (prior shift, primer B). That is expected and is why D32 sets the threshold and
+  calibration on lab traffic.
+
 
 **Step 2.3, CPU vs GPU** (2026-12-14, late; the GPUs were free: llama-swap had no model loaded, 2 and 18 MiB used).
 E3's final fit (325,060 requests), 10 epochs, seed 0, each setting twice (notebook section 6,
