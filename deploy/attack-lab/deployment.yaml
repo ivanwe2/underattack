@@ -1,0 +1,75 @@
+# OWASP Juice Shop, the lab target (D9). Deployed by Argo CD into namespace attack-lab; never apply by hand.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: juice-shop
+  labels:
+    app.kubernetes.io/name: juice-shop
+spec:
+  replicas: 1                 # one shop: each copy would have its own SQLite database
+  strategy:
+    type: Recreate            # never two copies at once, for the same reason
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: juice-shop
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: juice-shop   # the NetworkPolicies select on this
+    spec:
+      automountServiceAccountToken: false    # it never calls the Kubernetes API; an exploit gets no token
+      enableServiceLinks: false              # no <SERVICE>_PORT variables injected into its environment
+      securityContext:
+        runAsNonRoot: true                   # the image runs as uid 65532 (distroless "nonroot")
+        seccompProfile:
+          type: RuntimeDefault               # the container runtime's default syscall filter
+      affinity:
+        nodeAffinity:                        # prefer a worker: the control-plane node has the least free memory
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: DoesNotExist
+      containers:
+        - name: juice-shop
+          image: bkimminich/juice-shop:v20.5.0@sha256:c9fee339f833aafdcd7da115c9b99409f2766de5e2882f0267838efafbfedd09
+          env:
+            - name: NODE_ENV
+              value: lab                     # node-config merges config/lab.yml over default.yml (D37)
+          ports:
+            - name: http
+              containerPort: 3000
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            # The root filesystem stays writable: the shop writes its SQLite database and logs at runtime.
+          startupProbe:                      # it seeds its database before listening; allow up to 5 minutes
+            httpGet:
+              path: /rest/admin/application-version
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:                    # probes come from the kubelet, not through Traefik: never logged
+            httpGet:
+              path: /rest/admin/application-version
+              port: http
+            periodSeconds: 10
+          # No livenessProbe on purpose: under attack load a slow answer would restart the pod and reset its
+          # database in the middle of a recorded run.
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 512Mi                  # memory limit, no CPU limit (homelab-k8s decision 12)
+          volumeMounts:
+            - name: config
+              mountPath: /juice-shop/config/lab.yml
+              subPath: lab.yml               # one file; the image's other config files stay visible
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: juice-shop-config

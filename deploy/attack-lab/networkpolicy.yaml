@@ -1,0 +1,71 @@
+# Isolation for the lab (D9, D37). Pods in attack-lab: Juice Shop, and in P5 the traffic generator and the
+# attack tools (label role: traffic-source).
+
+# 1. Nothing in or out unless a policy below allows it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}             # every pod in the namespace
+  policyTypes: [Ingress, Egress]
+---
+# 2. Juice Shop accepts connections only from Traefik, so every request to it is logged.
+#    No egress rule: it can't open any connection, not even DNS.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: juice-shop-from-traefik
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: juice-shop
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:              # both selectors in one item: Traefik pods in kube-system
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - protocol: TCP
+          port: 3000
+---
+# 3. Traffic sources may reach only Traefik and DNS. Ports are the pods' ports (web 8000, websecure 8443),
+#    because a policy sees the connection after the Service address is translated to a pod address.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: traffic-sources-to-traefik
+spec:
+  podSelector:
+    matchLabels:
+      role: traffic-source
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - protocol: TCP
+          port: 8000
+        - protocol: TCP
+          port: 8443
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53

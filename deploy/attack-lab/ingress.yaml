@@ -1,0 +1,27 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: juice-shop
+  labels:
+    app.kubernetes.io/name: juice-shop
+  annotations:
+    cert-manager.io/cluster-issuer: homelab-ca          # certificate from the homelab CA, as for the other apps
+    # Traefik's entry points log nothing by default; this router opts in (D35).
+    traefik.ingress.kubernetes.io/router.observability.accesslogs: "true"
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - juice-shop.homelab.internal                   # LAN only: resolved through the hosts file (D36)
+      secretName: juice-shop-tls
+  rules:
+    - host: juice-shop.homelab.internal
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: juice-shop
+                port:
+                  number: 3000

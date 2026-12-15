@@ -205,6 +205,7 @@ Same shape as `apps/hello.yaml`: source `https://github.com/ivanwe2/underattack.
 |---|---|---|
 | Plan | This plan, with the facts it rests on | done 2026-12-15; decisions 7.1–7.4 answered (D35–D37) |
 | 0 | IPv6 exposure check | done 2026-12-15 |
+| 1 | `deploy/attack-lab/` manifests, server dry run | done 2026-12-15 |
 
 ## Running log
 
@@ -226,3 +227,17 @@ containerd; `homelab-k8s`'s `hello` app is the pattern for the Application and t
 **Decisions (Ivan, all as recommended):** hostname `juice-shop.homelab.internal`; access logs only for Juice Shop
 (D35); `.homelab.internal` names may be committed (D36, written into CLAUDE.md's hard rule); safety mode
 `enabled` and no egress for Juice Shop (D37).
+
+**Step 1, manifests.** `deploy/attack-lab/` as in section 4.1, plus a README. Facts checked while writing them:
+- The tag `v20.5.0` serves the multi-architecture index `sha256:c9fee339…`, the digest in the Deployment.
+- Juice Shop's startup checks whether alchemy.com and an LLM API answer (Web3 and chatbot challenges). Each check
+  gives up after 5 s and only logs a warning; the LLM URL defaults to `localhost`. With no egress, startup is at
+  most about 10 s slower. Those challenges stay broken, which is fine: none of our tools use them, and the
+  chatbot must never be pointed at the homelab's LLM (D5).
+- An Ingress with TLS answers on both entry points (checked on `hello`: HTTP 200 and HTTPS 200), so P5's pods
+  can use plain HTTP to Traefik's ClusterIP.
+- The image sets no `NODE_ENV`, so Express already runs in its non-production mode; `NODE_ENV=lab` changes
+  nothing but the extra config file.
+- Choices beyond the plan: `Recreate` strategy (one database), a soft preference for worker nodes, no liveness
+  probe (a restart under load would reset the database mid-run), `enableServiceLinks: false`.
+- `kubectl apply --dry-run=server -n default -f deploy/attack-lab/`: all 7 objects accepted.
