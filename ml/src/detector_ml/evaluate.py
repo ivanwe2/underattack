@@ -177,3 +177,35 @@ def calibrate_experiment(prepared, names, key: str, variant: str, test_name: str
     return {"y": yt, "forest raw": forest_raw, "forest isotonic": isotonic.predict(forest_raw),
             "fastai raw": _sigmoid(z), "fastai temperature": temperature(z), "temperature": temperature.t,
             "valid attack share": float(yv.mean())}
+
+
+def recall_at_flag_rate(attacks, ordinary, flag_rate: float) -> tuple[float, float]:
+    """The recall on `attacks` when the threshold flags `flag_rate` of the `ordinary` requests, and that threshold.
+    Used on attacks-only data (E7), where the "ordinary" requests stand in for benign ones."""
+    threshold = float(np.quantile(np.asarray(ordinary, dtype=float), 1 - flag_rate))
+    return float((np.asarray(attacks) > threshold).mean()), threshold
+
+
+def plot_tradeoff(curves: dict[str, tuple], path: Path, title: str, xlabel: str, ylabel: str, marks=(0.5, 0.9)):
+    """For each model, (scores on attacks, scores on ordinary requests): the share of attacks caught against the
+    share of ordinary requests flagged, over every threshold; the `marks` thresholds are labelled on each line."""
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(6.4, 4.8))
+    _axes(ax, xlabel, ylabel)
+    for color, (name, (attacks, ordinary)) in zip(SERIES, curves.items()):
+        attacks, ordinary = np.asarray(attacks, dtype=float), np.asarray(ordinary, dtype=float)
+        thresholds = np.unique(np.concatenate([attacks, ordinary, [np.inf]]))[::-1]
+        x = [(ordinary >= t).mean() for t in thresholds]
+        y = [(attacks >= t).mean() for t in thresholds]
+        ax.plot(x, y, color=color, linewidth=2, drawstyle="steps-post", label=name, zorder=3)
+        for t in marks:
+            px, py = (ordinary >= t).mean(), (attacks >= t).mean()
+            ax.plot(px, py, "o", color=color, markersize=8, markeredgecolor="white", markeredgewidth=2, zorder=4)
+            ax.annotate(f"{t:g}", (px, py), textcoords="offset points", xytext=(-7, 5), ha="right", color=TEXT_2, fontsize=8)
+    ax.legend(frameon=False, loc="lower right", fontsize=9, labelcolor=TEXT,
+              title="dots: score thresholds", title_fontsize=8)
+    ax.set_title(title, color=TEXT, fontsize=11, loc="left")
+    fig.tight_layout()
+    fig.savefig(path, dpi=150, facecolor="white")
+    plt.close(fig)

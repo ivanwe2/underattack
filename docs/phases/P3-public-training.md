@@ -325,6 +325,8 @@ The model for the lab is chosen in step 2.5, from the validation results, not no
 | 2.4 | `evaluate.py` (reliability, ECE, Brier, temperature scaling, isotonic, figures) + 6 tests; notebook section 7; `reports/p3/*.png` | done 2026-12-15 |
 | 2.5 | Ivan's decisions (D32); `bundle.py`, `train.py` command line, `configs/lab-*.toml` + 5 tests; both lab models exported and loaded back | done 2026-12-15 |
 | 3.1 | `internal/parse/modsec` (parser, archive reader, golden + error tests), `featurize modsec`, real-data test | done 2026-12-15 |
+| 3.2 | E7: `crs.py` (+ 3 tests), `evaluate.recall_at_flag_rate` / `plot_tradeoff` (+ 2 tests), notebook section 8; `reports/p3/e7_*` | done 2026-12-15 |
+| 3.3 | `ml/Dockerfile`, `.dockerignore`, manual workflow `train-image.yml`; container steps checked locally without Docker | written 2026-12-15; waiting for the first build (Ivan starts it) |
 
 ## Running log
 
@@ -344,6 +346,32 @@ nothing, and `awk` then waited on standard input); stopped, and the P0 counts we
 **Decisions** (Ivan, 2026-12-14): all six recommendations of section 13, recorded as D27–D29. Biblio-US17 has
 still not answered; Ivan: "we go without it i guess, maybe make it plug-innable so we can use it easily once it
 comes". Section 9a now describes the plug-in path (Go parser, featurizer entry, Python registry entry).
+
+**Step 3.2, E7: real 2025 attacks** (2026-12-15). Both lab models (D32) on the 17,393 distinct ModSecurity requests.
+- **Scope first:** recall is measured only on the 3,234 distinct requests where a CRS attack rule (930–944) matched
+  the method, path or query (`crs.scope`; an `ARGS` match counts only with a query and no body). 885 matched
+  attack rules only in headers, cookies or the body; 13,274 matched no attack rule (the bad-bot rule, protocol
+  checks). Recall over all 151,845 rows would have measured the dataset's label, not the model.
+- **Recall at the raw 0.5 cut-off:** forest 93.4%, network 92.0%. SQL injection about 100%, XSS 97%, command
+  execution 95%, file inclusion and restricted files 93%, PHP injection 63–67%, remote file inclusion 9–27% (11
+  requests). Only about 2% of the feature vectors occur in training.
+- **False alarms:** anonymized paths with no attack rule are the site's own ordinary pages (the anonymizer kept
+  names the site doesn't have, mostly probes). The models flag 31% (forest) and 26% (network) of them at 0.5.
+  Threshold-free: with 5% of ordinary pages flagged, the network catches 70% of URL attacks and the forest 50%;
+  from about 10% the two are equal (77–79%). On E3 the forest led, so the better model depends on the traffic (D32).
+- **Ivan's question: "93 doesn't sound very impressive, can it be improved?"** Measured before answering:
+  - 87% of the network's misses at the 5% threshold (833 of 957) are restricted-file probes (`/.git/info/exclude`,
+    `/.env.save`, `/wp-config.php.bak1`). They look like ordinary file paths; telling them apart needs to know
+    *which names* are sensitive, which 37 counting features don't see. And D28 removed SR-BH's scanner probes
+    from the benign side instead of relabelling them, so few probes were seen as attacks.
+  - At 0.5, some misses are the anonymizer's doing: for several PHP-injection "attacks" the matched path segment
+    itself became `d_<hex>`. My first guess, that anonymization explains the misses in general, was wrong at the
+    strict end: there recall is higher on anonymized paths (82% vs 64%).
+  - Averaging the two models' ranks: 36% / 62% / 86% recall at 1% / 5% / 10% ordinary pages flagged (forest 22 /
+    50 / 79, network 30 / 70 / 77): modest and mixed.
+  - Levers, best value first: the window layer (P8; scans are bursts), threshold and fine-tuning on the lab's own
+    traffic (P5/P6), relabelling the audited probes as attacks (E7's labels stay independent), Biblio-US17's real
+    normal traffic, a combined model, text-aware features (a new schema; close to the out-of-scope text model).
 
 **Step 3.1, the ModSecurity parser** (2026-12-15; Claude wrote it, D29).
 - **Profiled first, in Python, straight from the zip** (all reference counts in `docs/datasets.md`). Three findings

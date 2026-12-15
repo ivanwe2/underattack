@@ -56,3 +56,17 @@ def test_figures_are_written(tmp_path):
     evaluate.plot_reliability({"model": {"raw": (y, p), "squared": (y, p ** 2)}}, tmp_path / "r.png", "test")
     evaluate.plot_pr({"a": (y, p), "b": (y, p ** 2)}, tmp_path / "pr.png", "test")
     assert (tmp_path / "r.png").stat().st_size > 10_000 and (tmp_path / "pr.png").stat().st_size > 10_000
+
+
+def test_recall_at_flag_rate():
+    ordinary = np.linspace(0, 1, 101)  # 0.00, 0.01, ..., 1.00
+    attacks = np.array([0.5, 0.92, 0.97, 0.99])
+    recall, threshold = evaluate.recall_at_flag_rate(attacks, ordinary, 0.05)
+    assert abs(threshold - 0.95) < 1e-9 and recall == 0.5
+
+
+def test_tradeoff_figure_is_written(tmp_path):
+    rng = np.random.default_rng(0)
+    evaluate.plot_tradeoff({"a": (rng.random(200) ** 0.3, rng.random(500))}, tmp_path / "t.png", "test", "x", "y")
+    assert (tmp_path / "t.png").stat().st_size > 10_000
+
