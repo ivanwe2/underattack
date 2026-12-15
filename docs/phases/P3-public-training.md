@@ -322,6 +322,8 @@ The model for the lab is chosen in step 2.5, from the validation results, not no
 | 2.1 | Primer B (PR-AUC vs ROC, threshold, calibration) | done 2026-12-14 |
 | 2.2 | D31 (validation day, two fits); `train.fit_tabular` + tests; `lr_find`; settings chosen on 17 → 18 Jul | done 2026-12-14 |
 | 2.3 | Network on E1–E6 (CPU), comparison with the forest, CPU vs GPU timing; `reports/p3/nn_baselines.csv`, `device_timing.csv` | done 2026-12-14 |
+| 2.4 | `evaluate.py` (reliability, ECE, Brier, temperature scaling, isotonic, figures) + 6 tests; notebook section 7; `reports/p3/*.png` | done 2026-12-15 |
+| 2.5 | Ivan's decisions (D32); `bundle.py`, `train.py` command line, `configs/lab-*.toml` + 5 tests; export both lab models | code done 2026-12-15; export after the notebook run |
 
 ## Running log
 
@@ -341,6 +343,30 @@ nothing, and `awk` then waited on standard input); stopped, and the P0 counts we
 **Decisions** (Ivan, 2026-12-14): all six recommendations of section 13, recorded as D27–D29. Biblio-US17 has
 still not answered; Ivan: "we go without it i guess, maybe make it plug-innable so we can use it easily once it
 comes". Section 9a now describes the plug-in path (Go parser, featurizer entry, Python registry entry).
+
+**Steps 2.4 and 2.5** (2026-12-15). Ivan took the GPUs back for the LLM; everything here ran on the CPU.
+- **Calibration** (seed 0; calibrators fitted on the selection fit's validation scores, applied to the final fit's
+  test scores; ECE on the test set):
+
+  | | Forest raw | Forest + isotonic | Network raw | Network + temperature (T) |
+  |---|---|---|---|---|
+  | E1 (CSIC random) | 0.017 | 0.016 | 0.028 | 0.027 (0.84) |
+  | E3 original | **0.086** | 0.131 | 0.239 | 0.245 (11.6) |
+  | E3 audited | **0.057** | 0.107 | 0.138 | 0.313 (26.4) |
+
+  Within one distribution both models are already close to calibrated; on the next day every calibrator fitted
+  on 18 Jul made 19 Jul worse (attack share 0.73 → 0.67, 0.95 → 0.79 audited, plus new attacks). The network is
+  confidently wrong: more than half of the requests it scores near 0 on day 19 are attacks; its PR curve is above
+  the forest's between ~55% and 80% recall and collapses below "flag everything" after ~85%.
+- Figures checked by rendering them: the "perfectly calibrated" label collided with a line (moved into the legend);
+  bins with fewer than 30 requests made the lines jump (left out, stated in the title). A `RuntimeWarning` from
+  `np.exp` overflow (raw network outputs in the hundreds) printed an absolute path; the sigmoid is now scipy's
+  `expit`.
+- **Ivan's decisions (D32):** export **both** models (compare again on lab traffic in P6); train on **all public
+  data with audited labels**; **no calibration and no threshold** (set on lab traffic). Forest size: 100 trees
+  validated as well as 300 (PR-AUC 0.903 vs 0.899 on 17 → 18 Jul) at a third of the size (8.2 vs 24.7 MB
+  compressed on 124k requests); larger leaves shrink it further but cost FPR at 95% recall (0.69–0.74 vs 0.61).
+- matplotlib and scipy became direct dependencies at the locked versions (no package changed in `uv.lock`).
 
 **Step 2.3, CPU vs GPU** (2026-12-14, late; the GPUs were free: llama-swap had no model loaded, 2 and 18 MiB used).
 E3's final fit (325,060 requests), 10 epochs, seed 0, each setting twice (notebook section 6,
