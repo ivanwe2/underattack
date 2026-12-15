@@ -145,6 +145,8 @@ README, `docs/decisions.md` and `docs/lessons-learned.md` from the local clone (
   Juice Shop is LAN-only; never expose it through Tailscale Funnel or a public ingress.
 - **No homelab specifics in committed files.** IPs, hostnames, container IDs, local paths and network
   ranges live only in `CLAUDE.local.md`. Committed files use placeholders or environment variables.
+  One exception (D36): hostnames under `.homelab.internal` (e.g. the Juice Shop Ingress host), because Argo CD
+  deploys from Git; they are already public in `homelab-k8s` and resolve only through Ivan's hosts file.
 - **No secrets in the repo.** Never commit the llama-swap API key, Tailscale URLs, kubeconfigs, or
   Sealed Secrets keys. Use environment variables.
 - **No datasets and no models in Git.** `data/` and `models/` are gitignored. Datasets come from download
