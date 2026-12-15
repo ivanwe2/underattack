@@ -133,7 +133,10 @@ the JSON ones. P8 reads them with client-go (D11).
 
 Same shape as `apps/hello.yaml`: source `https://github.com/ivanwe2/underattack.git`, `main`, path
 `deploy/attack-lab`; destination namespace `attack-lab`; automated sync with prune and self-heal; retry;
-`CreateNamespace=true`. The root Application (`bootstrap/root.yaml`, which watches `apps/`) picks it up by itself.
+`CreateNamespace=true`, and `managedNamespaceMetadata` labels the new namespace
+`pod-security.kubernetes.io/enforce: restricted` (added while drafting: the API server then refuses privileged or
+root pods in the attack lab; Juice Shop's Deployment already meets the profile, and P5's tool pods must too). The
+root Application (`bootstrap/root.yaml`, which watches `apps/`) picks it up by itself.
 
 ### 5. Steps
 
@@ -166,8 +169,9 @@ Same shape as `apps/hello.yaml`: source `https://github.com/ivanwe2/underattack.
 8. **Isolation, with controls:**
    - the traffic-source pod **can't** reach Juice Shop directly (`juice-shop.attack-lab.svc:3000`), but can
      through Traefik (7);
-   - an ephemeral debug container in the Juice Shop pod (it shares the pod's network, so the policy applies)
-     **can't** open a connection to an outside address or to another homelab service by IP;
+   - an ephemeral debug container in the Juice Shop pod (it shares the pod's network, so the policy applies;
+     `kubectl debug --profile=restricted`, because the namespace enforces that profile) **can't** open a
+     connection to an outside address or to another homelab service by IP;
    - **positive control:** the same command from a throwaway pod in a namespace without policies **can**, so the
      failures above come from the policies, not from the command.
 9. **Resources and safety mode:** `kubectl top pod` at rest; the score board lists the dangerous challenges as
@@ -206,6 +210,7 @@ Same shape as `apps/hello.yaml`: source `https://github.com/ivanwe2/underattack.
 | Plan | This plan, with the facts it rests on | done 2026-12-15; decisions 7.1–7.4 answered (D35–D37) |
 | 0 | IPv6 exposure check | done 2026-12-15 |
 | 1 | `deploy/attack-lab/` manifests, server dry run | done 2026-12-15 |
+| 2 | `homelab-k8s` pull request | drafted and validated 2026-12-15; Ivan opens and merges it |
 
 ## Running log
 
@@ -241,3 +246,13 @@ containerd; `homelab-k8s`'s `hello` app is the pattern for the Application and t
 - Choices beyond the plan: `Recreate` strategy (one database), a soft preference for worker nodes, no liveness
   probe (a restart under load would reset the database mid-run), `enableServiceLinks: false`.
 - `kubectl apply --dry-run=server -n default -f deploy/attack-lab/`: all 7 objects accepted.
+
+**Step 2, `homelab-k8s` changes, drafted and validated** (Ivan applies them and opens the pull request):
+- The chart renders `ports.<name>.observability.accessLogs` whenever it isn't null (`ne .accessLogs nil` in
+  `_podtemplate.tpl`), so `false` really becomes `--entryPoints.web.observability.accessLogs=false`; a template
+  that tested the value with `if` would have dropped it silently.
+- The merged values (chart 40.1.0 defaults + `homelab-k8s` + the new block) pass the chart's
+  `values.schema.json`; negative control: the misspelling `accesslogs` is rejected (the schema forbids unknown
+  keys there).
+- `kubectl apply --dry-run=server` accepts both the Application and the HelmChartConfig. The only warning is about
+  Argo CD's standard finalizer name, which `hello` has too.
