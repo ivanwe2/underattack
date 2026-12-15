@@ -81,3 +81,11 @@ def test_train_bundle_end_to_end(tmp_path):
     assert meta["scoring"]["calibration"] is None
     loaded = bundle.load(folder, expected_names=["f1", "f2"])
     assert loaded.scores(np.array([[6.0, 0.5], [0.2, 0.5]])).tolist()[0] > 0.5
+
+
+def test_git_commit_falls_back_to_the_image_build(tmp_path, monkeypatch):
+    """No .git (as in the training image): the commit comes from UNDERATTACK_GIT_COMMIT, or is left out."""
+    monkeypatch.setenv("UNDERATTACK_GIT_COMMIT", "abc123")
+    assert train._git(tmp_path) == {"commit": "abc123", "dirty": None, "from": "image build"}
+    monkeypatch.delenv("UNDERATTACK_GIT_COMMIT")
+    assert train._git(tmp_path) == {}

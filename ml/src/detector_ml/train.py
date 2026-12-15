@@ -130,7 +130,8 @@ def _versions() -> dict:
 
 def _git(repo) -> dict:
     """The commit the code came from, and whether the working tree had changes (then the commit isn't the whole
-    story). Empty where git isn't available (a container build)."""
+    story). In the training image there is no .git: the commit comes from UNDERATTACK_GIT_COMMIT, set at build time
+    (ml/Dockerfile), and "dirty" is unknown. Empty when neither is available."""
     import subprocess
 
     try:
@@ -138,7 +139,8 @@ def _git(repo) -> dict:
         dirty = subprocess.run(["git", "status", "--porcelain"], cwd=repo, capture_output=True, text=True, check=True).stdout != ""
         return {"commit": commit, "dirty": dirty}
     except (OSError, subprocess.CalledProcessError):
-        return {}
+        commit = os.environ.get("UNDERATTACK_GIT_COMMIT", "")
+        return {"commit": commit, "dirty": None, "from": "image build"} if commit else {}
 
 
 def train_bundle(config_path, out_dir=None, processed=None):

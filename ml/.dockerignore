@@ -1,0 +1,8 @@
+# The build context is ml/: send only what the Dockerfile copies.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+!configs/
+**/__pycache__

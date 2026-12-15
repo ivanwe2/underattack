@@ -1,0 +1,80 @@
+# The training image (D14, P3 step 3.3): build and smoke-test only, started by hand from the Actions tab
+# ("Train image" -> "Run workflow"). Kept out of ci.yml, which stays light on purpose (CPU wheels only, P0 step 4):
+# the CUDA build is about 6 GB. Pushing the image to a registry comes in P7.
+name: Train image
+
+on:
+  workflow_dispatch:
+    inputs:
+      torch:
+        description: "torch build: cu132 (GPU) or cpu"
+        type: choice
+        options: [cu132, cpu]
+        default: cu132
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Free disk space
+        # The CUDA build needs about 15 GB (build stage, final image, download cache). The runner's free space
+        # varies, so preinstalled SDKs this job doesn't use are removed first; df shows before and after.
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Build
+        env:
+          TORCH: ${{ inputs.torch }} # through env, never pasted into the script (script injection)
+        run: docker build --build-arg TORCH="$TORCH" --build-arg GIT_COMMIT="$GITHUB_SHA" -t underattack-train ml/
+
+      - name: Versions in the image
+        run: |
+          docker image ls underattack-train
+          docker run --rm underattack-train --help
+          docker run --rm --entrypoint python underattack-train -c \
+            "import torch, fastai, sklearn; print('torch', torch.__version__, '| CUDA build', torch.version.cuda, '| fastai', fastai.__version__, '| scikit-learn', sklearn.__version__)"
+
+      - name: Train both model kinds on invented data
+        # Proves the command line works in the image: paths (data.REPO = /app), the editable install, the export,
+        # and the commit in meta.json. The data is a tiny invented feature file, never a dataset (none in CI).
+        run: |
+          mkdir -p smoke/data/processed smoke/models smoke/configs
+          python3 - <<'PY'
+          import csv, gzip, json, random
+          random.seed(0)
+          meta = ["label", "attack_type", "source", "has_body", "time", "method", "path", "query"]
+          with gzip.open("smoke/data/processed/csic.features.csv.gz", "wt", newline="") as f:
+              w = csv.writer(f)
+              w.writerow(["f1", "f2"] + meta)
+              for i in range(400):
+                  label = i % 2
+                  w.writerow([label * 5 + random.random(), random.random(), label, "", "smoke", 0, "", "GET", f"/p{i}", ""])
+          json.dump({"schema_version": "1", "names": ["f1", "f2"]}, open("smoke/data/processed/features.json", "w"))
+          common = 'datasets = ["csic"]\nvariant = "original"\nseed = 0\nvalid_size = 0.2\n'
+          open("smoke/configs/smoke-forest.toml", "w").write('name = "smoke-forest"\nmodel = "forest"\n' + common + "[forest]\nn_estimators = 5\nmin_samples_leaf = 1\n")
+          open("smoke/configs/smoke-fastai.toml", "w").write('name = "smoke-fastai"\nmodel = "fastai"\n' + common + '[fastai]\nlayers = [8]\nepochs = 1\nlr = 0.001\nbs = 64\nlog1p = true\ndevice = "cpu"\n')
+          PY
+          for kind in forest fastai; do
+            docker run --rm --user "$(id -u):$(id -g)" \
+              -v "$PWD/smoke/data:/app/data:ro" -v "$PWD/smoke/models:/app/models" \
+              -v "$PWD/smoke/configs/smoke-$kind.toml:/app/ml/configs/smoke-$kind.toml:ro" \
+              underattack-train --config "configs/smoke-$kind.toml"
+          done
+          ls -la smoke/models/*
+          python3 -c "
+          import json, os
+          for kind in ('forest', 'fastai'):
+              meta = json.load(open(f'smoke/models/smoke-{kind}/meta.json'))
+              assert meta['git']['commit'] == os.environ['GITHUB_SHA'], meta['git']
+              print(kind, 'meta.json commit ok:', meta['git'])
+          "
