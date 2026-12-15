@@ -1,0 +1,12 @@
+# The P3 lab model, forest version (D32): all public data, audited labels, raw scores (no calibration, no
+# threshold: both are set on lab traffic). Train: cd ml && uv run python -m detector_ml.train --config configs/lab-forest.toml
+name = "lab-forest-v1"
+model = "forest"              # forest | fastai
+datasets = ["csic", "srbh"]   # names in data.DATASETS
+variant = "audited"           # original | audited (D28)
+seed = 0
+valid_size = 0.1              # a random share held out for an in-distribution sanity check, then trained on too
+
+[forest]
+n_estimators = 100            # 300 validated no better on the 17 -> 18 Jul fold, at 3x the size (D32)
+min_samples_leaf = 1

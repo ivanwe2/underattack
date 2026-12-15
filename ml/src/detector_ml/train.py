@@ -1,6 +1,9 @@
 """Model training for P3: the random-forest baseline and the fastai tabular model, behind the same two
 functions each: `fit(X, y, seed) -> model` and `score(model, X) -> P(attack)`. experiments.run takes any such pair.
-Session 2 adds the command line (`python -m detector_ml.train --config ...`) for the export.
+
+The command line trains a lab model from a config and exports it as a bundle (bundle.py, D32):
+
+    cd ml && uv run python -m detector_ml.train --config configs/lab-forest.toml
 """
 
 from __future__ import annotations
@@ -100,3 +103,129 @@ def scores_tabular(learn, X: np.ndarray) -> np.ndarray:
     with learn.no_bar():
         probs, _ = learn.get_preds(dl=learn.dls.test_dl(_frame(X, learn.log1p)))
     return probs[:, 1].numpy()
+
+
+def logits_tabular(learn, X: np.ndarray) -> np.ndarray:
+    """The network's raw output for the attack class, before the softmax: z = output[attack] - output[benign],
+    so P(attack) = sigmoid(z). Temperature scaling (evaluate.py) divides z by T."""
+    from fastcore.basics import noop
+
+    assert list(learn.dls.vocab) == [0, 1], learn.dls.vocab
+    with learn.no_bar():
+        out, _ = learn.get_preds(dl=learn.dls.test_dl(_frame(X, learn.log1p)), act=noop)
+    return (out[:, 1] - out[:, 0]).numpy()
+
+
+def _versions() -> dict:
+    import platform
+
+    import fastai
+    import sklearn
+    import torch
+
+    return {"python": platform.python_version(), "numpy": np.__version__, "pandas": pd.__version__,
+            "scikit-learn": sklearn.__version__, "torch": torch.__version__, "fastai": fastai.__version__,
+            "torch_cuda": torch.version.cuda}
+
+
+def _git(repo) -> dict:
+    """The commit the code came from, and whether the working tree had changes (then the commit isn't the whole
+    story). Empty where git isn't available (a container build)."""
+    import subprocess
+
+    try:
+        commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True, check=True).stdout.strip()
+        dirty = subprocess.run(["git", "status", "--porcelain"], cwd=repo, capture_output=True, text=True, check=True).stdout != ""
+        return {"commit": commit, "dirty": dirty}
+    except (OSError, subprocess.CalledProcessError):
+        return {}
+
+
+def train_bundle(config_path, out_dir=None, processed=None):
+    """Train the model a TOML config describes and export it as models/<name>/ (bundle.py). Returns the folder.
+
+    1. Load and prepare the configured datasets (data.py), with the configured label variant (D28).
+    2. Hold out a random `valid_size` share: a selection fit on the rest is scored on it, an in-distribution
+       sanity check recorded in meta.json (not an estimate of lab performance: D31, D32).
+    3. The final fit uses every row.
+    """
+    import tomllib
+    from datetime import datetime, timezone
+    from functools import partial
+    from pathlib import Path
+
+    from sklearn.model_selection import train_test_split
+
+    from detector_ml import bundle, data, experiments, metrics
+
+    config_path = Path(config_path)
+    cfg = tomllib.loads(config_path.read_text())
+    processed = Path(processed) if processed else data.PROCESSED
+    out_dir = Path(out_dir) if out_dir else data.REPO / "models"
+    kind, seed = cfg["model"], cfg["seed"]
+
+    names = data.load_schema(processed)
+    frames = {}
+    for name in cfg["datasets"]:
+        df, _ = data.load(name, processed)
+        frames[name] = data.prepare(df, data.DATASETS[name])
+    frames = experiments.with_variant(frames, cfg["variant"]) if "srbh" in frames else frames
+    rows = pd.concat([frames[name] for name in cfg["datasets"]], ignore_index=True)
+
+    if kind == "forest":
+        fit, score = partial(fit_random_forest, **cfg["forest"]), scores
+    elif kind == "fastai":
+        c = cfg["fastai"]
+        config = TabularConfig(layers=tuple(c["layers"]), epochs=c["epochs"], lr=c["lr"], bs=c["bs"],
+                               log1p=c["log1p"], device=c.get("device", "cpu"))
+        fit, score = partial(fit_tabular, config=config), scores_tabular
+    else:
+        raise ValueError(f"unknown model {kind!r} in {config_path}")
+
+    train_part, valid_part = train_test_split(rows, test_size=cfg["valid_size"], stratify=rows["label"], random_state=seed)
+    selection = fit(*data.xy(train_part, names), seed)
+    X_valid, y_valid = data.xy(valid_part, names)
+    check = metrics.binary_report(y_valid, score(selection, X_valid))
+    del selection
+
+    X, y = data.xy(rows, names)
+    final = fit(X, y, seed)
+    meta = {
+        "name": cfg["name"],
+        "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "schema_version": data.SCHEMA_VERSION,
+        "training": {
+            "datasets": {name: {"rows": len(frames[name]), "attacks": int(frames[name]["label"].sum())} for name in cfg["datasets"]},
+            "variant": cfg["variant"], "rows": len(rows), "attacks": int(rows["label"].sum()), "seed": seed,
+        },
+        "in_distribution_check": {"note": "random held-out share of the training data; not an estimate of lab performance",
+                                  "valid_size": cfg["valid_size"], **check},
+        "scoring": {"input": "the features in features.json order, as cmd/featurize computes them",
+                    "output": "P(attack) per request, uncalibrated (D32)",
+                    "log1p_before_model": bool(cfg.get("fastai", {}).get("log1p", False)),
+                    "calibration": None, "threshold": None},
+        "versions": _versions(),
+        "git": _git(data.REPO),
+    }
+    return bundle.save(out_dir / cfg["name"], final, kind, config_path, processed / "features.json", meta)
+
+
+def main(argv=None):
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Train a lab model from a TOML config and export it as models/<name>/.")
+    parser.add_argument("--config", required=True, help="e.g. configs/lab-forest.toml")
+    parser.add_argument("--out", help="parent folder for the bundle (default: <repo>/models)")
+    args = parser.parse_args(argv)
+    folder = train_bundle(args.config, args.out)
+    import json
+
+    meta = json.loads((folder / "meta.json").read_text())
+    size = sum(f.stat().st_size for f in folder.iterdir()) / 2**20
+    check = meta["in_distribution_check"]
+    print(f"{meta['name']}: {meta['training']['rows']:,} requests ({meta['training']['attacks']:,} attacks), "
+          f"in-distribution PR-AUC {check['pr_auc']:.4f}, bundle {size:.1f} MB -> {folder.relative_to(folder.parents[1])}")
+
+
+if __name__ == "__main__":
+    main()
