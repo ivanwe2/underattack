@@ -1,6 +1,7 @@
 package main
 
 import (
+	"archive/zip"
 	"bytes"
 	"compress/gzip"
 	"encoding/csv"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/ivanwe2/underattack/internal/features"
 	"github.com/ivanwe2/underattack/internal/parse/csic"
+	"github.com/ivanwe2/underattack/internal/parse/modsec"
 )
 
 // TestRun is table-driven: each row is one case, and the loop below runs
@@ -176,6 +178,49 @@ func TestSRBH(t *testing.T) {
 	}
 }
 
+// TestModSec builds a two-day archive shaped like owasp.zip from the parser's
+// sample log and checks that featurize reads it without unpacking, in date order.
+func TestModSec(t *testing.T) {
+	log, err := os.ReadFile(filepath.Join("..", "..", "internal", "parse", "modsec", "testdata", "sample.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	archive := filepath.Join(t.TempDir(), "owasp.zip")
+	f, err := os.Create(archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zw := zip.NewWriter(f)
+	for _, day := range []string{"01-Aug-2025", "31-Jul-2025"} { // stored out of date order
+		w, err := zw.Create(day + "/" + modsec.LogName)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.Write(log)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+
+	out := t.TempDir()
+	var stdout bytes.Buffer
+	if err := run([]string{"modsec", "-in", archive, "-out", out}, &stdout, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stdout.String(), "modsec: 6 requests (0 benign, 6 attack; 2 with a body)") {
+		t.Errorf("summary = %q", stdout.String())
+	}
+	rows := readCSV(t, filepath.Join(out, "modsec.features.csv.gz"))
+	sources := column(t, rows, "source")
+	if len(sources) != 6 || sources[0] != "modsec-2025-07-31" || sources[5] != "modsec-2025-08-01" {
+		t.Errorf("source column = %q, want 31 Jul first", sources)
+	}
+	if got := column(t, rows, "attack_type")[2]; got != "901001@- 930130@REQUEST_FILENAME" {
+		t.Errorf("row 3 attack_type = %q", got)
+	}
+}
+
 func TestFailedRunLeavesNoFile(t *testing.T) {
 	// A CSV whose only row has no label set: the parser stops with an error.
 	in := filepath.Join(t.TempDir(), "broken.csv")
@@ -200,7 +245,7 @@ func TestFailedRunLeavesNoFile(t *testing.T) {
 
 func TestUnknownLabelIsRefused(t *testing.T) {
 	in := filepath.Join("..", "..", "internal", "parse", "csic", "testdata", "sample.txt")
-	_, err := writeFeatures(filepath.Join(t.TempDir(), "x.csv.gz"), []input{{in, csic.Parser{}}}) // no Label set
+	_, err := writeFeatures(filepath.Join(t.TempDir(), "x.csv.gz"), []input{{path: in, parser: csic.Parser{}}}) // no Label set
 	if err == nil || !strings.Contains(err.Error(), "request 1: label is unknown") {
 		t.Fatalf("error = %v, want an unknown-label error for request 1", err)
 	}

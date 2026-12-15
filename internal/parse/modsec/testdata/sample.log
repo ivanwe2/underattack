@@ -1,0 +1,58 @@
+--1a2b3c4d-A--
+[05/Aug/2025:10:00:00 +0200] aAbBcCdD0000000000000001 100.64.0.10 40000 100.64.0.1 443
+--1a2b3c4d-B--
+GET /shop/item.php?id=1%27%20or%201=1--&page=2 HTTP/1.1
+Host: shop.example
+User-Agent: test-agent
+
+--1a2b3c4d-F--
+HTTP/1.1 200 OK
+Content-Type: text/html
+
+--1a2b3c4d-H--
+Message: Warning. Pattern match "(?i)or\\s+1=1" at ARGS:id. [file "/rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf"] [line "1"] [id "942130"] [msg "SQL tautology"]
+Message: Warning. detected SQLi using libinjection with fingerprint 's&1c' [file "/rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf"] [line "2"] [id "942100"] [msg "SQLi via libinjection"] [data "Matched Data: s&1c found within ARGS:id: 1' or 1=1--"]
+Message: Warning. Pattern match "(?i)or\\s+1=1" at ARGS:id. [file "/rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf"] [line "1"] [id "942130"] [msg "SQL tautology, logged twice"]
+Stopwatch: 1754380800000000 1000 (- - -)
+
+--1a2b3c4d-Z--
+
+--G0e1f2a3-A--
+[05/Aug/2025:10:00:05 +0200] aAbBcCdD0000000000000002 100.64.0.11 40001 100.64.0.1 443
+--G0e1f2a3-B--
+POST /wp-login.php HTTP/1.1
+Host: shop.example
+Content-Type: application/x-www-form-urlencoded
+
+--G0e1f2a3-C--
+log=admin&pwd=admin%27--
+--G0e1f2a3-F--
+HTTP/1.1 403 Forbidden
+
+--G0e1f2a3-H--
+Message: Warning. detected SQLi using libinjection with fingerprint 's&sos' [file "/rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf"] [line "2"] [id "942100"] [msg "SQLi via libinjection"] [data "Matched Data: s&sos found within ARGS:pwd: admin'--"]
+Message: Warning. Match of "rx ^application/x-www-form-urlencoded$" against "REQUEST_HEADERS:Content-Type" required. [file "/rules/REQUEST-920-PROTOCOL-ENFORCEMENT.conf"] [line "3"] [id "920420"] [msg "Request content type is not allowed by policy"]
+Message: Access denied with code 403 (phase 2). Matched phrase "BadBot" at REQUEST_HEADERS:User-Agent. [file "/etc/modsecurity/modsecurity.conf"] [line "4"] [id "444444"] [msg "BAD BOT"]
+
+--G0e1f2a3-Z--
+
+--9f8e7d6c-A--
+[06/Aug/2025:23:59:59 +0200] aAbBcCdD0000000000000003 100.64.0.12 40002 100.64.0.1 80
+--9f8e7d6c-B--
+GET /d_3b1ec613/old site/.env HTTP/1.1
+Host: d7677a9.example
+
+--9f8e7d6c-E--
+<html>a page that quotes a boundary line:
+--deadbeef-F--
+</html>
+--9f8e7d6c-F--
+HTTP/1.1 404 Not Found
+
+--9f8e7d6c-H--
+Message: Warning. Matched phrase ".env" at REQUEST_FILENAME. [file "/rules/REQUEST-930-APPLICATION-ATTACK-LFI.conf"] [line "5"] [id "930130"] [msg "Restricted File Access Attempt"]
+Message: Warning. Something without a place. [file "/rules/REQUEST-901.conf"] [line "6"] [id "901001"] [msg "no variable named"]
+Apache-Handler: proxy:unix:/run/php.sock|fcgi://localhost
+
+--9f8e7d6c-Z--
+

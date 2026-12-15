@@ -324,6 +324,7 @@ The model for the lab is chosen in step 2.5, from the validation results, not no
 | 2.3 | Network on E1–E6 (CPU), comparison with the forest, CPU vs GPU timing; `reports/p3/nn_baselines.csv`, `device_timing.csv` | done 2026-12-14 |
 | 2.4 | `evaluate.py` (reliability, ECE, Brier, temperature scaling, isotonic, figures) + 6 tests; notebook section 7; `reports/p3/*.png` | done 2026-12-15 |
 | 2.5 | Ivan's decisions (D32); `bundle.py`, `train.py` command line, `configs/lab-*.toml` + 5 tests; both lab models exported and loaded back | done 2026-12-15 |
+| 3.1 | `internal/parse/modsec` (parser, archive reader, golden + error tests), `featurize modsec`, real-data test | done 2026-12-15 |
 
 ## Running log
 
@@ -343,6 +344,27 @@ nothing, and `awk` then waited on standard input); stopped, and the P0 counts we
 **Decisions** (Ivan, 2026-12-14): all six recommendations of section 13, recorded as D27–D29. Biblio-US17 has
 still not answered; Ivan: "we go without it i guess, maybe make it plug-innable so we can use it easily once it
 comes". Section 9a now describes the plug-in path (Go parser, featurizer entry, Python registry entry).
+
+**Step 3.1, the ModSecurity parser** (2026-12-15; Claude wrote it, D29).
+- **Profiled first, in Python, straight from the zip** (all reference counts in `docs/datasets.md`). Three findings
+  change how E7 is read: (1) "blocked" mostly means the server's own bad-bot rule on the User-Agent `DotBot`
+  (49,427 of 49,452 denials), CRS only warned; (2) only 39% of transactions matched a rule in the method, path or
+  query, the rest in headers, cookies or the body, invisible to a model that reads access-log fields (D7, D8);
+  (3) paths are anonymized (`d_<8 hex>` segments) in 35% of transactions.
+- **Design:** a two-state machine (outside / inside a transaction); a boundary only counts for the transaction's
+  own id, so a response body quoting another boundary is content; any alphanumeric id (834 aren't hex, which
+  explains P0's two counts: 151,845 loose vs 151,011 strict); lines up to 1 MB (the longest is 82,642 bytes);
+  every matched rule kept as `<id>@<variable>`, the variable read from "at X", `against "X"` or libinjection's
+  "found within X". `featurize modsec` reads the 30 daily logs straight from `owasp.zip` (Go's `archive/zip`),
+  oldest first, source `modsec-<date>`; the `input` struct got an optional `open` function, and its literals
+  became keyed (`input{path: ..., parser: ...}`), so a new field breaks nothing.
+- **Checks:** golden and error tests on an invented 3-transaction log; a real-data test parses all 151,845
+  transactions in 0.6 s and matches the Python counts. One difference was definitional: 8,969 targets contain `?`,
+  but 5 are `/wp-config.php.?` with an empty query, so Go's 8,964 non-empty queries are right.
+- **Mistakes on the way:** a field and a method both named `request` (Go, like C#, refuses that; renamed); a test
+  expected the wrong line number (the parser's was right); a `sed` put a `//` comment mid-line and silently
+  commented out two expected counts (the test then compared fewer keys and failed loudly; fixed).
+- 151,845 transactions are **17,393 distinct requests**; `features.json` is byte-identical to the models' copy.
 
 **Steps 2.4 and 2.5** (2026-12-15). Ivan took the GPUs back for the LLM; everything here ran on the CPU.
 - **Calibration** (seed 0; calibrators fitted on the selection fit's validation scores, applied to the final fit's

@@ -17,6 +17,7 @@ import (
 
 	"github.com/ivanwe2/underattack/internal/parse"
 	"github.com/ivanwe2/underattack/internal/parse/csic"
+	"github.com/ivanwe2/underattack/internal/parse/modsec"
 	"github.com/ivanwe2/underattack/internal/parse/srbh"
 	"github.com/ivanwe2/underattack/internal/schema"
 )
@@ -130,5 +131,58 @@ func TestRealSRBH(t *testing.T) {
 		"no time":                  2,
 		"empty request":            2,
 		"path not starting with /": 477, // 453 CONNECT host:port, 6 absolute URLs, junk targets, the 2 empty rows
+	})
+}
+
+// TestRealModSec parses all 30 daily logs straight from owasp.zip. The counts
+// were made independently in Python on 2026-12-15 (P3 step 3.1).
+func TestRealModSec(t *testing.T) {
+	if testing.Short() {
+		t.Skip("real datasets are skipped with -short")
+	}
+	archive := filepath.Join(rawDir, "modsec-30day", "owasp.zip")
+	if _, err := os.Stat(archive); errors.Is(err, fs.ErrNotExist) {
+		t.Skip("owasp.zip not found: run scripts/download_datasets.sh")
+	}
+	days, err := modsec.Days(archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	got := map[string]int{"days": len(days)}
+	for _, d := range days {
+		rc, err := d.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for r, err := range (modsec.Parser{Source: "modsec"}).Parse(rc) {
+			if err != nil {
+				t.Fatalf("%s: %v", d.Name, err)
+			}
+			got["total"]++
+			got[r.Label.String()]++
+			if r.Method == "GET" || r.Method == "POST" || r.Method == "HEAD" {
+				got[r.Method]++
+			}
+			if r.HasBody {
+				got["body"]++
+			}
+			if r.Query != "" {
+				got["query"]++
+			}
+			if strings.Contains(r.AttackType, "444444@") {
+				got["bad-bot rule"]++
+			}
+			if r.Status == 403 {
+				got["status 403"]++
+			}
+		}
+		rc.Close()
+	}
+	t.Logf("modsec: %d requests in %v", got["total"], time.Since(start).Round(time.Millisecond))
+	check(t, "owasp.zip", got, map[string]int{
+		"days": 30, "total": 151845, "attack": 151845, "GET": 135713, "POST": 15456, "HEAD": 516,
+		// 8,969 targets contain "?": 5 of them are "/wp-config.php.?", whose query is empty.
+		"body": 15810, "query": 8964, "bad-bot rule": 49432, "status 403": 48498,
 	})
 }

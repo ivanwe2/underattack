@@ -5,6 +5,7 @@
 //
 //	featurize csic [-in data/raw/csic2010] [-out data/processed]
 //	featurize srbh [-in data/raw/srbh2020/data_capec_multilabel.csv] [-out data/processed]
+//	featurize modsec [-in data/raw/modsec-30day/owasp.zip] [-out data/processed]
 //
 // Each run writes <out>/<source>.features.csv.gz and <out>/features.json.
 // Run it from the repository root, where the default paths point.
@@ -21,6 +22,7 @@ import (
 
 	"github.com/ivanwe2/underattack/internal/parse"
 	"github.com/ivanwe2/underattack/internal/parse/csic"
+	"github.com/ivanwe2/underattack/internal/parse/modsec"
 	"github.com/ivanwe2/underattack/internal/parse/srbh"
 	"github.com/ivanwe2/underattack/internal/schema"
 )
@@ -30,6 +32,7 @@ const usage = `Usage: featurize <source> [-in path] [-out dir]
 Sources:
   csic      CSIC 2010: a directory with the three raw request files
   srbh      SR-BH 2020: data_capec_multilabel.csv
+  modsec    ModSecurity 30-day 2025: owasp.zip, read without unpacking (attacks only)
   traefik   Traefik JSON access log (P5, not implemented yet)
 
 Writes <out>/<source>.features.csv.gz and <out>/features.json.
@@ -42,31 +45,52 @@ var errUsage = errors.New("usage error")
 
 // input is one file to read and the parser that reads it.
 type input struct {
-	path   string
+	path   string // the file, or a name for error messages when open is set
 	parser parse.Parser
+	open   func() (io.ReadCloser, error) // nil: os.Open(path)
 }
 
 // sources maps a source name to its default -in path and to the files it reads.
 var sources = map[string]struct {
 	defaultIn string
-	inputs    func(in string) []input
+	inputs    func(in string) ([]input, error)
 }{
-	"csic": {filepath.Join("data", "raw", "csic2010"), csicInputs},
-	"srbh": {filepath.Join("data", "raw", "srbh2020", "data_capec_multilabel.csv"), srbhInputs},
+	"csic":   {filepath.Join("data", "raw", "csic2010"), csicInputs},
+	"srbh":   {filepath.Join("data", "raw", "srbh2020", "data_capec_multilabel.csv"), srbhInputs},
+	"modsec": {filepath.Join("data", "raw", "modsec-30day", "owasp.zip"), modsecInputs},
 }
 
 // csicInputs lists the three CSIC files. CSIC labels by file, so each file gets
 // its own parser carrying the label and source (P2 plan, section 5.1).
-func csicInputs(dir string) []input {
+func csicInputs(dir string) ([]input, error) {
 	return []input{
-		{filepath.Join(dir, "normalTrafficTraining.txt"), csic.Parser{Label: schema.LabelBenign, Source: "csic-train-normal"}},
-		{filepath.Join(dir, "normalTrafficTest.txt"), csic.Parser{Label: schema.LabelBenign, Source: "csic-test-normal"}},
-		{filepath.Join(dir, "anomalousTrafficTest.txt"), csic.Parser{Label: schema.LabelAttack, Source: "csic-test-anomalous"}},
-	}
+		{path: filepath.Join(dir, "normalTrafficTraining.txt"), parser: csic.Parser{Label: schema.LabelBenign, Source: "csic-train-normal"}},
+		{path: filepath.Join(dir, "normalTrafficTest.txt"), parser: csic.Parser{Label: schema.LabelBenign, Source: "csic-test-normal"}},
+		{path: filepath.Join(dir, "anomalousTrafficTest.txt"), parser: csic.Parser{Label: schema.LabelAttack, Source: "csic-test-anomalous"}},
+	}, nil
 }
 
-func srbhInputs(file string) []input {
-	return []input{{file, srbh.Parser{}}}
+func srbhInputs(file string) ([]input, error) {
+	return []input{{path: file, parser: srbh.Parser{}}}, nil
+}
+
+// modsecInputs lists the 30 daily logs inside the ModSecurity archive, oldest
+// first. Each is read straight from the zip file, and its requests get the
+// source "modsec-<date>".
+func modsecInputs(zipPath string) ([]input, error) {
+	days, err := modsec.Days(zipPath)
+	if err != nil {
+		return nil, err
+	}
+	inputs := make([]input, 0, len(days))
+	for _, d := range days {
+		inputs = append(inputs, input{
+			path:   zipPath + ":" + d.Name,
+			parser: modsec.Parser{Source: "modsec-" + d.Date.Format("2006-01-02")},
+			open:   d.Open,
+		})
+	}
+	return inputs, nil
 }
 
 func main() {
@@ -91,7 +115,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 	case "-h", "-help", "--help", "help":
 		fmt.Fprint(stdout, usage)
 		return nil
-	case "csic", "srbh":
+	case "csic", "srbh", "modsec":
 		return runSource(name, args[1:], stdout, stderr)
 	case "traefik":
 		return errors.New(`source "traefik" is not implemented yet: lab logs come in P5`)
@@ -124,7 +148,11 @@ func runSource(name string, args []string, stdout, stderr io.Writer) error {
 	}
 	start := time.Now()
 	path := filepath.Join(*out, name+".features.csv.gz")
-	st, err := writeFeatures(path, src.inputs(*in))
+	inputs, err := src.inputs(*in)
+	if err != nil {
+		return err
+	}
+	st, err := writeFeatures(path, inputs)
 	if err != nil {
 		return err
 	}

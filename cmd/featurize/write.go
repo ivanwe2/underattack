@@ -6,6 +6,7 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -77,7 +78,11 @@ func writeFeatures(path string, inputs []input) (st stats, err error) {
 
 // writeInput writes the rows of one input file.
 func writeInput(cw *csv.Writer, in input, st *stats) error {
-	f, err := os.Open(in.path)
+	open := in.open
+	if open == nil {
+		open = func() (io.ReadCloser, error) { return os.Open(in.path) }
+	}
+	f, err := open()
 	if err != nil {
 		return err
 	}
