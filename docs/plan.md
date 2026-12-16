@@ -95,6 +95,7 @@ Total: about 14 sessions.
 | P7 | Model service | 0.5 | Should (cut 2) | ☐ | |
 | P8 | Go tailer, windows, Prometheus, Grafana | 2.25 | Should (cuts 1, 3) | ☐ | |
 | P9 | Wrap-up: README, results, report outline | 0.75 | Must | ☐ | |
+| P10 | Teardown after the presentation: archive, then remove the lab and retire ml-lab | 0.5 (outside the December budget) | Must | ☐ | |
 
 ---
 
@@ -570,6 +571,47 @@ predictions for the same rows.
 3. **[Ivan]** Tag `v1.0`.
 
 **Done when:** a stranger could reproduce P1-P3 from the README alone.
+
+### P10: Teardown (0.5 sessions, after the presentation; outside the December budget)
+
+**When:** once the courses are graded and the live demo is no longer needed (added 2026-12-16, Ivan). Order
+matters: some things exist only on ml-lab or in the cluster and can't be recreated, so **nothing is deleted before
+step 1 is done and checked**.
+
+1. **[Together] Preserve first:**
+   - **Git:** both repos committed and pushed; nothing left only in ml-lab (`git status`, `git stash list`,
+     `git log origin/main..HEAD`). Tag `v1.0` (P9) before anything else.
+   - **The lab dataset `data/lab/` is the only copy that can't be recreated** (the public datasets come back from
+     the download scripts and their checksums). Archive it as a GitHub Release asset and/or on the homelab's S3
+     backup, with checksums. Before publishing, review it: no LAN addresses or other homelab specifics in the raw
+     captures; pick a license.
+   - **Models** (`models/`, gitignored): the P3 lab models, the P6 models and the window model go to the GitHub
+     Release (CLAUDE.md: models bigger than a few MB never go into Git), with checksums.
+   - **Demo evidence**, because the live demo disappears: the Grafana GIF or a short video, dashboard screenshots,
+     the dashboard JSON (committed in P8), example tailer output. The README's portfolio story relies on these.
+   - **Outside Git:** the `CLAUDE.local.md` backup in the claude.ai project; Claude Code's memory folder for this
+     project, if it's still wanted.
+   - **Check:** download the release assets on another machine and verify the checksums.
+2. **[Together] Remove from the cluster, through `homelab-k8s` pull requests** (dry run and chart-schema check
+   before merging, L15):
+   - delete `apps/attack-lab.yaml` and the P7/P8 Applications (model service, tailer): Argo CD's finalizer deletes
+     their resources. Argo CD doesn't delete a namespace it made with `CreateNamespace`, so `attack-lab` is
+     deleted once by hand afterwards (to verify at the time);
+   - `traefik-config`: remove the access-log block, the `lab` entry point and the `traefik-lab` Service. Decide
+     whether to keep `asDefault` (keeps apps off the metrics entry point) and `failurePolicy: retry` (both useful
+     on their own);
+   - P8's monitoring objects (ServiceMonitor, dashboard, rules) if they live in `homelab-k8s`;
+   - optional: prune cached lab images on the nodes; the Juice Shop line in the laptop's hosts file;
+   - the lab images on ghcr.io: keep them public (cheap, keeps the project reproducible) or delete them.
+3. **[Ivan] Retire ml-lab** (container ID and address in `CLAUDE.local.md`):
+   - only after step 1's check;
+   - revoke ml-lab's deploy key in the `underattack` repo settings (it has write access, and its purpose is gone);
+   - stop and destroy the container on the Proxmox host (`pct destroy`): frees its disk on the nearly full thin
+     pool, its memory and its share of the GPUs;
+   - remove the `ml-lab` SSH alias on the laptop; mark the container ID and address as free in `CLAUDE.local.md`.
+
+**Done when:** the release with the lab dataset, models and demo evidence is downloadable and verified, Argo CD
+shows no lab Applications, Traefik writes no access logs, and ml-lab is gone.
 
 ---
 
