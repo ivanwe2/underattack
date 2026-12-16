@@ -231,7 +231,7 @@ What makes the dataset worth something:
 | `cmd/trafficgen` (the benign generator) | **Ivan** (copy-writing, with a concept primer first) | The project's Go core for this phase: goroutines, channels, `context`, `net/http`, rate limiting, `slog` |
 | `internal/parse/traefik` update, `featurize traefik --sources` | Claude (`[Claude]` in `docs/plan.md`) | Parser glue; the P2 stub is adapted to the real log format |
 | Attack-tools image, trafficgen image, image workflow | Claude | Boilerplate |
-| Run manifests (`deploy/runs/`), run script (`scripts/lab-run.sh`) | Claude | Glue |
+| Run folders (`deploy/attack-lab/runs/`), capture script (`scripts/lab-capture.sh`) | Claude | Glue |
 | `homelab-k8s` pull request (the lab entry point, 7.1) | Claude drafts and checks the branch, **Ivan pushes the branch, opens and merges the PR** | homelab-k8s's rule; the PR is checked **before** merging (L15) |
 | Recording browser sessions (7.5) | **Ivan** | Real clicks in a real browser |
 | Runs, dataset card | together | |
@@ -301,7 +301,7 @@ P4: `Host: hello.homelab.internal` on port 8100 must give 404, and `ClientHost` 
   (TLS adds nothing to the access log that features use).
 - Tests: journeys against an `httptest.Server`; template expansion; rate limiting.
 
-#### 4.4 Attack jobs (`deploy/runs/`, Claude)
+#### 4.4 Attack jobs (`deploy/attack-lab/runs/<run>/`, Claude)
 
 One Job per tool, all from the `attack-tools` image, label `role: traffic-source`, each with a rate cap so a
 2-vCPU node and Juice Shop keep up:
@@ -316,22 +316,29 @@ One Job per tool, all from the `attack-tools` image, label `role: traffic-source
 
 All target Juice Shop only: base URL on the lab entry point, `Host` header set, no redirects to other hosts.
 
-#### 4.5 Runs (`scripts/lab-run.sh`, Claude; decision 7.3)
+#### 4.5 Runs: Argo CD starts and ends them (D41)
 
-A run is an event, not desired state, so its Jobs are **created from committed manifests by a script**, not by
-Argo CD (Argo CD keeps managing Juice Shop and the policies). The script, run from ml-lab:
+Ivan chose Argo CD over a script (7.3), so every run is a commit and Git records exactly what ran and when.
 
-1. **Reset Juice Shop** by deleting its pod (the ReplicaSet makes a new one with a fresh database; no spec change,
-   so no drift for Argo CD); wait until Ready.
-2. **Start the capture:** `kubectl logs -f --prefix --timestamps` on both Traefik pods into
-   `data/lab/<run>/traefik.log` (one process per pod, so a restarted pod is noticed).
-3. **Start the run's Jobs** (`kubectl create -f deploy/runs/<run>/`), wait until their pods have IPs, and write
-   `data/lab/<run>/sources.csv`: pod, IP, source, start and end time.
-4. Wait for the run's length; collect each Job's log (tool output, request counts) into the run folder.
-5. **Delete the Jobs**, stop the capture, copy the image's version file, write `run.json` (run id, git commit,
-   image digests, times, counts).
-6. **Completeness check:** requests per source in the capture vs what the tools report. A gap stops the run from
-   entering the dataset.
+- **A run is a folder of Jobs**, `deploy/attack-lab/runs/<run>/`: the trafficgen Job and the run's tool Jobs, all
+  named with the run id (`trafficgen-b1`, `sqlmap-b1`) and labelled `run: <id>`. A Job's pod spec can't be changed
+  once created, so a rerun gets a new id (`b2`) instead of an edited folder.
+- **Starting a run is one commit:** `deploy/attack-lab/kustomization.yaml` lists the run folder, and Juice Shop's pod
+  template gets the annotation `underattack.dev/run: <id>`. The annotation changes the template, so Argo CD's sync
+  restarts Juice Shop (Recreate) with a fresh database. **Sync waves** order it: Juice Shop and the policies in
+  wave 0, the Jobs in wave 1; Argo CD creates wave 1 only when wave 0 is healthy.
+- **The tools stop by themselves** at the run's length (trafficgen `--duration`, the others wrapped in `timeout`,
+  which then exits 0, so a finished Job counts as Complete, not Failed).
+- **Ending a run is one commit** removing the folder from `kustomization.yaml`: Argo CD's prune deletes the Jobs and
+  their pods. Juice Shop keeps the annotation until the next run.
+- Argo CD checks Git every ~3 minutes; the Refresh button in its UI starts a run at once. The delay doesn't
+  matter for the data: labels use the pods' real start and end times.
+- **`scripts/lab-capture.sh <run>`** (Claude), run from ml-lab, only reads: it waits for the run's pods
+  (label `run=<id>`), writes `data/lab/<run>/sources.csv` (pod, IP, source, start, end), follows both Traefik pods
+  with `kubectl logs -f --prefix --timestamps` into `traefik.log`, collects each Job's log (tool output, request
+  counts) before the end commit prunes them, copies the image's version file and writes `run.json` (run id, git
+  commit, image digests, times, counts). Then the **completeness check:** requests per source in the capture vs
+  what the tools report; a gap keeps the run out of the dataset.
 
 Run protocol (from `docs/plan.md`):
 
@@ -366,7 +373,7 @@ login SQLi), Traefik's path normalization, Juice Shop's 200s for unknown paths, 
 | 3 | Concept primer: goroutines, channels, `WaitGroup`, `context`, `net/http` with a cookie jar, `time.Ticker`, `slog` | Claude | 30 min | |
 | 4 | `cmd/trafficgen` in small pieces, with tests | **Ivan** | 1 session | runs locally against an `httptest` server and against the lab from ml-lab |
 | 5 | Images and workflow; make the packages public | Claude, Ivan (visibility) | 30 min | anonymous pull works |
-| 6 | Run manifests and `scripts/lab-run.sh`; a 2-minute smoke run | Claude | 30 min | smoke run complete and its completeness check passes |
+| 6 | Run folders, sync waves, `scripts/lab-capture.sh`; a 2-minute smoke run started and ended by commits | Claude | 40 min | smoke run complete and its completeness check passes |
 | 7 | Traefik parser update, `featurize traefik --sources` | Claude | 30 min | tests pass; smoke run featurized |
 | 8 | Runs A–G | together | 2.5 h wall time (mostly waiting) | every run complete |
 | 9 | Dataset card; P4+P5 documentation block | together | 45 min | note sections written; Ivan writes Concepts learned |
@@ -381,7 +388,7 @@ login SQLi), Traefik's path normalization, Juice Shop's 200s for unknown paths, 
 - **Dataset (step 9):** counts per run and source, no unlabelled rows left, no source or run column among the
   features.
 
-### 7. Decisions for Ivan
+### 7. Decisions for Ivan (answered 2026-12-16: D39–D43; 7.3 against the recommendation)
 
 | # | Question | Options | Recommendation |
 |---|---|---|---|
@@ -398,6 +405,8 @@ login SQLi), Traefik's path normalization, Juice Shop's 200s for unknown paths, 
 | Tools overload Juice Shop or a node | Rate caps (4.4); memory watched in the first runs; runs B–F before G |
 | Capture loses lines on log rotation | `-f` for the whole run, completeness check per run |
 | The lab entry point changes routing for existing apps | Chart check before drafting; PR checked before merge; `hello`, Nextcloud and Grafana opened after the merge |
+| A run starts late (Argo CD polls every ~3 min) | Refresh in Argo CD's UI; labels use real pod times |
+| A finished Job counts as Failed and Argo CD shows Degraded | `timeout` wrappers exit 0; checked in the smoke run |
 | Templates go stale (Juice Shop's asset names have hashes) | Templates are recorded for v20.5.0; an image upgrade means re-recording |
 | hydra's JSON login doesn't work with `http-post-form` | Test in the smoke run; fallback: a curl loop like xss-replay |
 | P5 takes longer than 2.25 sessions | Cut order: run G, then xss-replay, then shorter runs B–F (10 min) |
@@ -421,7 +430,7 @@ login SQLi), Traefik's path normalization, Juice Shop's 200s for unknown paths, 
 | 3 | Hosts-file entry, Juice Shop in the browser (6.2) | done 2026-12-16: loads over HTTPS with a trusted certificate |
 | 4 | Checks 6.1–6.9 | done 2026-12-16, all pass (the N-1 script, the first cut, was skipped) |
 | 5 | P4 log, D35–D38, L15, `CLAUDE.local.md` | done 2026-12-16 |
-| P5 plan | Section "P5 plan", with the facts it rests on | written 2026-12-16; decisions 7.1–7.5 open |
+| P5 plan | Section "P5 plan", with the facts it rests on | done 2026-12-16; decisions 7.1–7.5 answered (D39–D43) |
 
 ## Running log
 
@@ -545,3 +554,7 @@ it stays listed, terminated, in the pod's status until the pod restarts):
 
 **6.9 resources:** Juice Shop at rest uses 7m CPU and 91 MiB (request 256 MiB, limit 512 MiB), on a worker node at
 48% memory. Measured again under load in P5.
+
+**P5 decisions (Ivan):** lab-only Traefik entry point (D39); attack image on Debian with pinned upstream releases
+(D40); **runs started and ended by Argo CD through commits** (D41, against the recommended script: plan section 4.5
+rewritten for it); public images on ghcr.io (D42); benign templates recorded from Ivan's browser sessions (D43).
