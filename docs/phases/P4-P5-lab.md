@@ -434,7 +434,7 @@ login SQLi), Traefik's path normalization, Juice Shop's 200s for unknown paths, 
 | P5.1 | Lab entry point (D39): `homelab-k8s` PR #2, this repo's Ingress and policy | done 2026-12-16, all checks pass |
 | P5.2 | Browser session recorded (D43) | done 2026-12-16; templates are made with the generator's design (step 4) |
 | P5.3 | Templates (`cmd/trafficgen/templates.json`), checked against Juice Shop | done 2026-12-16 |
-| P5.4 | `cmd/trafficgen` (Ivan): pieces 1–2 (flags, context, limiter, users) done | in progress |
+| P5.4 | `cmd/trafficgen` (Ivan, 6 pieces, 12 tests): flags, context, rate limiter, templates, placeholders, sending, the user loop; Traefik logged every request it sent | done 2026-12-16 |
 
 ## Running log
 
@@ -645,3 +645,27 @@ templates won't copy).
   Juice Shop: browse 87 requests, explore 106, shopper 81, feedback 70, account 89, api_client 3; all 200/201/304
   except the expected anonymous `GET /api/Addresss` 401 (the browser got it too) and the apostrophe 500s. A user's
   second visit: 78 of 87 requests were 304, so the validator cache reproduces a returning browser.
+
+**P5 step 4, `cmd/trafficgen`** (Ivan, in pieces):
+- **No cookie jar, unlike plan 4.3:** Juice Shop sets no cookie from the server (checked: `/`, the API, images,
+  socket.io and the captcha answer with `ETag`/`Cache-Control` only). The browser's cookies (`token`, language,
+  banners) are written by the frontend's JavaScript, so a jar would stay empty. The generator adds the `token`
+  cookie itself after login, next to `Authorization: Bearer`.
+- Each user has its own `http.Transport`, so its own connections, as a separate browser has. The in-cluster Service
+  picks a Traefik pod per connection, so users spread over both pods (assumption, checked in the smoke run).
+- `User-Agent: underattack-trafficgen/1.0 (benign lab traffic)`: honest, logged for analysis only (D8).
+- Piece 5 (sending) checked live from ml-lab (node port 80, `Host: juice-shop.homelab.internal`): app load 43×200
+  + 7×304, register 201/201, login keeps the token, basket, feedback 201, password change to `O'Neil-Пароль 2` 200,
+  then the product list 24×304.
+- Piece 6 (the user loop) checked with a 1-minute run from ml-lab, 3 users, `-rate 5 -think 2s`: the generator
+  reported 295 requests (4.9/s, the rate cap binds) and 0 errors; Traefik logged **exactly 295** lines with its
+  User-Agent, with the same statuses (170×200, 116×304, 8×201, 1×500 from `q=O'Neil`). **All 295 went through one
+  Traefik pod:** 3 users are 3 keep-alive connections, and all three land on one pod 25% of the time, so this
+  doesn't settle the spreading assumption. **Open:** check the pod split in the in-cluster smoke run (10 users).
+- **Ivan's run of the finished generator** (same flags, default seed 1) gave the same per-user journeys, request
+  counts and statuses as the scratch run (82, 117 and 96 requests), and Traefik again logged exactly 295: the seed
+  reproduces runs on real traffic.
+- **Known difference from a browser:** each request waits for the shared rate limiter, so an app load's 50
+  requests take about 10 s at `-rate 5`, where the browser sends them in half a second. The window model counts per
+  minute, so bursts inside a second don't reach it; per-request features don't see timing at all.
+
