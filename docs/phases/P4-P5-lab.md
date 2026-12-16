@@ -435,6 +435,7 @@ login SQLi), Traefik's path normalization, Juice Shop's 200s for unknown paths, 
 | P5.2 | Browser session recorded (D43) | done 2026-12-16; templates are made with the generator's design (step 4) |
 | P5.3 | Templates (`cmd/trafficgen/templates.json`), checked against Juice Shop | done 2026-12-16 |
 | P5.4 | `cmd/trafficgen` (Ivan, 6 pieces, 12 tests): flags, context, rate limiter, templates, placeholders, sending, the user loop; Traefik logged every request it sent | done 2026-12-16 |
+| P5.5 | Images and workflow: files written and checked locally (2026-12-17); first build, visibility and anonymous pull pending | in progress |
 
 ## Running log
 
@@ -668,4 +669,33 @@ templates won't copy).
 - **Known difference from a browser:** each request waits for the shared rate limiter, so an app load's 50
   requests take about 10 s at `-rate 5`, where the browser sends them in half a second. The window model counts per
   minute, so bursts inside a second don't reach it; per-request features don't see timing at all.
+
+**P5 step 5, images and workflow** (2026-12-17, written by Claude; not built yet, ml-lab has no Docker):
+- `images/trafficgen/` (Dockerfile, `Dockerfile.dockerignore`, `smoke.sh`), `images/attack-tools/` (Dockerfile,
+  `smoke.sh`), `.github/workflows/lab-images.yml` (by hand; builds both, smoke-tests them, pushes
+  `ghcr.io/ivanwe2/underattack-<image>:<commit>` and writes the digests into the run summary).
+- Versions checked before pinning: golang 1.27.5 (no 1.27.6 image yet), debian trixie-slim and distroless
+  static-debian13 nonroot by digest; sqlmap 1.10.12, nikto 2.6.1 and ffuf 2.3.0 are the newest releases; hydra 9.5-3
+  from trixie (upstream is at 9.9); `actions/checkout` v7.0.1 is still the newest.
+- Checksums: ffuf's matches its published checksum file; the sqlmap and nikto tag archives gave the same SHA-256 on
+  two downloads. The wordlists come from one SecLists commit (MIT): `common.txt` (4,751 paths, ffuf),
+  `xato-net-10-million-passwords-1000.txt` (hydra), `robot-friendly/XSS-Jhaddix.txt` (109 payloads, XSS replay).
+- **nikto contacts the internet at start:** an update check against `telemetry.hack.llc` (cached 6 h) and, with
+  `UPDATES=yes` (the default), a prompt to submit data to cirt.net. The NetworkPolicy would block the connection,
+  but the DNS lookup would still leave the cluster. The image sets `UPDATES=no` and its `nikto` wrapper always
+  passes `-nocheck` (read in `nikto.pl`: options are parsed before the check).
+- Nikto's Perl modules come from its own Dockerfile's list, mapped to Debian packages; the smoke test loads each.
+- Checked locally: the static build with the image's flags (7 MB, `-h` exits 0), the tar layouts the wrappers rely
+  on, the workflow YAML and the smoke scripts' syntax.
+- **For step 6:** hydra's `http-post-form` separates its fields with `:`, and a JSON body is full of colons
+  (escape as `\:`); test against Juice Shop before run E.
+
+**Next session, in order:**
+1. Ivan: Actions tab, "Lab images", "Run workflow" on `main` (about 5 minutes). If it fails, the log goes to Claude.
+2. Ivan: make the two new packages public (Packages, `underattack-trafficgen` / `underattack-attack-tools`,
+   Package settings, Change visibility), then Claude checks an anonymous pull and puts the digests in the manifests.
+3. Claude: step 6, run folders and the capture script; the 2-minute smoke run with Ivan there (also checks how
+   users spread over the two Traefik pods).
+4. Claude: step 7, the Traefik parser and `featurize traefik --sources`.
+5. Together: runs A–G (about 2.5 h, mostly waiting), then the dataset card and the P4+P5 docs (Concepts learned).
 

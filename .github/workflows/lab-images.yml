@@ -1,0 +1,58 @@
+# The lab images (P5 step 5, D42): trafficgen and attack-tools, built, smoke-tested and pushed to ghcr.io.
+# Started by hand from the Actions tab ("Lab images" -> "Run workflow"). Tagged with the commit SHA; the run
+# manifests reference the digests this workflow writes into its summary. A new GHCR package starts private:
+# make each one public once (package settings -> Change visibility), then check an anonymous pull.
+name: Lab images
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write # push to ghcr.io with the workflow's own token
+    strategy:
+      fail-fast: false # one image failing doesn't stop the other
+      matrix:
+        include:
+          - image: trafficgen
+            context: . # needs go.mod and cmd/trafficgen
+          - image: attack-tools
+            context: images/attack-tools
+    env:
+      IMAGE: ${{ matrix.image }}
+      CONTEXT: ${{ matrix.context }}
+      REF: ghcr.io/${{ github.repository_owner }}/underattack-${{ matrix.image }}:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build
+        # The source label links the package to this repository on its first push.
+        run: |
+          docker build --file "images/$IMAGE/Dockerfile" \
+            --label org.opencontainers.image.source="https://github.com/$GITHUB_REPOSITORY" \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" \
+            --tag "$REF" "$CONTEXT"
+          docker image ls "$REF"
+
+      - name: Smoke test
+        run: sh "images/$IMAGE/smoke.sh" "$REF"
+
+      - name: Push
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }} # through env, never pasted into the script
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$REF"
+          digest="$(docker inspect --format '{{index .RepoDigests 0}}' "$REF")"
+          echo "$digest"
+          echo "**$IMAGE**: \`$digest\`" >> "$GITHUB_STEP_SUMMARY"

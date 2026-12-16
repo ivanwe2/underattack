@@ -1,0 +1,7 @@
+# The build context is the repo root (images/trafficgen/Dockerfile): keep the big folders out of it.
+.git/
+data/
+models/
+ml/
+reports/
+docs/
