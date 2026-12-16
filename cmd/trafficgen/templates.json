@@ -1,0 +1,825 @@
+{
+ "app": "OWASP Juice Shop v20.5.0",
+ "source": "Recorded from a real browser session (data/lab/recordings/2026-12-16-browser.jsonl, D43); bodies from the v20.5.0 frontend code.",
+ "rules": [
+  "{name} is replaced by a value: in a path URL-encoded like JavaScript's encodeURIComponent, in a body as JSON (strings quoted, objects as JSON).",
+  "{rand} is 8 fresh random characters and {date} is today in JavaScript's toDateString form, new for every request.",
+  "user_values are picked once per user; step_values are picked again at the start of every step.",
+  "save copies values out of the JSON response (the first '{' onward) by dotted path; a.0.b indexes into lists.",
+  "{a.b} reads inside a saved value with the same dotted path rule.",
+  "Saving token logs the user in: from then on every request carries 'Authorization: Bearer <token>' and the 'token' cookie, as the frontend does.",
+  "Steps listed in once run only the first time a user reaches them."
+ ],
+ "user_values": {
+  "password": [
+   "Lab-Passw0rd!",
+   "O'Neil-Пароль 2",
+   "Kiwi&Lime=42",
+   "my pass phrase 2026",
+   "Ünïcödé#Saft1",
+   "correct horse battery"
+  ],
+  "answer": [
+   "Pumpkin",
+   "Smith-Jones",
+   "O'Brien",
+   "Мария",
+   "Fluffy the 2nd",
+   "Zürich"
+  ]
+ },
+ "step_values": {
+  "product": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20,
+   21,
+   22,
+   23,
+   24,
+   25,
+   26,
+   29,
+   30,
+   32,
+   33,
+   34,
+   35,
+   36,
+   37,
+   38,
+   41,
+   42,
+   43,
+   45,
+   47,
+   48,
+   49,
+   50,
+   51,
+   52,
+   53,
+   54,
+   55,
+   56
+  ],
+  "image": [
+   "apple_juice-1x.avif",
+   "apple_pressings-1x.avif",
+   "artwork2-1x.avif",
+   "banana_juice-1x.avif",
+   "basil_smoothie-1x.avif",
+   "berry_juice-1x.avif",
+   "braga-1x.avif",
+   "card_alpha-1x.avif",
+   "carrot_juice-1x.avif",
+   "dragonfruit_juice-1x.avif",
+   "eggfruit_juice-1x.avif",
+   "elderflower_cordial-1x.avif",
+   "fan_facemask-1x.avif",
+   "fan_girlie-1x.avif",
+   "fruit_press-1x.avif",
+   "grape_juice-1x.avif",
+   "green_smoothie-1x.avif",
+   "lemon_juice-1x.avif",
+   "melon_bike-1x.avif",
+   "melon_juice-1x.avif",
+   "permafrost-1x.avif",
+   "pineapple_juice-1x.avif"
+  ],
+  "rating": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "comment": [
+   "Lovely juice",
+   "Delivery took a while, but O'Neil at support was great!",
+   "Сок отличный, спасибо",
+   "5/5 would buy again",
+   "Too sweet for me :(",
+   "Prices are 10% higher than last month?",
+   "Great \"Permafrost\" edition",
+   "Kids' favourite - the banana one"
+  ],
+  "query": [
+   "apple",
+   "O'Neil",
+   "lemon-lime",
+   "сок",
+   "Äpfel",
+   "orange juice 1l",
+   "banana & kiwi",
+   "100% juice",
+   "kids' smoothie",
+   "melon bike",
+   "\"best\" juice",
+   "café au lait",
+   "fan girlie",
+   "eggfruit",
+   "green smoothie 0.5l"
+  ]
+ },
+ "steps": {
+  "app_load": [
+   {
+    "method": "GET",
+    "path": "/"
+   },
+   {
+    "method": "GET",
+    "path": "/rolldown-runtime-BoHGiXSq.js"
+   },
+   {
+    "method": "GET",
+    "path": "/chunk-DBPdFzgj.js"
+   },
+   {
+    "method": "GET",
+    "path": "/chunk-ChpS9ZCw.js"
+   },
+   {
+    "method": "GET",
+    "path": "/chunk-DUxhVIAN.js"
+   },
+   {
+    "method": "GET",
+    "path": "/polyfills.js"
+   },
+   {
+    "method": "GET",
+    "path": "/main.js"
+   },
+   {
+    "method": "GET",
+    "path": "/scripts.js"
+   },
+   {
+    "method": "GET",
+    "path": "/styles.css"
+   },
+   {
+    "method": "GET",
+    "path": "/socket.io/?EIO=4&transport=polling&t={rand}",
+    "save": {
+     "sid": "sid"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/assets/i18n/en.json"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/admin/application-version"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/admin/application-configuration"
+   },
+   {
+    "method": "GET",
+    "path": "/api/Challenges/?name=Score%20Board"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/languages"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/admin/application-version"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/admin/application-configuration"
+   },
+   {
+    "method": "GET",
+    "path": "/api/Quantitys/"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/products/search?q="
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/JuiceShop_Logo.png"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/admin/application-configuration"
+   },
+   {
+    "method": "GET",
+    "path": "/media/material-icons-LEZCGFVT.woff2"
+   },
+   {
+    "method": "POST",
+    "path": "/socket.io/?EIO=4&transport=polling&t={rand}&sid={sid}",
+    "body": "40",
+    "content_type": "text/plain;charset=UTF-8"
+   },
+   {
+    "method": "GET",
+    "path": "/socket.io/?EIO=4&transport=polling&t={rand}&sid={sid}"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/admin/application-configuration"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/admin/application-configuration"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/admin/application-configuration"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/favicon_js.ico"
+   },
+   {
+    "method": "GET",
+    "path": "/api/Challenges/?name=Score%20Board"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/apple_juice-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/apple_pressings-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/banana_juice-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/basil_smoothie-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/berry_juice-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/artwork2-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/braga-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/carrot_juice-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/dragonfruit_juice-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/eggfruit_juice-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/elderflower_cordial-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/fruit_press-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/green_smoothie-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/grape_juice-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/permafrost-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/lemon_juice-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/melon_bike-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/melon_juice-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/fan_facemask-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/fan_girlie-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/card_alpha-1x.avif"
+   }
+  ],
+  "home": [
+   {
+    "method": "GET",
+    "path": "/api/Quantitys/"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/products/search?q="
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/favicon_js.ico"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/apple_juice-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/apple_pressings-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/banana_juice-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/basil_smoothie-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/berry_juice-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/artwork2-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/braga-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/carrot_juice-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/dragonfruit_juice-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/eggfruit_juice-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/elderflower_cordial-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/fruit_press-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/green_smoothie-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/grape_juice-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/permafrost-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/lemon_juice-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/melon_bike-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/melon_juice-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/fan_facemask-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/fan_girlie-1x.avif"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/card_alpha-1x.avif"
+   }
+  ],
+  "search": [
+   {
+    "method": "GET",
+    "path": "/api/Quantitys/"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/products/search?q="
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/favicon_js.ico"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/{image}"
+   }
+  ],
+  "product": [
+   {
+    "method": "GET",
+    "path": "/rest/products/{product}/reviews"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/user/whoami?fields=email"
+   },
+   {
+    "method": "GET",
+    "path": "/api/Products/{product}?d={date}"
+   }
+  ],
+  "recycle": [
+   {
+    "method": "GET",
+    "path": "/recycle.component-JGiJ1XBA.js"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/favicon_js.ico"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/admin/application-configuration"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/user/whoami?fields=id,email"
+   },
+   {
+    "method": "GET",
+    "path": "/api/Recycles/"
+   },
+   {
+    "method": "GET",
+    "path": "/api/Addresss"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/favicon_js.ico"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/fruit_press.jpg"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/apple_pressings.jpg"
+   }
+  ],
+  "chatbot": [
+   {
+    "method": "GET",
+    "path": "/rest/admin/application-configuration"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/chatbotAvatar.png"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/favicon_js.ico"
+   }
+  ],
+  "photo_wall": [
+   {
+    "method": "GET",
+    "path": "/rest/memories/"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/admin/application-configuration"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/no-results.png"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/favicon_js.ico"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/uploads/%E1%93%9A%E1%98%8F%E1%97%A2-"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/uploads/magn(et)ificent!-1571814229653.jpg"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/uploads/my-rare-collectors-item!-[%CC%B2%CC%85$%CC%B2%CC%85(%CC%B2%CC%85-%CD%A1%C2%B0-%CD%9C%CA%96-%CD%A1%C2%B0%CC%B2%CC%85)%CC%B2%CC%85$%CC%B2%CC%85]-1572603645543.jpg"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/uploads/BeeHaven.png"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/uploads/sorted-the-pieces,-starting-assembly-process-1721152307290.jpg"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/uploads/building-something-literally-bottom-up-1721152342603.jpg"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/uploads/putting-in-the-hardware-1721152366854.jpg"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/uploads/everything-up-and-running!-1721152385146.jpg"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/uploads/favorite-hiking-place.png"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/uploads/IMG_4253.jpg"
+   }
+  ],
+  "about": [
+   {
+    "method": "GET",
+    "path": "/about.component-IIqZi-j4.js"
+   },
+   {
+    "method": "GET",
+    "path": "/api/Feedbacks/"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/admin/application-configuration"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/favicon_js.ico"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/carousel/1.jpg"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/carousel/2.jpg"
+   }
+  ],
+  "register": [
+   {
+    "method": "GET",
+    "path": "/rest/admin/application-configuration"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/favicon_js.ico"
+   },
+   {
+    "method": "GET",
+    "path": "/api/SecurityQuestions/",
+    "save": {
+     "security_question": "data.0"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/Users/",
+    "save": {
+     "user_id": "data.id"
+    },
+    "body": "{\"email\":{email},\"password\":{password},\"passwordRepeat\":{password},\"securityQuestion\":{security_question},\"securityAnswer\":{answer}}"
+   },
+   {
+    "method": "POST",
+    "path": "/api/SecurityAnswers/",
+    "body": "{\"UserId\":{user_id},\"answer\":{answer},\"SecurityQuestionId\":{security_question.id}}"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/admin/application-configuration"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/favicon_js.ico"
+   }
+  ],
+  "login": [
+   {
+    "method": "GET",
+    "path": "/rest/user/whoami?fields=email"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/user/whoami"
+   },
+   {
+    "method": "POST",
+    "path": "/rest/user/login",
+    "body": "{\"email\":{email},\"password\":{password}}",
+    "save": {
+     "token": "authentication.token",
+     "bid": "authentication.bid"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/basket/{bid}"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/basket/{bid}"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/user/whoami?fields=email"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/user/whoami"
+   }
+  ],
+  "basket": [
+   {
+    "method": "POST",
+    "path": "/api/BasketItems/",
+    "body": "{\"ProductId\":{product},\"BasketId\":{bid},\"quantity\":1}"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/basket/{bid}"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/user/whoami?fields=email"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/favicon_js.ico"
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/images/products/{image}"
+   }
+  ],
+  "feedback": [
+   {
+    "method": "GET",
+    "path": "/rest/user/whoami?fields=id,email"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/captcha/",
+    "save": {
+     "captcha_id": "captchaId",
+     "captcha_answer": "answer"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/assets/public/favicon_js.ico"
+   },
+   {
+    "method": "POST",
+    "path": "/api/Feedbacks/",
+    "body": "{\"UserId\":{user_id},\"captchaId\":{captcha_id},\"captcha\":{captcha_answer},\"comment\":{comment},\"rating\":{rating}}"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/user/whoami?fields=id,email"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/captcha/"
+   }
+  ],
+  "change_password": [
+   {
+    "method": "GET",
+    "path": "/rest/user/change-password?current={password}&new={password}&repeat={password}"
+   }
+  ],
+  "api_search": [
+   {
+    "method": "GET",
+    "path": "/rest/products/search?q={query}"
+   }
+  ]
+ },
+ "once": [
+  "register"
+ ],
+ "journeys": [
+  {
+   "name": "browse",
+   "weight": 35,
+   "steps": [
+    "app_load",
+    "product",
+    "home",
+    "search",
+    "product",
+    "product"
+   ]
+  },
+  {
+   "name": "explore",
+   "weight": 15,
+   "steps": [
+    "app_load",
+    "about",
+    "photo_wall",
+    "recycle",
+    "chatbot",
+    "home"
+   ]
+  },
+  {
+   "name": "shopper",
+   "weight": 20,
+   "steps": [
+    "app_load",
+    "product",
+    "register",
+    "login",
+    "basket",
+    "search",
+    "basket"
+   ]
+  },
+  {
+   "name": "feedback",
+   "weight": 10,
+   "steps": [
+    "app_load",
+    "register",
+    "login",
+    "feedback"
+   ]
+  },
+  {
+   "name": "account",
+   "weight": 5,
+   "steps": [
+    "app_load",
+    "register",
+    "login",
+    "change_password",
+    "home"
+   ]
+  },
+  {
+   "name": "api_client",
+   "weight": 15,
+   "steps": [
+    "api_search",
+    "api_search",
+    "api_search"
+   ]
+  }
+ ]
+}

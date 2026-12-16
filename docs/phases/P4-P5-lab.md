@@ -433,6 +433,8 @@ login SQLi), Traefik's path normalization, Juice Shop's 200s for unknown paths, 
 | P5 plan | Section "P5 plan", with the facts it rests on | done 2026-12-16; decisions 7.1–7.5 answered (D39–D43) |
 | P5.1 | Lab entry point (D39): `homelab-k8s` PR #2, this repo's Ingress and policy | done 2026-12-16, all checks pass |
 | P5.2 | Browser session recorded (D43) | done 2026-12-16; templates are made with the generator's design (step 4) |
+| P5.3 | Templates (`cmd/trafficgen/templates.json`), checked against Juice Shop | done 2026-12-16 |
+| P5.4 | `cmd/trafficgen` (Ivan): pieces 1–2 (flags, context, limiter, users) done | in progress |
 
 ## Running log
 
@@ -619,3 +621,27 @@ templates won't copy).
 - No pauses between journeys; they're split by their API calls instead of by time gaps.
 - The P4 homepage visit (66 requests) was only summarized, and its raw lines went with the replaced Traefik pods.
   Lesson for later recordings: save the raw lines right away.
+
+**P5 step 3, the templates** (`cmd/trafficgen/templates.json`, built by `scripts/trafficgen-templates.py`):
+- **Juice Shop's search never sends the search term:** the search page fetches all products
+  (`/rest/products/search?q=`, empty) and filters in the browser (`search-result.component.ts`:
+  `productService.search('')`, then `dataSource.filter`). So a browser never puts user text in this app's search
+  URL; the SQL-injectable `q` only carries text when something calls the API directly. The one place the real
+  frontend puts free user text in a URL is the password change (`GET /rest/user/change-password?current=&new=&repeat=`).
+- Hence an **`api_client` journey** (15% of journeys): a non-browser client calling the search API with the hard
+  benign terms. Searching `O'Neil` or `kids' smoothie` makes Juice Shop answer **500 `SQLITE_ERROR`**: a harmless
+  apostrophe breaks the vulnerable query. Benign requests that look like attacks and even cause server errors: the
+  false-positive test the plan wanted. Hard benign passwords (`O'Neil-Пароль 2`) reach the URL in the `account`
+  journey's password change.
+- **Login state, as the frontend does it:** `Authorization: Bearer` on every request (`request.interceptor.ts`) **and**
+  a `token` cookie (`login.component.ts`), because `whoami` reads only the cookie (`routes/currentUser.ts`:
+  `req.cookies.token`); checked: with the header alone `whoami` doesn't know the user.
+- v20 keeps a guest basket in the browser and merges it at login (the recording's two `POST /api/BasketItems` right
+  after logging in).
+- Bodies from the v20.5.0 frontend: register sends the whole security-question object, and the security-answer request
+  needs the new user's id from the register response. Product ids come from Juice Shop's own product list (some ids in
+  1–56 don't exist: 404).
+- **Checked with a Python reference engine** that follows the file's rules, every journey once against the live
+  Juice Shop: browse 87 requests, explore 106, shopper 81, feedback 70, account 89, api_client 3; all 200/201/304
+  except the expected anonymous `GET /api/Addresss` 401 (the browser got it too) and the apostrophe 500s. A user's
+  second visit: 78 of 87 requests were 304, so the validator cache reproduces a returning browser.
