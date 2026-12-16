@@ -432,6 +432,7 @@ login SQLi), Traefik's path normalization, Juice Shop's 200s for unknown paths, 
 | 5 | P4 log, D35–D38, L15, `CLAUDE.local.md` | done 2026-12-16 |
 | P5 plan | Section "P5 plan", with the facts it rests on | done 2026-12-16; decisions 7.1–7.5 answered (D39–D43) |
 | P5.1 | Lab entry point (D39): `homelab-k8s` PR #2, this repo's Ingress and policy | done 2026-12-16, all checks pass |
+| P5.2 | Browser session recorded (D43) | done 2026-12-16; templates are made with the generator's design (step 4) |
 
 ## Running log
 
@@ -592,3 +593,29 @@ rewritten for it); public images on ghcr.io (D42); benign templates recorded fro
   The Juice Shop request was logged on entry point `lab` with `ClientHost` equal to the pod's IP (D10 still holds);
   the 404s for other hosts produced no access-log line. **So from a traffic-source pod, Juice Shop is the only app
   reachable, whatever `Host` a tool sends**, which closes the gap found in the plan.
+
+**P5 step 2, the browser recording (D43).** Ivan clicked through all journeys in one session (21:59–22:02 UTC, after
+the Traefik rollout, so the new pods' logs had it all): 177 requests to Juice Shop, saved to
+`data/lab/recordings/2026-12-16-browser.jsonl` (gitignored; it holds Ivan's browser User-Agent, which the
+templates won't copy).
+
+| Journey | API calls in the recording (besides static files) |
+|---|---|
+| App load | `application-configuration` ×11, `application-version`, `languages`, `Challenges`, `Quantitys`, socket.io |
+| Search | `GET /rest/products/search?q=…` |
+| Product details | `GET /api/Products/:id`, `GET /rest/products/:id/reviews` (products 1 and 24) |
+| Other pages | `Recycles`, `Addresss` (401 before login), `memories` (photo wall), `Feedbacks`, `SecurityQuestions` |
+| Register | `POST /api/Users/` 201, `POST /api/SecurityAnswers/` 201 |
+| Log in | `POST /rest/user/login` 200, then `whoami` |
+| Basket | `POST /api/BasketItems/` ×2, `GET /rest/basket/:id` |
+| Feedback | `GET /rest/captcha/` ×2, `POST /api/Feedbacks/` 201 |
+
+- It was a returning visit (not a private window): 56 of the 110 static files were 304s, all of them images, plus
+  repeated API calls. Every app file the index page references, and the lazily loaded page chunks, came back 200,
+  so the recording holds a complete app load; no second recording needed.
+- 200 vs 304 depends on the client sending `If-None-Match`/`If-Modified-Since`, so the generator gets a small
+  per-user cache of validators instead of templates with fixed statuses: first-time and returning visitors both
+  come out of the same templates.
+- No pauses between journeys; they're split by their API calls instead of by time gaps.
+- The P4 homepage visit (66 requests) was only summarized, and its raw lines went with the replaced Traefik pods.
+  Lesson for later recordings: save the raw lines right away.
