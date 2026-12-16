@@ -431,7 +431,7 @@ login SQLi), Traefik's path normalization, Juice Shop's 200s for unknown paths, 
 | 4 | Checks 6.1–6.9 | done 2026-12-16, all pass (the N-1 script, the first cut, was skipped) |
 | 5 | P4 log, D35–D38, L15, `CLAUDE.local.md` | done 2026-12-16 |
 | P5 plan | Section "P5 plan", with the facts it rests on | done 2026-12-16; decisions 7.1–7.5 answered (D39–D43) |
-| P5.1 | Lab entry point (D39): `homelab-k8s` PR #2, this repo's Ingress and policy | deployed 2026-12-16; checks below |
+| P5.1 | Lab entry point (D39): `homelab-k8s` PR #2, this repo's Ingress and policy | done 2026-12-16, all checks pass |
 
 ## Running log
 
@@ -578,3 +578,17 @@ rewritten for it); public images on ghcr.io (D42); benign templates recorded fro
 - Then this repo's half: Juice Shop's Ingress lists `web,websecure,lab`, and `traffic-sources-to-traefik` allows
   only port 8100 (plus DNS). It went second on purpose: an Ingress naming an entry point Traefik doesn't have yet
   could lose its router.
+- Argo CD synced this repo's half in about 70 s. **Checks (plan 4.1)**, from a short-lived traffic-source pod in
+  `attack-lab` (curl 8.24.0, restricted security context, deleted afterwards):
+
+  | Request | Result |
+  |---|---|
+  | `traefik-lab:8100`, `Host: juice-shop.homelab.internal` | 200 |
+  | `traefik-lab:8100`, `Host:` hello, nextcloud, grafana, or none | 404 each (no router for them on `lab`) |
+  | Traefik's `web` (80) or `websecure` (443), any `Host` | refused (policy) |
+  | `hello` Service by IP, the internet | refused (policy) |
+  | port 8100 on each node's LAN address, from ml-lab | refused (not on the LoadBalancer) |
+
+  The Juice Shop request was logged on entry point `lab` with `ClientHost` equal to the pod's IP (D10 still holds);
+  the 404s for other hosts produced no access-log line. **So from a traffic-source pod, Juice Shop is the only app
+  reachable, whatever `Host` a tool sends**, which closes the gap found in the plan.
