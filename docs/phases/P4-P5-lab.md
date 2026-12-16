@@ -431,6 +431,7 @@ login SQLi), Traefik's path normalization, Juice Shop's 200s for unknown paths, 
 | 4 | Checks 6.1–6.9 | done 2026-12-16, all pass (the N-1 script, the first cut, was skipped) |
 | 5 | P4 log, D35–D38, L15, `CLAUDE.local.md` | done 2026-12-16 |
 | P5 plan | Section "P5 plan", with the facts it rests on | done 2026-12-16; decisions 7.1–7.5 answered (D39–D43) |
+| P5.1 | Lab entry point (D39): `homelab-k8s` PR #2, this repo's Ingress and policy | deployed 2026-12-16; checks below |
 
 ## Running log
 
@@ -558,3 +559,22 @@ it stays listed, terminated, in the pod's status until the pod restarts):
 **P5 decisions (Ivan):** lab-only Traefik entry point (D39); attack image on Debian with pinned upstream releases
 (D40); **runs started and ended by Argo CD through commits** (D41, against the recommended script: plan section 4.5
 rewritten for it); public images on ghcr.io (D42); benign templates recorded from Ivan's browser sessions (D43).
+
+**P5 step 1, the lab entry point (D39).**
+- Chart 40.1.0 renders `asDefault` with `with` (so `true` is written as given) and supports
+  `service.additionalServices`: the `lab` port is exposed only on the extra Service, named `traefik-lab` after the
+  chart's own example. k3s's base values set only `service.spec.ipFamilyPolicy` (for the main Service) and nothing
+  under `ports`, so no conflict.
+- Traefik 3.7: with no `asDefault` set anywhere, routers that name no entry point attach to **all** HTTP entry
+  points except `traefik`, so before this change every app was also served on the `metrics` entry point (pod port
+  9100, not exposed on the Service). With `asDefault` on `web` and `websecure`, they attach to those two only.
+- Ivan tagged the known-good `homelab-k8s` commit `pre-traefik-lab` (`43d57b8`) for a fast rollback, then pushed a
+  branch and opened PR #2. Checked **before** the merge: one commit, one file, identical to the checked draft, server
+  dry run and chart schema pass (L15's prevention, applied).
+- Merged as `84d2930`; Argo CD synced in about 10 s, the Helm job succeeded, both Traefik pods were replaced 11 s
+  apart, and `traefik-lab` exists (ClusterIP, port 8100). New arguments: `--entryPoints.lab.address=:8100/tcp`,
+  `--entryPoints.lab.observability.accessLogs=false`, `--entryPoints.{web,websecure}.asDefault=true`.
+- All six apps behind Traefik answer exactly as before (12 answers, HTTP and HTTPS, recorded just before the merge).
+- Then this repo's half: Juice Shop's Ingress lists `web,websecure,lab`, and `traffic-sources-to-traefik` allows
+  only port 8100 (plus DNS). It went second on purpose: an Ingress naming an entry point Traefik doesn't have yet
+  could lose its router.

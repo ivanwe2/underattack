@@ -8,6 +8,8 @@ metadata:
     cert-manager.io/cluster-issuer: homelab-ca          # certificate from the homelab CA, as for the other apps
     # Traefik's entry points log nothing by default; this router opts in (D35).
     traefik.ingress.kubernetes.io/router.observability.accesslogs: "true"
+    # Served on the default entry points (browser) and on the lab-only one (traffic-source pods, D39).
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure,lab
 spec:
   ingressClassName: traefik
   tls:
