@@ -33,8 +33,8 @@ Details: [`docs/plan.md`](docs/plan.md), decisions: [`docs/decisions.md`](docs/d
 | P1 | fastai warm-up on corrected CIC-IDS2017 | done |
 | P2 | Go featurizer and dataset parsers | done |
 | P3 | Train and evaluate on public data | done |
-| P4 | Lab target on k3s (Juice Shop, JSON access logs) | not started |
-| P5 | Go traffic generator and attack jobs, lab dataset | not started |
+| P4 | Lab target on k3s (Juice Shop, JSON access logs) | done |
+| P5 | Go traffic generator and attack jobs, lab dataset | planning |
 | P6 | Evaluate on lab data, retrain | not started |
 | P7 | Model service | not started |
 | P8 | Go tailer, windows, Prometheus, Grafana | not started |

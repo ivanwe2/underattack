@@ -1,6 +1,6 @@
 # P4 + P5: the lab (Juice Shop on k3s, then the lab dataset)
 
-**Status: P4 in progress** (planned 2026-12-15); P5 is planned in depth when P4 is done. One note for both phases, as in
+**Status: P4 done** (15–16 Dec, 1 session); **P5 planned** (2026-12-16); P5 is planned in depth when P4 is done. One note for both phases, as in
 `docs/plan.md`: they produce the lab dataset together. The standard sections are filled in when P5 closes.
 
 ## Goal and outcome
@@ -204,6 +204,211 @@ root Application (`bootstrap/root.yaml`, which watches `apps/`) picks it up by i
 - Ingress vs Service traffic paths: what the browser's request and a pod's request each go through.
 - Source-IP preservation: why a LAN browser shows up with a node address and a pod with its own IP.
 
+## P5 plan (2026-12-16)
+
+### 1. What P5 delivers, and why
+
+A **labelled lab dataset**: realistic benign traffic from a Go generator, mixed with five attack tools, recorded
+from Traefik's access log, labelled by which pod sent each request (D10), and featurized by the Go featurizer
+(D6). P6 measures the P3 models on it (the real test: an app and attacks they've never seen) and retrains; P8
+replays it and runs on it live.
+
+What makes the dataset worth something:
+- **Benign traffic that looks like a browser's.** A real visit is mostly static files and background calls: Ivan's
+  homepage visit (P4, 2026-12-16) sent 66 requests, of which one was a product search; the rest were JavaScript
+  chunks, CSS, translations, product images, socket.io (Juice Shop's live notifications) and
+  `/rest/admin/application-configuration` seven times. A generator that only calls the API would make "benign"
+  trivially easy to tell apart. So the generator replays recorded browser sessions (section 4.3).
+- **Hard benign inputs:** searches with apostrophes (`O'Neil`), hyphens, Cyrillic, long phrases. They measure false
+  positives where a model is most likely to make them.
+- **Labels independent of the detector:** from the source pod, never from the payload.
+- **Completeness:** each run checks that the capture holds every request the tools sent.
+
+### 2. Who writes what
+
+| Part | Who | Why |
+|---|---|---|
+| `cmd/trafficgen` (the benign generator) | **Ivan** (copy-writing, with a concept primer first) | The project's Go core for this phase: goroutines, channels, `context`, `net/http`, rate limiting, `slog` |
+| `internal/parse/traefik` update, `featurize traefik --sources` | Claude (`[Claude]` in `docs/plan.md`) | Parser glue; the P2 stub is adapted to the real log format |
+| Attack-tools image, trafficgen image, image workflow | Claude | Boilerplate |
+| Run manifests (`deploy/runs/`), run script (`scripts/lab-run.sh`) | Claude | Glue |
+| `homelab-k8s` pull request (the lab entry point, 7.1) | Claude drafts and checks the branch, **Ivan pushes the branch, opens and merges the PR** | homelab-k8s's rule; the PR is checked **before** merging (L15) |
+| Recording browser sessions (7.5) | **Ivan** | Real clicks in a real browser |
+| Runs, dataset card | together | |
+
+### 3. Facts the design rests on (measured 2026-12-16)
+
+| Fact | Value | Consequence |
+|---|---|---|
+| A browser visit | 66 requests for the homepage: 65 GET, 1 POST; 57×200, 8×304 (browser cache), 1 websocket upgrade (logged with status 0) | Page views are templates recorded from real sessions; repeat visitors send 304s, not full downloads |
+| Juice Shop is a single-page app | After the first load, navigation sends only API calls and images; unknown paths answer 200 | Templates distinguish "app load" from in-app steps; ffuf gets few 404s (P4 finding) |
+| Juice Shop routes (v20.5.0 `server.ts`) | register `POST /api/Users`; login `POST /rest/user/login` (JSON, returns a token); `GET /rest/user/whoami`; search `GET /rest/products/search?q=`; product `GET /api/Products/:id`, reviews `GET /rest/products/:id/reviews`; basket `GET /rest/basket/:id`, `POST /api/BasketItems` (token); feedback `GET /rest/captcha` + `POST /api/Feedbacks` | The journeys of `docs/plan.md` exist as planned |
+| Traefik normalizes `..` | `/ftp/../ftp` arrives (and is logged) as `/ftp` (P4) | Path-traversal payloads reach the log cleaned; measured per tool in the runs |
+| Traefik routes by `Host` | A pod allowed to reach Traefik can reach **every** app behind it with another `Host` header; NetworkPolicies can't see headers | Isolation gap for the hard rule "attack tools only against Juice Shop": section 4.1, decision 7.1 |
+| Policy controller | Blocked connections are refused at once (P4) | A misdirected tool fails fast |
+| Tool versions | upstream: sqlmap 1.10.12, ffuf 2.3.0, hydra 9.9, nikto 2.6.1. Debian trixie: sqlmap 1.9.6, ffuf 2.1.0, hydra 9.5, nikto 2.1.5 (2012) | Pin upstream releases (7.2); hydra from Debian unless 9.9 is needed |
+| Go | 1.27.5 (current, and in `go.mod`) | Builder image `golang:1.27.5`, final image distroless static, both pinned by digest |
+| GitHub registry | A package linked to the repo inherits its access, **not its visibility**: the first push is private | Ivan makes each image public once (7.4); checked with a pull that sends no credentials |
+| Traefik log rotation | kubelet rotates container logs (10 MiB per file by default); `kubectl logs` without `-f` reads only the current file | Capture with `kubectl logs -f` for the whole run, then check completeness (assumption to test: `-f` keeps following across a rotation) |
+| Node capacity | Juice Shop 91 MiB at rest; nodes at 48–75% memory; 2 vCPU each | Tool rates are capped (4.4); memory measured under load in the first runs |
+
+### 4. Design
+
+#### 4.1 Isolation: a lab-only Traefik entry point (decision 7.1)
+
+The gap: P4's policy lets traffic sources reach Traefik's pods, and Traefik picks the app from the `Host`
+header. A tool with a wrong `Host` (a typo, a redirect, a scanner that tries virtual hosts) would reach Nextcloud
+or Grafana. Proposed fix, in `homelab-k8s` (`traefik-config`):
+
+- a new entry point `lab` (container port 8100, Service port 8100);
+- `asDefault: true` on `web` and `websecure`, so routers that name no entry point (every existing app) attach
+  only to those two, and **only routers that list `lab` explicitly are served on it**;
+- Juice Shop's Ingress lists `web,websecure,lab` (`router.entrypoints` annotation, this repo);
+- the `traffic-sources-to-traefik` policy allows only port 8100 (this repo).
+
+Then the network and Traefik's routing together enforce the rule: from a traffic-source pod, only Juice Shop is
+reachable, whatever `Host` a tool sends. To verify in the chart before drafting: how `asDefault` renders, and
+whether the dashboard/metrics entry points are affected. Checked after the merge with the same kind of controls as
+P4: `Host: hello.homelab.internal` on port 8100 must give 404, and `ClientHost` must still be the pod IP.
+
+#### 4.2 Images and the workflow
+
+- **`trafficgen`:** multi-stage, `golang:1.27.5` builder (digest-pinned), `CGO_ENABLED=0` static binary, final
+  `gcr.io/distroless/static-debian13:nonroot` (digest-pinned). A few MB.
+- **`attack-tools`** (decision 7.2): `debian:trixie-slim` (digest-pinned) with sqlmap 1.10.12 and nikto 2.6.1 from
+  their release tags (Python and Perl, checksums verified in the build), ffuf 2.3.0 from its release binary
+  (published checksum), hydra 9.5 from Debian (or built 9.9 if 9.5 lacks something we need), curl. A version file in
+  the image lists every tool's version; the run script copies it into the run folder.
+- **Workflow** `lab-images.yml`: started by hand (like D34), builds and pushes both images to `ghcr.io/ivanwe2/…`
+  tagged with the commit SHA; manifests reference them by digest. This pulls D34's "registry push in P7" forward
+  to P5 for these two images; the training image stays as it is.
+- Both run non-root under the `restricted` Pod Security profile (numeric `runAsUser`, `HOME=/tmp`).
+
+#### 4.3 The benign generator, `cmd/trafficgen` (Ivan)
+
+- **Virtual users:** N goroutines, each with its own `http.Client` and cookie jar, running random journeys until
+  the context is cancelled (duration or SIGTERM), then printing per-user stats.
+- **Journeys** (from `docs/plan.md`): browse, search, open a product and its reviews, register and log in, add to
+  basket, leave feedback. Each step is a **template recorded from a real browser session** (decision 7.5): the
+  requests the browser sent for it (assets, API calls, images), with placeholders for what varies (search term,
+  product id, token). The first page view of a user sends the full app load; later ones send what an SPA sends
+  (API calls, images, some 304-style repeats).
+- **Search terms:** a word list of product-like terms plus the hard benign set (apostrophes, hyphens, Cyrillic,
+  long phrases, digits), URL-encoded the way a browser does it.
+- **Pacing:** think time between steps (random, seconds), a global rate cap with a `time.Ticker`, flags for users,
+  rate, duration, base URL and `Host` header. `log/slog` for structured logs.
+- **Target:** Traefik's ClusterIP Service on the lab entry point, `Host: juice-shop.homelab.internal`, plain HTTP
+  (TLS adds nothing to the access log that features use).
+- Tests: journeys against an `httptest.Server`; template expansion; rate limiting.
+
+#### 4.4 Attack jobs (`deploy/runs/`, Claude)
+
+One Job per tool, all from the `attack-tools` image, label `role: traffic-source`, each with a rate cap so a
+2-vCPU node and Juice Shop keep up:
+
+| Job | Target and options | Rate cap | Visible per request? |
+|---|---|---|---|
+| sqlmap | `q` of `/rest/products/search`, `--batch`, detection techniques, no data extraction (`--dump` off) | `--threads 1`, small `--delay` | yes (query) |
+| nikto | whole app | `-Pause` between requests | partly: paths with `..` arrive cleaned |
+| ffuf | directory and file fuzzing with a small public wordlist (pinned commit, license noted) | `-rate`, few threads | yes (paths), but few 404s |
+| hydra | login `POST /rest/user/login`, JSON body template, small user and password lists | `-t 2` | **no** (body); window level only (401s) |
+| xss-replay | curl loop over a public XSS payload list (pinned commit, license noted) in `q` of the search API (the API the search page calls; the page's own `#/search?q=` fragment never reaches a server) | fixed sleep | yes (query) |
+
+All target Juice Shop only: base URL on the lab entry point, `Host` header set, no redirects to other hosts.
+
+#### 4.5 Runs (`scripts/lab-run.sh`, Claude; decision 7.3)
+
+A run is an event, not desired state, so its Jobs are **created from committed manifests by a script**, not by
+Argo CD (Argo CD keeps managing Juice Shop and the policies). The script, run from ml-lab:
+
+1. **Reset Juice Shop** by deleting its pod (the ReplicaSet makes a new one with a fresh database; no spec change,
+   so no drift for Argo CD); wait until Ready.
+2. **Start the capture:** `kubectl logs -f --prefix --timestamps` on both Traefik pods into
+   `data/lab/<run>/traefik.log` (one process per pod, so a restarted pod is noticed).
+3. **Start the run's Jobs** (`kubectl create -f deploy/runs/<run>/`), wait until their pods have IPs, and write
+   `data/lab/<run>/sources.csv`: pod, IP, source, start and end time.
+4. Wait for the run's length; collect each Job's log (tool output, request counts) into the run folder.
+5. **Delete the Jobs**, stop the capture, copy the image's version file, write `run.json` (run id, git commit,
+   image digests, times, counts).
+6. **Completeness check:** requests per source in the capture vs what the tools report. A gap stops the run from
+   entering the dataset.
+
+Run protocol (from `docs/plan.md`):
+
+| Run | Traffic | Length |
+|---|---|---|
+| A | benign only | 30 min |
+| B–F | benign + one tool each (sqlmap, nikto, ffuf, hydra, xss-replay) | 10–20 min each |
+| G | benign + all tools staggered | 20 min |
+
+#### 4.6 Labels and features
+
+- `internal/parse/traefik` (Claude): strip `kubectl --prefix/--timestamps`, skip Traefik's own (non-JSON) lines,
+  keep only `RequestHost = juice-shop.homelab.internal`, new fixture from a real P4 line.
+- `featurize traefik --sources data/lab/<run>/sources.csv` (Claude): joins `ClientHost` to the run's sources
+  within their time spans; label = attack if the source is a tool, benign if it's trafficgen; anything else (a
+  browser on the LAN, shows up as a node address) is **dropped and counted**. Run id and source are kept as
+  non-feature columns (never features). Output: the same feature CSV and `features.json` as for the public data.
+- Dedupe and splits by run follow the evaluation rules; that's P6's job, the card states it.
+
+#### 4.7 Dataset card (`docs/datasets.md`, together)
+
+Counts per run and source, the label method, tool versions and options, known blind spots: POST bodies (hydra,
+login SQLi), Traefik's path normalization, Juice Shop's 200s for unknown paths, a single app.
+
+### 5. Steps
+
+| # | Step | Who | Estimate | Done when |
+|---|---|---|---|---|
+| 0 | Decisions 7.1–7.5 | Ivan | 10 min | answered |
+| 1 | Lab entry point: chart check, `homelab-k8s` branch + PR (checked before merge), this repo's Ingress and policy | Claude drafts, Ivan PR | 30 min | 4.1's checks pass |
+| 2 | Record browser sessions: Ivan clicks through each journey once; Claude turns the log into templates (`cmd/trafficgen/templates/`) | Ivan + Claude | 20 min | one template per journey step |
+| 3 | Concept primer: goroutines, channels, `WaitGroup`, `context`, `net/http` with a cookie jar, `time.Ticker`, `slog` | Claude | 30 min | |
+| 4 | `cmd/trafficgen` in small pieces, with tests | **Ivan** | 1 session | runs locally against an `httptest` server and against the lab from ml-lab |
+| 5 | Images and workflow; make the packages public | Claude, Ivan (visibility) | 30 min | anonymous pull works |
+| 6 | Run manifests and `scripts/lab-run.sh`; a 2-minute smoke run | Claude | 30 min | smoke run complete and its completeness check passes |
+| 7 | Traefik parser update, `featurize traefik --sources` | Claude | 30 min | tests pass; smoke run featurized |
+| 8 | Runs A–G | together | 2.5 h wall time (mostly waiting) | every run complete |
+| 9 | Dataset card; P4+P5 documentation block | together | 45 min | note sections written; Ivan writes Concepts learned |
+
+### 6. Checks
+
+- **Isolation (step 1):** `Host: hello.homelab.internal` on the lab port gives 404; a tool pod can't reach port
+  8000/8443 any more; `ClientHost` still equals the pod IP.
+- **Generator (step 4):** its requests in the log match its templates (paths, methods, statuses mostly 200/304);
+  per-user stats add up to the captured count.
+- **Every run (step 8):** completeness check; Juice Shop restarts 0 during the run; node memory under load.
+- **Dataset (step 9):** counts per run and source, no unlabelled rows left, no source or run column among the
+  features.
+
+### 7. Decisions for Ivan
+
+| # | Question | Options | Recommendation |
+|---|---|---|---|
+| 7.1 | Close the `Host` gap | a lab-only Traefik entry point (4.1) / rely on each tool's configuration | **Lab entry point.** The hard rule is then enforced by the network, not by every tool's flags being right |
+| 7.2 | Attack image base | Debian trixie-slim + pinned upstream releases / Kali rolling (every tool one `apt install` away, versions whatever Kali ships on build day, a much bigger image) | **Debian + pinned releases:** exact, recorded versions; the dataset card can name them |
+| 7.3 | How runs start | a script creates Jobs from committed manifests (`kubectl create`), as a named exception to "no `kubectl apply` by hand" / Argo CD manages them (a sync becomes a run; finished Jobs must be deleted to run again) | **Script.** A run is an event, not a state of the cluster; the manifests are still reviewed in Git |
+| 7.4 | Image visibility on ghcr.io | public / private with a pull secret (Sealed Secret) | **Public:** the repo is public, nothing secret in the images, no credentials in the cluster |
+| 7.5 | Benign realism | templates recorded from your browser sessions (about 20 min of clicking) / API calls only | **Recorded templates.** Otherwise benign traffic is unrealistically easy to separate |
+
+### 8. Risks and cuts
+
+| Risk | Mitigation |
+|---|---|
+| Tools overload Juice Shop or a node | Rate caps (4.4); memory watched in the first runs; runs B–F before G |
+| Capture loses lines on log rotation | `-f` for the whole run, completeness check per run |
+| The lab entry point changes routing for existing apps | Chart check before drafting; PR checked before merge; `hello`, Nextcloud and Grafana opened after the merge |
+| Templates go stale (Juice Shop's asset names have hashes) | Templates are recorded for v20.5.0; an image upgrade means re-recording |
+| hydra's JSON login doesn't work with `http-post-form` | Test in the smoke run; fallback: a curl loop like xss-replay |
+| P5 takes longer than 2.25 sessions | Cut order: run G, then xss-replay, then shorter runs B–F (10 min) |
+
+### 9. Discussion topics (from `docs/plan.md`)
+
+- Concurrency patterns: a worker pool vs one goroutine per user.
+- Backpressure and rate limiting.
+- Why labels come from sources, not payload inspection.
+- Ethics and legality of attack tooling (own lab only), and why 7.1 enforces it instead of trusting flags.
+
 ## Progress
 
 | # | Step | Status |
@@ -213,8 +418,10 @@ root Application (`bootstrap/root.yaml`, which watches `apps/`) picks it up by i
 | 1 | `deploy/attack-lab/` manifests, server dry run | done 2026-12-15 |
 | 2 | `homelab-k8s` changes | done 2026-12-16 (Ivan's commits `4c68c9d`, fix `43d57b8`): Argo CD Synced, Traefik rolled out |
 | 2b | `deploy/attack-lab/` as a Kustomize folder (D38) | done 2026-12-16 |
-| 3 | Hosts-file entry, Juice Shop in the browser (6.2) | Ivan |
-| 4 | Checks 6.1, 6.3–6.9 | done 2026-12-16, all pass; 6.2 (browser) and the N-1 script are Ivan's |
+| 3 | Hosts-file entry, Juice Shop in the browser (6.2) | done 2026-12-16: loads over HTTPS with a trusted certificate |
+| 4 | Checks 6.1–6.9 | done 2026-12-16, all pass (the N-1 script, the first cut, was skipped) |
+| 5 | P4 log, D35–D38, L15, `CLAUDE.local.md` | done 2026-12-16 |
+| P5 plan | Section "P5 plan", with the facts it rests on | written 2026-12-16; decisions 7.1–7.5 open |
 
 ## Running log
 

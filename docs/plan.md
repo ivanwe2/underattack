@@ -89,7 +89,7 @@ Total: about 14 sessions.
 | P1 | fastai warm-up on corrected CIC-IDS2017 (NSL-KDD reference cut, D24) | 1.5 | Must (cut 4) | ☑ | 2 (13 Dec) |
 | P2 | Go featurizer + dataset parsers | 2.25 | Must | ☑ | 2 (13–14 Dec) |
 | P3 | Train and evaluate on public data | 2.5 (was 1.75; D22, D28) | Must | ☑ | 3 (14–15 Dec) |
-| P4 | Lab target on k3s (Juice Shop, Traefik JSON logs) | 0.75 | Must | ☐ | |
+| P4 | Lab target on k3s (Juice Shop, Traefik JSON logs) | 0.75 | Must | ☑ | 1 (15–16 Dec) |
 | P5 | Go traffic generator + attack Jobs → lab dataset | 2.25 | Must | ☐ | |
 | P6 | Evaluate on lab data, retrain | 1.25 | Must | ☐ | |
 | P7 | Model service | 0.5 | Should (cut 2) | ☐ | |
