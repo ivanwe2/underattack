@@ -213,6 +213,8 @@ root Application (`bootstrap/root.yaml`, which watches `apps/`) picks it up by i
 | 1 | `deploy/attack-lab/` manifests, server dry run | done 2026-12-15 |
 | 2 | `homelab-k8s` changes | done 2026-12-16 (Ivan's commits `4c68c9d`, fix `43d57b8`): Argo CD Synced, Traefik rolled out |
 | 2b | `deploy/attack-lab/` as a Kustomize folder (D38) | done 2026-12-16 |
+| 3 | Hosts-file entry, Juice Shop in the browser (6.2) | Ivan |
+| 4 | Checks 6.1, 6.3–6.9 | done 2026-12-16, all pass; 6.2 (browser) and the N-1 script are Ivan's |
 
 ## Running log
 
@@ -292,3 +294,47 @@ so Juice Shop needs no DNS rule.
 running pod: a later change would have been ignored while Argo CD showed Synced. Now `kustomization.yaml`
 generates `juice-shop-config-<hash>`. `kubectl kustomize` shows the rewritten reference, the server dry run with
 `-k` passes, and `kubectl diff -k` shows only the new ConfigMap and the Deployment's new reference.
+
+**Kustomize change deployed:** Argo CD synced `abf4501` about 3 minutes after the push (its polling interval),
+pruned the old plain ConfigMap, and the new pod runs with `juice-shop-config-<hash>`.
+
+**Checks 6.4–6.6 and 6.9 (safety mode)**, requests from ml-lab over the LAN through a node's Traefik, User-Agent
+`underattack-p4-check/1`:
+
+| Check | Result |
+|---|---|
+| 6.4 Fields | 38 fields per line: `ClientAddr`, `ClientHost`, `ClientPort`, `ClientUsername`, `DownstreamContentSize`, `DownstreamStatus`, `Duration`, `KubernetesIngressName`, `KubernetesIngressNamespace`, `KubernetesServiceName`, `KubernetesServicePort`, `OriginContentSize`, `OriginDuration`, `OriginStatus`, `Overhead`, `RequestAddr`, `RequestContentSize`, `RequestCount`, `RequestHost`, `RequestMethod`, `RequestPath`, `RequestPort`, `RequestProtocol`, `RequestScheme`, `RetryAttempts`, `RouterName`, `ServiceAddr`, `ServiceName`, `ServiceURL`, `StartLocal`, `StartUTC`, `TLSCipher`, `TLSVersion`, `entryPointName`, `level`, `msg`, `request_User-Agent`, `time`. The only header is `request_User-Agent` |
+| 6.5 Query and encoding | `GET /rest/products/search?q=apple%20juice&x=%2F&y=a+b` is logged as sent: query included, `%20`, `%2F` and `+` kept. An encoded slash in the path (`/a%2Fb`) is kept too |
+| 6.6 Scope | a request to `hello` gives no line; Juice Shop gives one on both entry points (routers `web-attack-lab-juice-shop-…` and `websecure-…`) |
+| 6.9 Safety mode | `/rest/admin/application-configuration` reports `challenges.safetyMode: enabled` (`lab.yml` is loaded) |
+| Fan-in | the five requests were split across both Traefik pods (P8 reads both, D11) |
+| LAN clients | `ClientHost` is a node's pod-network address, not ml-lab's: ServiceLB with `externalTrafficPolicy: Cluster` translates the source, as expected |
+
+**Two findings for P5:**
+- **Traefik normalizes dot segments:** `/ftp/../ftp` was logged (and passed to Juice Shop) as `/ftp`. Path traversal
+  in the path (nikto's `/../../etc/passwd`) will reach the lab logs already cleaned, unlike the raw paths in CSIC
+  and SR-BH. P5 measures which payloads survive (encoded forms such as `%2e%2e` may differ). Turning this off
+  (`sanitizePath`) would apply to every app on the entry point: parked, not proposed.
+- **Juice Shop answers 200 for unknown paths** (single-page app: `/a%2Fb` gave 200), so ffuf's directory scan will
+  mostly produce 200s, not 404s. The 4xx-ratio window feature will see less than expected; P5 measures it.
+
+**Checks 6.7 and 6.8**, with two short-lived pods (curl 8.24.0, pinned by digest; restricted security context),
+deleted afterwards, and a debug container in the Juice Shop pod (`kubectl debug --profile=restricted --custom`;
+it stays listed, terminated, in the pod's status until the pod restarts):
+
+| From | Traefik HTTP / HTTPS | Juice Shop directly | internet | `hello` by IP | a node's Traefik (LAN) | DNS |
+|---|---|---|---|---|---|---|
+| pod in `attack-lab`, `role: traffic-source` | 200 / 200 | refused | refused | refused | | allowed |
+| control pod in `default` (no policies) | | refused | reached | reached | reached | |
+| debug container in the Juice Shop pod | | | refused | refused | refused | blocked (timeout) |
+
+- **6.7 passes:** both of the traffic-source pod's requests were logged with `ClientHost` equal to its pod IP,
+  over HTTP and HTTPS. D10 holds: P5 can label traffic by source pod, through Traefik's ClusterIP Service.
+- **6.8 passes:** the control pod reaches what the lab pods can't, with the same commands, so the refusals come
+  from the policies. The debug container's control (Juice Shop on `localhost:3000`) answered 200. Nobody but
+  Traefik reaches Juice Shop, from any namespace.
+- k3s's policy controller **rejects** blocked connections (curl: refused) instead of dropping them, so P5's tools
+  fail fast instead of waiting for timeouts. DNS from the Juice Shop pod timed out (its packets are dropped).
+
+**6.9 resources:** Juice Shop at rest uses 7m CPU and 91 MiB (request 256 MiB, limit 512 MiB), on a worker node at
+48% memory. Measured again under load in P5.
