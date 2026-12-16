@@ -81,8 +81,9 @@ P5 pods in attack-lab ──► traefik.kube-system.svc :80/:443 ─┘   │
 
 | File | Content |
 |---|---|
+| `kustomization.yaml` | the resource list, and `configMapGenerator` for `lab.yml` (D38, added 2026-12-16) |
 | `deployment.yaml` | Juice Shop, 1 replica, image `bkimminich/juice-shop:v20.5.0@sha256:…`; `NODE_ENV=lab`; `config/lab.yml` mounted from a ConfigMap (subPath, so the image's other config files stay); pod `runAsNonRoot`, seccomp `RuntimeDefault`, no service-account token; container `allowPrivilegeEscalation: false`, all capabilities dropped; requests 50m CPU / 256Mi, limit 512Mi memory, no CPU limit (as `hello`); a startup probe (it seeds its database on start) and a readiness probe on `/` |
-| `configmap.yaml` | `lab.yml`: `challenges.safetyMode: enabled` |
+| `lab.yml` | `challenges.safetyMode: enabled`; packed into `juice-shop-config-<hash>` (until 2026-12-16 a plain `configmap.yaml`) |
 | `service.yaml` | ClusterIP, port 3000 |
 | `ingress.yaml` | host `juice-shop.homelab.internal` (7.1), TLS from cert-manager (`cert-manager.io/cluster-issuer: homelab-ca`, as `hello`), `traefik.ingress.kubernetes.io/router.observability.accesslogs: "true"` |
 | `networkpolicy.yaml` | the three policies of 4.2 |
@@ -210,7 +211,8 @@ root Application (`bootstrap/root.yaml`, which watches `apps/`) picks it up by i
 | Plan | This plan, with the facts it rests on | done 2026-12-15; decisions 7.1–7.4 answered (D35–D37) |
 | 0 | IPv6 exposure check | done 2026-12-15 |
 | 1 | `deploy/attack-lab/` manifests, server dry run | done 2026-12-15 |
-| 2 | `homelab-k8s` pull request | drafted and validated 2026-12-15; Ivan opens and merges it |
+| 2 | `homelab-k8s` changes | done 2026-12-16 (Ivan's commits `4c68c9d`, fix `43d57b8`): Argo CD Synced, Traefik rolled out |
+| 2b | `deploy/attack-lab/` as a Kustomize folder (D38) | done 2026-12-16 |
 
 ## Running log
 
@@ -256,3 +258,37 @@ containerd; `homelab-k8s`'s `hello` app is the pattern for the Application and t
   keys there).
 - `kubectl apply --dry-run=server` accepts both the Application and the HelmChartConfig. The only warning is about
   Argo CD's standard finalizer name, which `hello` has too.
+
+### 2026-12-16
+
+**Step 2, the `homelab-k8s` changes.** Ivan pushed them to `main` directly. The first commit had `logs:` and
+`ports:` at 2 spaces: the indentation ended the `valuesContent: |-` text block early, so both became fields of
+the HelmChartConfig itself. A server dry run rejects that (`strict decoding error: unknown field "spec.logs"`),
+but **Argo CD's sync reported success**: its apply was less strict, the API server dropped the unknown fields, and
+the only sign was the app showing OutOfSync right after a successful sync. A second attempt moved the blocks too far
+(inside `podDisruptionBudget`): valid YAML, so both dry runs passed, and only the chart-schema check caught it.
+The fix commit (`43d57b8`) also set `failurePolicy: retry` (the CRD's options: `reinstall`, the default, uninstalls
+Traefik after a failed release; `abort` waits for a manual fix; `retry` upgrades again when the config changes,
+and never uninstalls). Lesson L15.
+
+Measured on the three versions:
+
+| Version | `--dry-run=client` | `--dry-run=server` | chart schema |
+|---|---|---|---|
+| `logs` at 2 spaces | passes | fails | not reached |
+| `logs` inside `podDisruptionBudget` | passes | passes | fails |
+| fixed | passes | passes | passes |
+
+**Check 6.3 passes:** Helm job succeeded; both Traefik pods replaced 11 s apart (disruption budget); both run with
+`--accesslog=true`, `--accesslog.format=json`, `fields.defaultmode=keep`, `headers.defaultmode=drop`,
+`headers.names.User-Agent=keep` and `--entryPoints.{web,websecure}.observability.accessLogs=false`.
+
+**Check 6.1 passes:** Juice Shop Ready 15 s after start on a worker node, 0 restarts, namespace labelled
+`pod-security.kubernetes.io/enforce=restricted`, certificate issued by `homelab-ca`. The only warnings are the
+expected ones (alchemy.com and the LLM URL unreachable: six Web3/chatbot challenges won't work). No DNS errors,
+so Juice Shop needs no DNS rule.
+
+**Step 2b, Kustomize (D38).** `lab.yml` was a plain ConfigMap mounted with `subPath`, which never updates in a
+running pod: a later change would have been ignored while Argo CD showed Synced. Now `kustomization.yaml`
+generates `juice-shop-config-<hash>`. `kubectl kustomize` shows the rewritten reference, the server dry run with
+`-k` passes, and `kubectl diff -k` shows only the new ConfigMap and the Deployment's new reference.

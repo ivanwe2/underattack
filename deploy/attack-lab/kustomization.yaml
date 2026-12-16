@@ -1,0 +1,15 @@
+# Argo CD renders this folder with Kustomize because this file exists (D38, the homelab-k8s decision 16 pattern).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:                       # only these files are deployed
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+  - networkpolicy.yaml
+configMapGenerator:
+  - name: juice-shop-config      # becomes juice-shop-config-<hash>; the Deployment's reference is rewritten to it
+    files:
+      - lab.yml
+    options:
+      labels:
+        app.kubernetes.io/name: juice-shop

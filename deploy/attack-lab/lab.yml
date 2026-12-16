@@ -1,0 +1,7 @@
+# Juice Shop's own config, loaded because NODE_ENV=lab and merged over its config/default.yml.
+# Kustomize packs this file into the ConfigMap juice-shop-config-<content hash> (kustomization.yaml), so any
+# change here gives the ConfigMap a new name and restarts the pod with it.
+challenges:
+  # "auto" only detects Docker, so under k3s (containerd) the dangerous challenges (RCE DoS, Memory Bomb,
+  # XXE...) would stay enabled. None of our tools need them (D37).
+  safetyMode: enabled
