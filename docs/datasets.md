@@ -104,10 +104,13 @@ Counts marked "verify" come from papers or mirrors and must be re-counted after 
 
 | | |
 |---|---|
-| What | Traefik JSON access logs from OWASP Juice Shop on the homelab k3s cluster. Benign traffic from `cmd/trafficgen`; attacks from sqlmap, nikto, ffuf, hydra and an XSS payload replay. |
-| Labels | By source pod (pod IP → source map per run), D10. |
-| Runs | A (benign only), B–F (benign + one tool each), G (all tools staggered). Counts per run and source: fill in P5. |
-| Blind spots | POST bodies are not logged, so body-borne attacks (login SQLi, hydra's credentials) are invisible per request; hydra is expected to be visible only at window level (401 rate). |
+| What | Traefik 3.7 JSON access logs from OWASP Juice Shop on the homelab k3s cluster, December 2026. **Benign only** (D44): traffic from `cmd/trafficgen`, virtual users replaying journeys recorded in a real browser session (D43), with hard benign search terms. The planned attack runs B–G were not done. |
+| Labels | By source pod (D10): `featurize traefik -run <id>` joins each request's `ClientHost` to `sources.csv` (pod IP, start, end; ±5 s). Every row is benign. Requests from no source would be dropped and counted; none were. |
+| Runs | **s1** (smoke, 2 min, 10 users, seed 1): 611 rows = trafficgen 593 + tools-check 18 (harmless version requests). **A / a1** (30 min, 10 users, 5 requests/s, seed 2): 8,992 rows. Both complete: captured = reported for every source. |
+| Size after dedupe | 9,603 rows, 544 distinct requests (method, path, query), **413 distinct feature vectors**. Run A: 83% 304s (cached static files), 223 POSTs. |
+| Hard benign cases | Searches with apostrophes (`q=O'Neil`, `q=kids'%20smoothie`), which make Juice Shop answer 500; percent-encoded spaces and `&`. |
+| Blind spots | POST bodies are not logged, so a body never reaches the features. Traefik normalizes `..` in paths before logging. One app only. |
+| Files | `data/lab/<run>/` (raw capture, `sources.csv`, `run.json`), `data/processed/lab-<run>.features.csv.gz`; gitignored. |
 | Publish? | Decide in P9. It contains no personal data (synthetic traffic). If published: the feature CSVs + sources files + generator configs. |
 
 ## Considered, not used

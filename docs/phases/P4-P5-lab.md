@@ -1,7 +1,8 @@
 # P4 + P5: the lab (Juice Shop on k3s, then the lab dataset)
 
-**Status: P4 done** (15–16 Dec, 1 session); **P5 planned** (2026-12-16); P5 is planned in depth when P4 is done. One note for both phases, as in
-`docs/plan.md`: they produce the lab dataset together. The standard sections are filled in when P5 closes.
+**Status: P4 done** (15–16 Dec, 1 session); **P5 closed on 2026-12-17 with the benign runs only** (16–17 Dec,
+2 sessions; runs B–G not done, D44). One note for both phases, as in `docs/plan.md`: they produce the lab dataset
+together.
 
 ## Goal and outcome
 
@@ -9,11 +10,122 @@ Goal (P4): a deliberately vulnerable app on the cluster, reachable only on the L
 with Traefik writing one JSON access-log line per request to it (D9–D11). Goal (P5): benign traffic and attacks
 against it, labelled by source pod, recorded as the lab dataset.
 
-Outcome: (filled in at the end)
+Outcome:
+- **P4:** Juice Shop runs in `attack-lab`, reachable only on the LAN and only through Traefik, and Traefik writes one
+  JSON line per request to it.
+- **P5:** a Go benign traffic generator (Ivan's `cmd/trafficgen`) and a capture-and-label pipeline, both checked
+  end to end. Two complete benign runs: s1 and A, with 9,603 requests, 544 distinct requests and 413 distinct
+  feature vectors.
+- **Not done:** the attack runs B–G (D44). The lab dataset has no attack rows.
 
-## What was built · Decisions · Results · What broke and why · Concepts learned · Open questions · Handoff
+## What was built
 
-(filled in at the end of P5)
+**P4 (Claude, with Ivan's `homelab-k8s` commits):**
+- `deploy/attack-lab/`, a Kustomize folder (D38) that Argo CD syncs: Juice Shop's Deployment, Service and Ingress
+  (host `juice-shop.homelab.internal`, D36); `lab.yml` as a hashed ConfigMap; NetworkPolicies (default deny, Juice
+  Shop only from Traefik, traffic sources only to Traefik's lab port). The namespace enforces the `restricted`
+  Pod Security profile.
+- In `homelab-k8s`: Traefik's JSON access log (method, path, query, status, User-Agent kept; other headers
+  dropped), the Argo CD Application, and the lab-only entry point `lab` on port 8100 (D39, PR #2; rollback tag
+  `pre-traefik-lab`).
+
+**P5:**
+- `cmd/trafficgen` (Ivan, 6 pieces, 12 tests). Virtual users replay journeys from templates recorded in a real
+  browser session (D43), with hard benign search terms. It has a global rate cap, think time and a fixed seed, and
+  prints per-user stats at the end.
+  `go run ./cmd/trafficgen -h`
+- `cmd/trafficgen/templates.json`, made by `scripts/trafficgen-templates.py` from the recording (which stays out
+  of Git).
+- `images/trafficgen` (distroless, non-root) and `images/attack-tools` (D40), both built by
+  `.github/workflows/lab-images.yml` (started by hand), public on ghcr.io and referenced by digest (D42).
+  `attack-tools` was built and smoke-tested, but no run used it.
+- Runs as commits (D41): `deploy/attack-lab/runs/<id>/` holds a run's Jobs. Starting a run lists the folder in
+  `deploy/attack-lab/kustomization.yaml` and stamps Juice Shop with the run id, so Argo CD restarts it with a fresh
+  database before the Jobs start (sync waves). Ending a run removes the folder, and prune deletes the Jobs.
+- `scripts/lab-capture.py <run>`, read-only: follows both Traefik pods into `data/lab/<run>/traefik.log` and writes
+  `sources.csv`, the Job logs, `run.json` and the completeness check (exit 0 only if complete).
+  `python3 scripts/lab-capture.py a1 --run-timeout 3000`
+- `internal/parse/traefik` reads the capture format: it strips the `kubectl` prefix, skips Traefik's own text
+  lines and keeps one Host. `featurize traefik -run <id>` labels each request by its source pod (IP and time span)
+  and writes `data/processed/lab-<id>.features.csv.gz` with the same `features.json` as the public data.
+  `go run ./cmd/featurize traefik -run a1`
+
+## Decisions
+
+- D35–D38 (P4): Juice Shop's setup and isolation, the hostname in Git (D36), `deploy/attack-lab/` as Kustomize (D38).
+- D39: lab traffic reaches Traefik only on a lab-only entry point.
+- D40: the attack-tools image, from pinned upstream releases.
+- D41: Argo CD starts and ends runs; a read-only script captures them.
+- D42: the lab images are public on ghcr.io, referenced by digest.
+- D43: benign traffic replays templates recorded from a real browser session.
+- **D44 (new): P5 closes with the benign runs only;** runs B–G were not done.
+
+## Results
+
+| Run | Length | Source | Requests reported / captured | Rows | Distinct feature vectors |
+|---|---|---|---|---|---|
+| s1 (smoke) | 2 min | trafficgen, 10 users | 593 / 593 | 593 | |
+| s1 (smoke) | 2 min | tools-check (version requests) | 18 / 18 | 18 | |
+| s1 total | | | | 611 | 95 |
+| A (a1) | 30 min | trafficgen, 10 users, seed 2 | 8,992 / 8,992 | 8,992 | 391 |
+| **Both** | | | | **9,603** | **413** |
+
+- Both runs are complete: every request the sources reported is in the capture, nothing else hit Juice Shop, and
+  neither Traefik pod restarted. All rows are labelled benign, and 0 were dropped.
+- Benign traffic is mostly cached static files. In run A, 83% of responses were 304s, and 8,769 of the 8,992
+  requests were GETs. The rate cap held exactly (300 requests in every full minute).
+- Hard benign cases are in the data: searches with apostrophes (`q=O'Neil`, `q=kids'%20smoothie`), which make
+  Juice Shop answer 500.
+- After dedupe the data is small: 413 distinct feature vectors, most of them from a few journeys. P6 has to dedupe
+  before it splits, as for the public data.
+- Details per run: the running log (2026-12-17).
+
+## What broke and why
+
+- **L15 (P4):** a Traefik HelmChartConfig change was indented wrong; Argo CD reported a successful sync, but Traefik
+  didn't change. Now every manifest gets a server dry run before the push, and Helm values a check against the
+  chart's schema.
+- **L16 (P5):** both image pushes to ghcr.io were refused after every layer had been uploaded. The likely cause is
+  the provenance attestation that Docker 29 adds; building with `--provenance=false --sbom=false` fixed it.
+- **L17 (P5, new):** `kubectl logs -l` returns only the last 10 lines per pod by default, so a first completeness
+  check came back far short. Fixed with an explicit `--tail`.
+- Found in time, no incident: Pod Security is checked on Pods, not Jobs. A Job that breaks the profile is accepted,
+  and only its pods are refused later, so each run's pod template gets a dry run as a Pod.
+- Smaller fixes, in the running log: product ids in the templates that Juice Shop doesn't have (404s), and the
+  capture accepting `kubectl logs -f`'s exit status 1 when it is stopped.
+
+## Concepts learned
+
+*Ivan writes this section in his own words.* Prompts, from what came up in P4 and P5:
+- Goroutines: what one goroutine per virtual user gave you, compared with a `Task` per user in C#, and how
+  `context` ended them all at once.
+- Rate limiting: why one shared `time.Ticker` limits the whole generator, and what happened at 10 users and 5
+  requests per second.
+- Reproducibility: what the seed fixes in `trafficgen`, and why your run and the scratch run gave identical
+  per-user numbers.
+- Labels from sources: why a request's label comes from the pod that sent it, not from what the request looks like.
+- GitOps runs: what a sync wave guarantees, why a rerun needs a new run id, and what Argo CD's prune does at the end
+  of a run.
+- Isolation: what the lab entry point (D39) protects that a NetworkPolicy alone can't.
+- Completeness: what the capture's check proves about a run, and what it can't prove.
+
+## Open questions and parked ideas
+
+- The `attack-tools` image stays on ghcr.io unused. Delete the package in P10, or keep it as a record of the plan.
+- The "Docker on this runner" line of the first workflow run could confirm L16's cause (it needs a GitHub login to read).
+- trafficgen's few benign 401s and 400s come from journey steps that ran without the state they need. Not chased.
+- Publishing the lab feature files is still a P9 question (`docs/datasets.md`).
+
+## Handoff
+
+- **Lab data:** `data/processed/lab-s1.features.csv.gz` (611 rows) and `lab-a1.features.csv.gz` (8,992 rows), all
+  benign. Same 37 features and `features.json` as the public data. Meta columns: `label`, `attack_type`, `source`
+  (`lab-<run>-<source>`), `has_body`, `time`, `method`, `path`, `query`; none of them are features.
+- **Raw captures:** `data/lab/s1/` and `data/lab/a1/` (gitignored), with `run.json` and `sources.csv`.
+- **More benign runs** need one new folder like `runs/a1` and a new run id; capture with `scripts/lab-capture.py`,
+  then featurize with `featurize traefik -run <id>`.
+- **P6 and P8 were planned around lab attack runs** (D44). Both need a new scope before they start.
+- The models from P3 are in `models/lab-forest-v1` and `models/lab-fastai-v1`, with the same `features.json`.
 
 ## P4 plan (2026-12-15)
 
@@ -438,7 +550,8 @@ login SQLi), Traefik's path normalization, Juice Shop's 200s for unknown paths, 
 | P5.5 | Images built, smoke-tested and pushed by `lab-images.yml` (run on `2afdc78`); anonymous pull works for both | done 2026-12-17 |
 | P5.6 | Run folders, `scripts/lab-capture.py`, smoke run s1 started (`6c30782`) and ended (`f8e90e7`) by commits; complete | done 2026-12-17 |
 | P5.7 | Traefik parser (kubectl prefix, text lines, host filter), `featurize traefik -run <id>`; s1 featurized: 611 rows, 0 dropped | done 2026-12-17 |
-| P5.8 | Runs: **A (a1) done** (started `48e97b6`, ended `e668e38`; complete, 8992 rows); B–G next session | in progress |
+| P5.8 | Runs: **A (a1) done** (started `48e97b6`, ended `e668e38`; complete, 8992 rows); B–G not done (D44) | closed 2026-12-17 |
+| P5.9 | Dataset card, P4+P5 documentation block, D44, L17 | done 2026-12-17; Concepts learned: Ivan |
 
 ## Running log
 
@@ -693,13 +806,7 @@ templates won't copy).
 - **For step 6:** hydra's `http-post-form` separates its fields with `:`, and a JSON body is full of colons
   (escape as `\:`); test against Juice Shop before run E.
 
-**Next session, in order** (updated 2026-12-17 after run A; steps 5-7 and run A are done):
-1. Claude: write the tool Jobs for runs B-F (sqlmap, nikto, ffuf, hydra, xss-replay), each with its rate cap, a
-   `timeout`, its own request count for the completeness check, and a dry run as Pods; Ivan reviews each.
-   Test hydra's JSON body (`\:` escaping) against Juice Shop first.
-2. Together: runs B-F (10-20 min each), then G (all tools staggered, 20 min). Cut order if short: G, xss-replay,
-   shorter B-F.
-3. Step 9: the dataset card in `docs/datasets.md`, the P4+P5 documentation block, Concepts learned (Ivan).
+**Next session** (written after run A): superseded the same day by D44, which closed P5 with the benign runs.
 
 
 **P5 step 5, first build** (2026-12-17, run on `e11f770`): build and smoke test **passed for both images** (every tool
