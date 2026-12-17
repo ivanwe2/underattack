@@ -699,3 +699,14 @@ templates won't copy).
 4. Claude: step 7, the Traefik parser and `featurize traefik --sources`.
 5. Together: runs A–G (about 2.5 h, mostly waiting), then the dataset card and the P4+P5 docs (Concepts learned).
 
+
+**P5 step 5, first build** (2026-12-17, run on `e11f770`): build and smoke test **passed for both images** (every tool
+starts as the non-root user, nikto's Perl modules load, trafficgen's `-h` works); both pushes failed after all
+layers were uploaded: `error from registry: denied`. Not a token problem: the same token uploaded every layer, and
+both packages now exist on ghcr.io with no tags. **Hypothesis** (field reports, e.g. Apolo151/tamper-proof-audit-trail
+PR #5, ProfessionalWiki/NeoWiki PR #1729): `ubuntu-latest` now runs Docker 29 with the containerd image store,
+where `docker build` attaches a provenance attestation, so the push uploads an OCI index (image + an
+`unknown/unknown` attestation entry) and ghcr.io refused that manifest. Fix: `--provenance=false --sbom=false`.
+The workflow now also prints the runner's Docker version and image store, and asks the registry for the pushed
+manifest's media type and digest, so the next run confirms or refutes the hypothesis. To be written up as a
+lesson once confirmed.
