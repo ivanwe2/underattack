@@ -6,7 +6,6 @@ resources:                       # only these files are deployed
   - service.yaml
   - ingress.yaml
   - networkpolicy.yaml
-  - runs/g1
   # The current run (D41). Starting a run is one commit: add its folder here and put its id in the patch below.
   # Ending it is one commit: remove the folder (prune deletes its Jobs); the patch keeps the last id.
 configMapGenerator:
