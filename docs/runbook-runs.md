@@ -76,8 +76,10 @@ The other tools follow the same template — only the command changes:
   it print the `+ N requests made in ...` count line). See `runs/c1/nikto.yaml` for the full Job.
   Note (L18): nikto's count is an upper bound — its unroutable probes (no Host header) never reach
   the Ingress and are never logged, so the capture checks nikto one-sided.
-  (the wrapper already adds `-nocheck`; it prints `+ N requests:` at the end).
 - **ffuf:** `timeout 540 ffuf -u "$TARGET/FUZZ" -H "Host: juice-shop.homelab.internal" -w /lists/common.txt -rate 20 -t 2 -mc all -o /tmp/ffuf.json -of json`.
+  Count the results with `grep -o '"input":' | wc -l`, **not** `"status":` — the JSON carries one
+  extra `"status"` key outside the results, so the status count overcounts by exactly 1 (measured
+  in d1: reported 4753 vs the 4752-entry wordlist, all captured).
 - **hydra / login brute force (run E):** hydra's `http-post-form` fights with Juice Shop's JSON body, so the
   reliable path is a curl loop — see the copy-paste block below. Easier to read and to review than hydra escaping.
 - **xss-replay (run F):** a shell loop over `/lists/XSS-Jhaddix.txt` — see the copy-paste block below.
