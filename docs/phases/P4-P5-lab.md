@@ -436,6 +436,7 @@ login SQLi), Traefik's path normalization, Juice Shop's 200s for unknown paths, 
 | P5.3 | Templates (`cmd/trafficgen/templates.json`), checked against Juice Shop | done 2026-12-16 |
 | P5.4 | `cmd/trafficgen` (Ivan, 6 pieces, 12 tests): flags, context, rate limiter, templates, placeholders, sending, the user loop; Traefik logged every request it sent | done 2026-12-16 |
 | P5.5 | Images built, smoke-tested and pushed by `lab-images.yml` (run on `2afdc78`); anonymous pull works for both | done 2026-12-17 |
+| P5.6 | Run folders, `scripts/lab-capture.py`, smoke run s1 started (`6c30782`) and ended (`f8e90e7`) by commits; complete | done 2026-12-17 |
 
 ## Running log
 
@@ -740,4 +741,23 @@ credentials, then the manifest, the config and a layer) works for both:
   run came back with 10 lines. With `--tail=-1` the check found 295 captured vs 295 reported (complete), and a
   control with half the time span found a gap (178, incomplete). The capture follows with an explicit `--tail=0`.
 - No `ttlSecondsAfterFinished` on run Jobs: with selfHeal, Argo CD would recreate a deleted Job and rerun it.
+
+**Smoke run s1** (2026-12-17; start commit `6c30782` pushed 17:07:56 UTC, end commit `f8e90e7`): **complete.**
+
+| Source | Pod IP | Ran (UTC) | Reported | Captured | Per Traefik pod | Job |
+|---|---|---|---|---|---|---|
+| trafficgen (10 users, `-rate 5`, 2 min) | `.232` | 17:09:42–17:11:42 | 593 | 593 | 181 / 412 | Succeeded, exit 0, 0 errors |
+| tools-check | `.233` | 17:09:50–17:11:20 | 18 | 18 | 11 / 7 | Succeeded, exit 0 (`timeout`'s 124 mapped to 0) |
+
+- **Users spread over both Traefik pods** (the open question from the piece 6 run): 10 users' keep-alive
+  connections split 181 / 412. The capture has to follow both pods, as it does.
+- Juice Shop restarted into a new pod with the annotation `s1` before the Jobs started (sync waves work), and had
+  0 restarts during the run; both Traefik pods were unchanged; 0 unmatched lines.
+- From the push to the first pod took 1 min 44 s (Argo CD's poll, then Juice Shop's restart and startup).
+- The rate cap binds: 593 requests in 120 s (4.9/s); at 5 requests per second for 10 users and 50-request app
+  loads, most users finished one journey in 2 minutes. Fine for 10-30-minute runs, where the window model needs
+  a steady benign rate, not many journeys.
+- `kubectl logs -f` exits with status 1 when the capture stops it with SIGTERM; the script now accepts that.
+- `versions.txt` in the run folder: sqlmap 1.10.12, nikto 2.6.1, ffuf 2.3.0, hydra 9.5-3, curl 8.14.1-2+deb13u7,
+  perl 5.40.1-6+deb13u1, python3 3.13.5-1, SecLists `057ec4c` with the three lists' checksums.
 

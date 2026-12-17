@@ -191,7 +191,9 @@ def main():
         finally:
             follow.terminate()
             err = follow.communicate(timeout=10)[1]
-    if follow.returncode not in (0, -15) or err.strip():
+    # We stop it with SIGTERM: kubectl then exits 1 (seen in run s1) or -15. Anything else, or any error text,
+    # may mean the stream broke during the run; the completeness check would then show the gap.
+    if follow.returncode not in (0, 1, -15) or err.strip():
         log(f"kubectl logs -f ended with {follow.returncode}: {err.strip()[:300]}")
     traefik_after = traefik_pods()
 
