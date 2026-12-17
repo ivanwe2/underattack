@@ -104,12 +104,12 @@ Counts marked "verify" come from papers or mirrors and must be re-counted after 
 
 | | |
 |---|---|
-| What | Traefik 3.7 JSON access logs from OWASP Juice Shop on the homelab k3s cluster, December 2026. Benign so far: traffic from `cmd/trafficgen`, virtual users replaying journeys recorded in a real browser session (D43), with hard benign search terms. The attack runs B–G follow the runbook in `docs/runbook-runs.md`; this card gets their results when they are done. |
-| Labels | By source pod (D10): `featurize traefik -run <id>` joins each request's `ClientHost` to `sources.csv` (pod IP, start, end; ±5 s). Every row of s1 and a1 is benign. Requests from no source would be dropped and counted; none were. |
-| Runs | **s1** (smoke, 2 min, 10 users, seed 1): 611 rows = trafficgen 593 + tools-check 18 (harmless version requests). **A / a1** (30 min, 10 users, 5 requests/s, seed 2): 8,992 rows. Both complete: captured = reported for every source. |
-| Size after dedupe | 9,603 rows, 544 distinct requests (method, path, query), **413 distinct feature vectors**. Run A: 83% 304s (cached static files), 223 POSTs. |
+| What | Traefik 3.7 JSON access logs from OWASP Juice Shop on the homelab k3s cluster, December 2026. Benign: traffic from `cmd/trafficgen`, virtual users replaying journeys recorded in a real browser session (D43), with hard benign search terms. Attacks: sqlmap, nikto, ffuf, a login brute-force curl loop (labelled `hydra`) and an XSS payload replay, each against the lab entry point only (D39), alone (runs B–F) and staggered together (run G). |
+| Labels | By source pod (D10): `featurize traefik -run <id>` joins each request's `ClientHost` to `sources.csv` (pod IP, start, end; ±5 s). Requests from no source would be dropped and counted; none were. |
+| Runs | **s1** (smoke, 2 min): 611 rows. **A / a1** (30 min, benign): 8,992. **B / b1**: trafficgen + sqlmap (BEUS), 4,583 = 4,491 + 92. **C / c1**: trafficgen + nikto, 4,824 = 4,493 + 331 (nikto's own count, 521, is an upper bound: 190 unroutable probes are never logged, L18). **D / d1**: trafficgen + ffuf, 9,244 = 4,492 + 4,752 (whole wordlist). **E / e1**: trafficgen + login loop, 4,641 = 4,491 + 150 (all 401). **F / f1**: trafficgen + xss-replay, 4,602 = 4,493 + 109. **G / g1**: trafficgen (20 min) + all five staggered, 11,426 = 5,992 + 5,434. All complete: captured = reported, except nikto's one-sided bound. |
+| Size | 48,923 rows: **38,055 benign, 10,868 attack** (ffuf 9,504, nikto 662, login 300, xss-replay 218, sqlmap 184); 6,968 distinct requests, **2,231 distinct feature vectors** across all runs. Benign runs are mostly cached static files (run A: 83% 304s). P6 dedupes before splitting, as for the public data. |
 | Hard benign cases | Searches with apostrophes (`q=O'Neil`, `q=kids'%20smoothie`), which make Juice Shop answer 500; percent-encoded spaces and `&`. |
-| Blind spots | POST bodies are not logged, so a body never reaches the features. Traefik normalizes `..` in paths before logging. One app only. |
+| Blind spots | POST bodies are not logged, so a body never reaches the features. Traefik normalizes `..` in paths before logging. Requests that match no Ingress router (nikto's Host-less probes) are not logged at all. One app only. |
 | Files | `data/lab/<run>/` (raw capture, `sources.csv`, `run.json`), `data/processed/lab-<run>.features.csv.gz`; gitignored. |
 | Publish? | Decide in P9. It contains no personal data (synthetic traffic). If published: the feature CSVs + sources files + generator configs. |
 

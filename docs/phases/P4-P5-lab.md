@@ -13,10 +13,9 @@ against it, labelled by source pod, recorded as the lab dataset.
 Outcome:
 - **P4:** Juice Shop runs in `attack-lab`, reachable only on the LAN and only through Traefik, and Traefik writes one
   JSON line per request to it.
-- **P5:** a Go benign traffic generator (Ivan's `cmd/trafficgen`) and a capture-and-label pipeline, both checked
-  end to end. Two complete benign runs: s1 and A, with 9,603 requests, 544 distinct requests and 413 distinct
-  feature vectors.
-- **Not done yet:** the attack runs B–G; the dataset has no attack rows until they are captured.
+- **P5:** a Go benign traffic generator (Ivan's `cmd/trafficgen`), a capture-and-label pipeline, and the six attack
+  runs, all checked end to end. Eight complete runs (s1, A, B–G): 48,923 requests — 38,055 benign and 10,868 attack
+  (sqlmap, nikto, ffuf, login brute force, xss-replay, alone and staggered), 2,231 distinct feature vectors.
 
 ## What was built
 
@@ -58,8 +57,8 @@ Outcome:
 - D41: Argo CD starts and ends runs; a read-only script captures them.
 - D42: the lab images are public on ghcr.io, referenced by digest.
 - D43: benign traffic replays templates recorded from a real browser session.
-- (D44 was drafted on 2026-12-17 to close P5 with the benign runs only; it was set aside the same day when the
-  attack runs B–G were taken up again — see the runbook, `docs/runbook-runs.md`.)
+- D44: the attack runs B–G were executed with four measured deviations (sqlmap BEUS, nikto hostAliases and
+  `-Display V`, the one-sided nikto check, ffuf's `"input"` count); see the runbook and `runs/b1`…`runs/g1`.
 
 ## Results
 
@@ -69,15 +68,24 @@ Outcome:
 | s1 (smoke) | 2 min | tools-check (version requests) | 18 / 18 | 18 | |
 | s1 total | | | | 611 | 95 |
 | A (a1) | 30 min | trafficgen, 10 users, seed 2 | 8,992 / 8,992 | 8,992 | 391 |
-| **Both** | | | | **9,603** | **413** |
+| B (b1) | 15 min | trafficgen + sqlmap (BEUS) | 4,491 / 4,491 + 92 / 92 | 4,583 | 338 |
+| C (c1) | 15 min | trafficgen + nikto | 4,493 / 4,493 + 331 / (521, upper bound, L18) | 4,824 | 449 |
+| D (d1) | 15 min | trafficgen + ffuf | 4,492 / 4,492 + 4,752 / 4,752 | 9,244 | 835 |
+| E (e1) | 15 min | trafficgen + login loop (source `hydra`) | 4,491 / 4,491 + 150 / 150 | 4,641 | 245 |
+| F (f1) | 15 min | trafficgen + xss-replay | 4,493 / 4,493 + 109 / 109 | 4,602 | 352 |
+| G (g1) | 20 min | trafficgen + all five staggered | every source ok (5,992 + 92 + 331/(521) + 4,752 + 150 + 109) | 11,426 | 1,236 |
+| **All** | | | | **48,923** (38,055 benign, 10,868 attack) | **2,231** |
 
-- Both runs are complete: every request the sources reported is in the capture, nothing else hit Juice Shop, and
-  neither Traefik pod restarted. All rows are labelled benign, and 0 were dropped.
+- Every run is complete: every routable request the sources reported is in the capture, nothing else hit Juice
+  Shop, and neither Traefik pod restarted. 0 rows dropped for a missing source.
+- Attack rows by tool across all runs: ffuf 9,504, nikto 662, login 300, xss-replay 218, sqlmap 184.
+- Run C's gap is not log loss (L18): nikto counts probes with no Host header that Traefik cannot route; they are
+  never logged and never reach Juice Shop. The check is one-sided for nikto.
 - Benign traffic is mostly cached static files. In run A, 83% of responses were 304s, and 8,769 of the 8,992
   requests were GETs. The rate cap held exactly (300 requests in every full minute).
 - Hard benign cases are in the data: searches with apostrophes (`q=O'Neil`, `q=kids'%20smoothie`), which make
   Juice Shop answer 500.
-- After dedupe the data is small: 413 distinct feature vectors, most of them from a few journeys. P6 has to dedupe
+- After dedupe the data is small: 2,231 distinct feature vectors, most of them from a few journeys. P6 has to dedupe
   before it splits, as for the public data.
 - Details per run: the running log (2026-12-17).
 
@@ -88,8 +96,13 @@ Outcome:
   chart's schema.
 - **L16 (P5):** both image pushes to ghcr.io were refused after every layer had been uploaded. The likely cause is
   the provenance attestation that Docker 29 adds; building with `--provenance=false --sbom=false` fixed it.
-- **L17 (P5, new):** `kubectl logs -l` returns only the last 10 lines per pod by default, so a first completeness
+- **L17 (P5):** `kubectl logs -l` returns only the last 10 lines per pod by default, so a first completeness
   check came back far short. Fixed with an explicit `--tail`.
+- **L18 (P5):** run c1 first came back INCOMPLETE (nikto reported 521, Traefik logged 331). A raw wire capture
+  showed nikto sends bare probes with no Host header (`TRACE /`, `TRACK /`) that Traefik cannot match to the
+  Ingress router: default 404, no access log, Juice Shop never sees them. The gap is one-sided; the check now
+  allows it for nikto. Also found on the way: sqlmap's time-based heavy queries OOM-kill Juice Shop (hence BEUS,
+  D44), and ffuf's JSON has one extra `"status"` key outside the results.
 - Found in time, no incident: Pod Security is checked on Pods, not Jobs. A Job that breaks the profile is accepted,
   and only its pods are refused later, so each run's pod template gets a dry run as a Pod.
 - Smaller fixes, in the running log: product ids in the templates that Juice Shop doesn't have (404s), and the
@@ -119,13 +132,15 @@ Outcome:
 
 ## Handoff
 
-- **Lab data:** `data/processed/lab-s1.features.csv.gz` (611 rows) and `lab-a1.features.csv.gz` (8,992 rows), all
-  benign. Same 37 features and `features.json` as the public data. Meta columns: `label`, `attack_type`, `source`
-  (`lab-<run>-<source>`), `has_body`, `time`, `method`, `path`, `query`; none of them are features.
-- **Raw captures:** `data/lab/s1/` and `data/lab/a1/` (gitignored), with `run.json` and `sources.csv`.
-- **More runs** (benign or with a tool) need one new folder like `runs/a1` or `runs/s1` and a new run id; capture
-  with `scripts/lab-capture.py`, then featurize with `featurize traefik -run <id>`. The attack runs B–G follow
-  `docs/runbook-runs.md`.
+- **Lab data:** `data/processed/lab-<run>.features.csv.gz` for s1, a1, b1–g1: 48,923 rows, 38,055 benign and
+  10,868 attack. Same 37 features and `features.json` as the public data. Meta columns: `label`, `attack_type`
+  (the tool's source name), `source` (`lab-<run>-<source>`), `has_body`, `time`, `method`, `path`, `query`; none
+  of them are features.
+- **Raw captures:** `data/lab/<run>/` (gitignored), with `run.json` and `sources.csv`.
+- **More runs** (benign or with a tool) need one new folder like `runs/a1` and a new run id; capture
+  with `scripts/lab-capture.py`, then featurize with `featurize traefik -run <id>`. The run protocol is
+  `docs/runbook-runs.md` (updated with the D44 deviations); the four measured quirks (nikto's unroutable probes,
+  ffuf's extra `"status"` key, sqlmap's OOM heavy queries, nikto's `-Display V`) are documented there.
 - The models from P3 are in `models/lab-forest-v1` and `models/lab-fastai-v1`, with the same `features.json`.
 
 ## P4 plan (2026-12-15)
@@ -551,8 +566,8 @@ login SQLi), Traefik's path normalization, Juice Shop's 200s for unknown paths, 
 | P5.5 | Images built, smoke-tested and pushed by `lab-images.yml` (run on `2afdc78`); anonymous pull works for both | done 2026-12-17 |
 | P5.6 | Run folders, `scripts/lab-capture.py`, smoke run s1 started (`6c30782`) and ended (`f8e90e7`) by commits; complete | done 2026-12-17 |
 | P5.7 | Traefik parser (kubectl prefix, text lines, host filter), `featurize traefik -run <id>`; s1 featurized: 611 rows, 0 dropped | done 2026-12-17 |
-| P5.8 | Runs: **A (a1) done** (started `48e97b6`, ended `e668e38`; complete, 8992 rows); B–G next, per `docs/runbook-runs.md` | in progress |
-| P5.9 | Dataset card, P4+P5 documentation block, L17 | drafted 2026-12-17; updated when B–G are done; Concepts learned: Ivan |
+| P5.8 | Runs: A (a1), **B–G all done 2026-12-17** (b1 `49e4377`/`9a5c4ff`, c1 `8fb8e06`/`99ea28d`, d1 `28fd37c`/`778fb47`, e1 `e1f9894`/`d832003`, f1 `fb96c44`/`c5ac3da`, g1 `4156906`/`d37fb85`); all complete, featurized | done |
+| P5.9 | Dataset card, P4+P5 documentation block, L17, L18, D44 | done except Concepts learned: Ivan |
 
 ## Running log
 
@@ -924,3 +939,49 @@ completeness check needs each tool's own request count.
   benign on purpose: the source decides the label, not the response (D10). An apostrophe in a benign query is
   exactly the kind of request the classifier has to get right.
 
+### 2026-12-17 (evening): attack runs B–G
+
+Protocol: `docs/runbook-runs.md` — one folder per run, started and ended by commits (D41), capture before the
+start commit, featurize after the end commit. Every run folder passes a server dry run and a Pod Security check
+as a Pod before it starts. Four deviations from the runbook were measured in throwaway pods first (D44); the
+runbook was updated to match.
+
+**Pre-tests (throwaway pods, `run: pretest`):** the login endpoint answers 401 (run E works); sqlmap logs each
+request as `HTTP request [#N]:`; ffuf's JSON count method; nikto could not connect at all — its `port_check`
+connects to the vhost name, and `juice-shop.homelab.internal` only resolves through Ivan's hosts file. Fixed
+with `hostAliases` (name → traefik-lab's ClusterIP) and `-h` with that name; its count line
+(`+ N requests made in ...`) only prints with `-Display V`.
+
+**Run B (b1), sqlmap** (started `49e4377`, ended `9a5c4ff`): first with the runbook's `--technique=BEUST` —
+Juice Shop was **OOMKilled ~60 s in, twice** (sqlmap's time-based "heavy query" payloads for SQLite bloat its
+in-process memory past the 512 MiB limit; the spike is reproducible). `--technique=BEUS` ran clean (memory flat
+at ~168 MiB), so B and G use it. sqlmap found `q` injectable (boolean-based blind, SQLite) and finished naturally
+in ~100 s: reported 92, captured 92. Featurized: 4,583 rows, 92 attack.
+
+**Run C (c1), nikto** (started `8fb8e06`, ended `99ea28d`): first capture said INCOMPLETE — nikto reported 521,
+Traefik logged 331. Diagnosed, not lost (L18): the capture matched exactly against a fresh read of both pods;
+the logged set had **zero 404s** while Juice Shop answers 200 for unknown paths; a raw wire capture (a perl
+listener in a throwaway pod dumping nikto's bytes) showed bare `TRACE /` and `TRACK /` request lines with **no
+Host header** — Traefik cannot match those to the router, answers with its default 404 (no access log) and
+Juice Shop never sees them. The gap is one-sided and by design; the completeness check now allows it for nikto.
+Data kept: 331 routable nikto requests captured. Featurized: 4,824 rows, 331 attack.
+
+**Run D (d1), ffuf** (started `28fd37c`, ended `778fb47`): reported 4,753 vs captured 4,752 — the wordlist has
+4,752 entries and all were captured; ffuf's JSON carries one extra `"status"` key outside the results (the same
+artifact as the pre-test's 1500 vs 1499). Counting `"input":` instead is exact (fixed for g1, runbook updated).
+Featurized: 9,244 rows, 4,752 attack.
+
+**Run E (e1), login brute force** (started `e1f9894`, ended `d832003`): the curl loop (3 users × 50 passwords,
+`source: hydra`), 1 second apart. 150/150 captured, all 401 as expected. Featurized: 4,641 rows, 150 attack.
+
+**Run F (f1), xss-replay** (started `fb96c44`, ended `c5ac3da`): the XSS-Jhaddix wordlist into `?q=`, one
+payload per second. 109/109 captured. Featurized: 4,602 rows, 109 attack.
+
+**Run G (g1), all five staggered** (started `4156906`, ended `d37fb85`): sqlmap +0 s, nikto +3 min, ffuf +6 min,
+login +9 min, xss-replay +12 min, around a 20-minute trafficgen; each tool its own Job with its own source label
+and count line. Every source ok on the first check (including nikto's one-sided bound), showing the fixes hold
+under concurrent load. Featurized: 11,426 rows, 5,434 attack.
+
+**Lab dataset after all runs:** 48,923 rows (38,055 benign, 10,868 attack), 6,968 distinct requests, 2,231
+distinct feature vectors. Juice Shop stayed up through every run (the one OOM was found in a pre-test and led to
+BEUS). No run needed a rerun.
