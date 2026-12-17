@@ -248,7 +248,7 @@ What makes the dataset worth something:
 | Policy controller | Blocked connections are refused at once (P4) | A misdirected tool fails fast |
 | Tool versions | upstream: sqlmap 1.10.12, ffuf 2.3.0, hydra 9.9, nikto 2.6.1. Debian trixie: sqlmap 1.9.6, ffuf 2.1.0, hydra 9.5, nikto 2.1.5 (2012) | Pin upstream releases (7.2); hydra from Debian unless 9.9 is needed |
 | Go | 1.27.5 (current, and in `go.mod`) | Builder image `golang:1.27.5`, final image distroless static, both pinned by digest |
-| GitHub registry | A package linked to the repo inherits its access, **not its visibility**: the first push is private | Ivan makes each image public once (7.4); checked with a pull that sends no credentials |
+| GitHub registry | A package linked to the repo inherits its access, **not its visibility**: the first push is private | Ivan makes each image public once (7.4); checked with a pull that sends no credentials **Observed 2026-12-17: both came out public on their first push from this public repo's workflow (anonymous pull works), so no visibility change was needed; GitHub's docs disagree with each other on this.** |
 | Traefik log rotation | kubelet rotates container logs (10 MiB per file by default); `kubectl logs` without `-f` reads only the current file | Capture with `kubectl logs -f` for the whole run, then check completeness (assumption to test: `-f` keeps following across a rotation) |
 | Node capacity | Juice Shop 91 MiB at rest; nodes at 48–75% memory; 2 vCPU each | Tool rates are capped (4.4); memory measured under load in the first runs |
 
@@ -435,7 +435,7 @@ login SQLi), Traefik's path normalization, Juice Shop's 200s for unknown paths, 
 | P5.2 | Browser session recorded (D43) | done 2026-12-16; templates are made with the generator's design (step 4) |
 | P5.3 | Templates (`cmd/trafficgen/templates.json`), checked against Juice Shop | done 2026-12-16 |
 | P5.4 | `cmd/trafficgen` (Ivan, 6 pieces, 12 tests): flags, context, rate limiter, templates, placeholders, sending, the user loop; Traefik logged every request it sent | done 2026-12-16 |
-| P5.5 | Images and workflow: files written and checked locally (2026-12-17); first build, visibility and anonymous pull pending | in progress |
+| P5.5 | Images built, smoke-tested and pushed by `lab-images.yml` (run on `2afdc78`); anonymous pull works for both | done 2026-12-17 |
 
 ## Running log
 
@@ -710,3 +710,20 @@ where `docker build` attaches a provenance attestation, so the push uploads an O
 The workflow now also prints the runner's Docker version and image store, and asks the registry for the pushed
 manifest's media type and digest, so the next run confirms or refutes the hypothesis. To be written up as a
 lesson once confirmed.
+
+**P5 step 5, done** (run on `2afdc78`, 2026-12-17): both images pushed; an anonymous pull (token without
+credentials, then the manifest, the config and a layer) works for both:
+
+| Image | Digest | Compressed | User |
+|---|---|---|---|
+| `ghcr.io/ivanwe2/underattack-trafficgen` | `sha256:29516f5ae536d7ad89b1695ae56243f631fa2da64a2388ac291f125cef89e24c` | 3.9 MB | 65532:65532 |
+| `ghcr.io/ivanwe2/underattack-attack-tools` | `sha256:de3fa26f4edf25f6d88d5e22f1f0dfc572aee22a3c4096c86458e1c08e014b0a` | 154.6 MB | 10001:10001, `HOME=/tmp` |
+
+- Both are single Docker v2 image manifests, with no index, labelled with the commit and this repo as source.
+- **The fix worked, with a caveat:** the flags and the packages' existence both changed between the two runs (the
+  failed run's layer uploads had created the packages). The runner's "Docker on this runner" line would show
+  whether the containerd image store was in use; the log needs a login to read.
+- **Both packages came out public by themselves:** no visibility change was needed, against the earlier note
+  (GitHub's main packages docs say a new package starts private; the Codespaces docs say it inherits a public
+  repo's visibility; we observed the latter).
+
