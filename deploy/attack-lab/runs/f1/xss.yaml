@@ -1,0 +1,73 @@
+# Run F (f1): XSS payload replay into the search query (P5 run protocol, docs/runbook-runs.md).
+# Copied from runs/s1/tools-check.yaml: same security context, image, timeout wrapper.
+# One payload per line from the bundled XSS-Jhaddix wordlist, URL-encoded by curl's
+# --data-urlencode with -G (becomes ?q=<encoded>). One "status NNN" line per payload,
+# which the capture counts.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: xss-f1
+  labels:
+    run: f1
+    source: xss-replay
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        run: f1
+        source: xss-replay
+        role: traffic-source
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001               # the image's tools user
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: xss
+          image: ghcr.io/ivanwe2/underattack-attack-tools:2afdc781b21d206e99aa2c21848c9af2eab67a50@sha256:de3fa26f4edf25f6d88d5e22f1f0dfc572aee22a3c4096c86458e1c08e014b0a
+          env:
+            - name: TARGET
+              value: http://traefik-lab.kube-system.svc.cluster.local:8100
+          command: [sh, -c]
+          args:
+            - |
+              H="Host: juice-shop.homelab.internal"
+              timeout 540 sh -c '
+                while read -r payload; do
+                  [ -z "$payload" ] && continue
+                  code=$(curl -s -o /dev/null -w "%{http_code}" -G -H "'"$H"'" \
+                    --data-urlencode "q=$payload" \
+                    "$TARGET/rest/products/search")
+                  echo "status $code"
+                  sleep 1
+                done < /lists/XSS-Jhaddix.txt'
+              s=$?
+              [ "$s" -eq 124 ] && s=0   # stopped at the run length: a normal end
+              exit "$s"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
