@@ -6,6 +6,9 @@ resources:                       # only these files are deployed
   - service.yaml
   - ingress.yaml
   - networkpolicy.yaml
+  # The current run (D41). Starting a run is one commit: add its folder here and put its id in the patch below.
+  # Ending it is one commit: remove the folder (prune deletes its Jobs); the patch keeps the last id.
+  - runs/s1
 configMapGenerator:
   - name: juice-shop-config      # becomes juice-shop-config-<hash>; the Deployment's reference is rewritten to it
     files:
@@ -13,3 +16,19 @@ configMapGenerator:
     options:
       labels:
         app.kubernetes.io/name: juice-shop
+patches:
+  # The run id on Juice Shop's pod template: a new id changes the template, so the sync restarts Juice Shop
+  # (Recreate) with a fresh database before the run's Jobs start (they are in sync wave 1).
+  - target:
+      kind: Deployment
+      name: juice-shop
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: juice-shop
+      spec:
+        template:
+          metadata:
+            annotations:
+              underattack.dev/run: s1
