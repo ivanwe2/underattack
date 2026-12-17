@@ -34,7 +34,7 @@ Details: [`docs/plan.md`](docs/plan.md), decisions: [`docs/decisions.md`](docs/d
 | P2 | Go featurizer and dataset parsers | done |
 | P3 | Train and evaluate on public data | done |
 | P4 | Lab target on k3s (Juice Shop, JSON access logs) | done |
-| P5 | Go traffic generator and attack jobs, lab dataset | planning |
+| P5 | Go traffic generator and attack jobs, lab dataset | done |
 | P6 | Evaluate on lab data, retrain | not started |
 | P7 | Model service | not started |
 | P8 | Go tailer, windows, Prometheus, Grafana | not started |

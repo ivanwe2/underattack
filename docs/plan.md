@@ -90,7 +90,7 @@ Total: about 14 sessions.
 | P2 | Go featurizer + dataset parsers | 2.25 | Must | ☑ | 2 (13–14 Dec) |
 | P3 | Train and evaluate on public data | 2.5 (was 1.75; D22, D28) | Must | ☑ | 3 (14–15 Dec) |
 | P4 | Lab target on k3s (Juice Shop, Traefik JSON logs) | 0.75 | Must | ☑ | 1 (15–16 Dec) |
-| P5 | Go traffic generator + attack Jobs → lab dataset | 2.25 | Must | ☐ | |
+| P5 | Go traffic generator + attack Jobs → lab dataset | 2.25 | Must | ☑ | 2.5 (16–17 Dec) |
 | P6 | Evaluate on lab data, retrain | 1.25 | Must | ☐ | |
 | P7 | Model service | 0.5 | Should (cut 2) | ☐ | |
 | P8 | Go tailer, windows, Prometheus, Grafana | 2.25 | Should (cuts 1, 3) | ☐ | |
