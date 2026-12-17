@@ -1,0 +1,52 @@
+# Benign traffic for run g1 (D43). Labels: run and source tell the capture which requests are whose (D10: Traefik
+# logs the pod's IP); role: traffic-source is what the NetworkPolicy lets reach Traefik's lab entry point (D39).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: trafficgen-g1                  # a Job can't be changed once created: a rerun is a new run id
+  labels:
+    run: g1
+    source: trafficgen
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"  # created only once Juice Shop (wave 0) is healthy again
+spec:
+  backoffLimit: 0                      # never retried: a retry would send the run's traffic twice
+  activeDeadlineSeconds: 1500           # a hard stop in case the program doesn't end by itself
+  # No ttlSecondsAfterFinished: with selfHeal, Argo CD would recreate a deleted Job and rerun it.
+  template:
+    metadata:
+      labels:
+        run: g1
+        source: trafficgen
+        role: traffic-source
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532               # distroless nonroot, numeric for the restricted profile
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: trafficgen
+          image: ghcr.io/ivanwe2/underattack-trafficgen:2afdc781b21d206e99aa2c21848c9af2eab67a50@sha256:29516f5ae536d7ad89b1695ae56243f631fa2da64a2388ac291f125cef89e24c
+          args:
+            - -target=http://traefik-lab.kube-system.svc.cluster.local:8100
+            - -users=10
+            - -rate=5
+            - -think=3s
+            - -duration=20m
+            - -seed=8
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true   # it writes nothing
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
