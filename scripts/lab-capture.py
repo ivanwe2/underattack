@@ -99,14 +99,30 @@ def source_rows(pods):
 
 
 def reported_requests(source, text):
-    """How many requests a source says it sent, from its own log; None if it doesn't say."""
+    """How many requests a source says it sent, from its own log; None if it doesn't say.
+
+    Three conventions, in this order (runs B-G, docs/runbook-runs.md):
+    1. a line `reported N`, echoed by Jobs that count their own traffic (sqlmap counts its -t file,
+       ffuf counts its JSON results);
+    2. nikto's own summary line `+ N requests made in ... seconds`, which nikto prints only with
+       `-Display V` and prefixes with a timestamp;
+    3. one `status NNN` line per request, as tools-check and the curl loops print (000 = no answer,
+       never reached Traefik, so it doesn't count).
+    """
     if source == "trafficgen":
         for line in reversed(text.splitlines()):
             if '"msg":"finished"' in line:
                 return json.loads(line)["requests"]
         return None
-    if source == "tools-check":
-        return sum(1 for m in re.finditer(r"^status (\d{3})$", text, re.M) if m.group(1) != "000")
+    m = re.search(r"^reported (\d+)$", text, re.M)
+    if m:
+        return int(m.group(1))
+    m = re.search(r"\+ (\d+) requests made in", text)
+    if m:
+        return int(m.group(1))
+    n = sum(1 for x in re.finditer(r"^status (\d{3})$", text, re.M) if x.group(1) != "000")
+    if n or source == "tools-check":
+        return n
     return None
 
 
