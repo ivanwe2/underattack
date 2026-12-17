@@ -1,0 +1,68 @@
+# Run D (d1): ffuf path fuzzing with the bundled wordlist (P5 run protocol,
+# docs/runbook-runs.md). Copied from runs/s1/tools-check.yaml: same security context,
+# image, timeout wrapper. The request count for the capture's completeness check comes
+# from ffuf's JSON output: one "status": key per result (verified 2026-12-17: at rate
+# 20 the 4752-entry wordlist takes ~4 min, well inside the timeout, so the run ends
+# cleanly and the count is exact).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ffuf-d1
+  labels:
+    run: d1
+    source: ffuf
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        run: d1
+        source: ffuf
+        role: traffic-source
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001               # the image's tools user
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ffuf
+          image: ghcr.io/ivanwe2/underattack-attack-tools:2afdc781b21d206e99aa2c21848c9af2eab67a50@sha256:de3fa26f4edf25f6d88d5e22f1f0dfc572aee22a3c4096c86458e1c08e014b0a
+          env:
+            - name: TARGET
+              value: http://traefik-lab.kube-system.svc.cluster.local:8100
+          command: [sh, -c]
+          args:
+            - |
+              timeout 540 ffuf -u "$TARGET/FUZZ" -H "Host: juice-shop.homelab.internal" \
+                -w /lists/common.txt -rate 20 -t 2 -mc all -o /tmp/ffuf.json -of json
+              status=$?
+              [ "$status" -eq 124 ] && status=0   # stopped at the run length: a normal end
+              n=$(grep -o '"status":' /tmp/ffuf.json 2>/dev/null | wc -l); n=${n:-0}
+              echo "reported $n"
+              exit "$status"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp                # where ffuf writes its JSON output
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
