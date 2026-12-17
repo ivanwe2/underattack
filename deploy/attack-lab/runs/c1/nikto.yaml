@@ -1,0 +1,75 @@
+# Run C (c1): nikto over the whole app (P5 run protocol, docs/runbook-runs.md).
+# Copied from runs/s1/tools-check.yaml: same security context, image, timeout wrapper.
+# Two fixes over the runbook, both measured on 2026-12-17 in throwaway pods:
+# - nikto connects to the -vhost name (port_check sets hostname = vhost || -h), and
+#   juice-shop.homelab.internal doesn't resolve in-cluster, so the runbook's call
+#   failed with "Unable to connect". Fix: hostAliases map the name to traefik-lab's
+#   ClusterIP (verified 2026-12-17; re-check with `kubectl get svc -n kube-system traefik-lab`
+#   before starting the run) and nikto gets -h with that name, no -vhost.
+# - The count line "+ N requests made in ... seconds" is only printed with -Display V.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: nikto-c1
+  labels:
+    run: c1
+    source: nikto
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 660
+  template:
+    metadata:
+      labels:
+        run: c1
+        source: nikto
+        role: traffic-source
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # traefik-lab's ClusterIP as of 2026-12-17. If the Service is ever recreated, update this.
+      hostAliases:
+        - ip: "10.43.37.117"
+          hostnames:
+            - "juice-shop.homelab.internal"
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001               # the image's tools user
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: nikto
+          image: ghcr.io/ivanwe2/underattack-attack-tools:2afdc781b21d206e99aa2c21848c9af2eab67a50@sha256:de3fa26f4edf25f6d88d5e22f1f0dfc572aee22a3c4096c86458e1c08e014b0a
+          command: [sh, -c]
+          args:
+            - |
+              # precheck: the alias must reach Juice Shop through Traefik's lab entry point
+              code=$(curl -s -o /dev/null -w "%{http_code}" \
+                "http://juice-shop.homelab.internal:8100/rest/admin/application-version")
+              [ "$code" = "200" ] || { echo "precheck failed: status $code"; exit 1; }
+              timeout 600 nikto -h juice-shop.homelab.internal -p 8100 -Display V \
+                -Pause 1 -maxtime 540
+              status=$?
+              [ "$status" -eq 124 ] && status=0   # stopped at the run length: a normal end
+              exit "$status"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

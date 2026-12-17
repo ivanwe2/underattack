@@ -1,0 +1,7 @@
+# Run C (c1): benign traffic + nikto over the whole app (P5 run protocol,
+# docs/runbook-runs.md). Started and ended by commits to ../../kustomization.yaml (D41).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - trafficgen.yaml
+  - nikto.yaml
