@@ -19,3 +19,18 @@ The lab target: OWASP Juice Shop in namespace `attack-lab` (D9, D35–D37, plan 
 | `service.yaml` | ClusterIP on port 3000 |
 | `ingress.yaml` | `juice-shop.homelab.internal`, homelab-CA certificate, access logs on for this router |
 | `networkpolicy.yaml` | default deny; Juice Shop only from Traefik; traffic sources only to Traefik and DNS |
+
+## Runs (P5, D41)
+
+A run is a folder of Jobs, `runs/<id>/`, named with the run id and labelled `run: <id>`, `source: <tool>` and
+`role: traffic-source` (the label the NetworkPolicy lets reach Traefik's lab entry point, and nothing else).
+
+1. **Capture first**, from ml-lab at the repo root: `python3 scripts/lab-capture.py <id>` (read-only; it waits).
+2. **Start:** one commit adding `runs/<id>` to `kustomization.yaml` and the id to its Juice Shop patch. Argo CD's sync
+   restarts Juice Shop with a fresh database (wave 0), then creates the Jobs (wave 1). Refresh in Argo CD's UI
+   starts it at once instead of within ~3 minutes.
+3. The Jobs stop by themselves; the capture writes `data/lab/<id>/` and its completeness check.
+4. **End:** one commit removing `runs/<id>` from `kustomization.yaml`; prune deletes the Jobs.
+
+A Job can't be changed once created: a rerun is a new id. Jobs have no `ttlSecondsAfterFinished`, because with
+selfHeal Argo CD would recreate a deleted Job and run it again.

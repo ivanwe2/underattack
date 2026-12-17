@@ -1,0 +1,70 @@
+# Run s1's check of the attack-tools image (D40): it starts as a tool Job would, under the restricted profile and
+# the traffic-source NetworkPolicy, prints /versions.txt for the capture, then sends a harmless version request
+# every 5 s. No tool runs. The loop is ended by `timeout`, as the tools will be in runs B-G, and exit status 124
+# (stopped by timeout) becomes 0, so the Job counts as Complete.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: tools-check-s1
+  labels:
+    run: s1
+    source: tools-check
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        run: s1
+        source: tools-check
+        role: traffic-source
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001               # the image's tools user
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: tools-check
+          image: ghcr.io/ivanwe2/underattack-attack-tools:2afdc781b21d206e99aa2c21848c9af2eab67a50@sha256:de3fa26f4edf25f6d88d5e22f1f0dfc572aee22a3c4096c86458e1c08e014b0a
+          env:
+            - name: TARGET
+              value: http://traefik-lab.kube-system.svc.cluster.local:8100
+          command: [sh, -c]
+          args:
+            - |
+              echo "--- versions ---"; cat /versions.txt; echo "--- end versions ---"
+              timeout 90 sh -c '
+                while :; do
+                  code=$(curl -s -o /dev/null -w "%{http_code}" -H "Host: juice-shop.homelab.internal" \
+                    "$TARGET/rest/admin/application-version")
+                  echo "status $code"
+                  sleep 5
+                done'
+              status=$?
+              [ "$status" -eq 124 ] && status=0   # stopped at the run length: a normal end
+              exit "$status"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp                # HOME: where sqlmap and ffuf keep their state
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

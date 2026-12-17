@@ -1,0 +1,8 @@
+# Run s1, the smoke run (P5 step 6): the mechanics of a run with benign traffic only. trafficgen sends 10 users'
+# journeys for 2 minutes; tools-check starts the attack-tools image, prints its versions and sends a few version
+# requests, without running any tool. Started and ended by commits to ../../kustomization.yaml (D41).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - trafficgen.yaml
+  - tools-check.yaml

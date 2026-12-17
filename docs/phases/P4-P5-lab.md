@@ -727,3 +727,17 @@ credentials, then the manifest, the config and a layer) works for both:
   (GitHub's main packages docs say a new package starts private; the Codespaces docs say it inherits a public
   repo's visibility; we observed the latter).
 
+**P5 step 6, run folders and capture** (2026-12-17):
+- `deploy/attack-lab/runs/s1/`, the smoke run: `trafficgen-s1` (10 users, `-rate 5`, 2 min, seed 1) and
+  `tools-check-s1` (the attack-tools image prints `/versions.txt`, then a harmless version request every 5 s for
+  90 s, ended by `timeout` with 124 mapped to 0). Benign only; it tests the mechanics: sync waves, Juice Shop's
+  restart, the restricted profile, the network path, the capture and the pod split.
+- `scripts/lab-capture.py` (Python instead of the planned `.sh`: it parses JSON throughout).
+- **Pod Security is checked on Pods, not Jobs:** a Job that breaks the restricted profile is accepted, and only its
+  pods are refused later (FailedCreate). So each run's pod templates are dry-run as Pods (`kubectl create
+  --dry-run=server`); a control pod with `runAsUser: 0` and privilege escalation was refused, the run's pods pass.
+- **`kubectl logs -l` shows only the last 10 lines per pod** unless `--tail` is given: a test fetch of last night's
+  run came back with 10 lines. With `--tail=-1` the check found 295 captured vs 295 reported (complete), and a
+  control with half the time span found a gap (178, incomplete). The capture follows with an explicit `--tail=0`.
+- No `ttlSecondsAfterFinished` on run Jobs: with selfHeal, Argo CD would recreate a deleted Job and rerun it.
+
