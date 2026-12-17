@@ -1,8 +1,8 @@
 # P4 + P5: the lab (Juice Shop on k3s, then the lab dataset)
 
-**Status: P4 done** (15–16 Dec, 1 session); **P5 closed on 2026-12-17 with the benign runs only** (16–17 Dec,
-2 sessions; runs B–G not done, D44). One note for both phases, as in `docs/plan.md`: they produce the lab dataset
-together.
+**Status: P4 done** (15–16 Dec, 1 session); **P5 in progress** (16–17 Dec: the benign runs s1 and A are done and
+complete; the attack runs B–G are next, following `docs/runbook-runs.md`). One note for both phases, as in
+`docs/plan.md`: they produce the lab dataset together.
 
 ## Goal and outcome
 
@@ -16,7 +16,7 @@ Outcome:
 - **P5:** a Go benign traffic generator (Ivan's `cmd/trafficgen`) and a capture-and-label pipeline, both checked
   end to end. Two complete benign runs: s1 and A, with 9,603 requests, 544 distinct requests and 413 distinct
   feature vectors.
-- **Not done:** the attack runs B–G (D44). The lab dataset has no attack rows.
+- **Not done yet:** the attack runs B–G; the dataset has no attack rows until they are captured.
 
 ## What was built
 
@@ -58,7 +58,8 @@ Outcome:
 - D41: Argo CD starts and ends runs; a read-only script captures them.
 - D42: the lab images are public on ghcr.io, referenced by digest.
 - D43: benign traffic replays templates recorded from a real browser session.
-- **D44 (new): P5 closes with the benign runs only;** runs B–G were not done.
+- (D44 was drafted on 2026-12-17 to close P5 with the benign runs only; it was set aside the same day when the
+  attack runs B–G were taken up again — see the runbook, `docs/runbook-runs.md`.)
 
 ## Results
 
@@ -122,9 +123,9 @@ Outcome:
   benign. Same 37 features and `features.json` as the public data. Meta columns: `label`, `attack_type`, `source`
   (`lab-<run>-<source>`), `has_body`, `time`, `method`, `path`, `query`; none of them are features.
 - **Raw captures:** `data/lab/s1/` and `data/lab/a1/` (gitignored), with `run.json` and `sources.csv`.
-- **More benign runs** need one new folder like `runs/a1` and a new run id; capture with `scripts/lab-capture.py`,
-  then featurize with `featurize traefik -run <id>`.
-- **P6 and P8 were planned around lab attack runs** (D44). Both need a new scope before they start.
+- **More runs** (benign or with a tool) need one new folder like `runs/a1` or `runs/s1` and a new run id; capture
+  with `scripts/lab-capture.py`, then featurize with `featurize traefik -run <id>`. The attack runs B–G follow
+  `docs/runbook-runs.md`.
 - The models from P3 are in `models/lab-forest-v1` and `models/lab-fastai-v1`, with the same `features.json`.
 
 ## P4 plan (2026-12-15)
@@ -550,8 +551,8 @@ login SQLi), Traefik's path normalization, Juice Shop's 200s for unknown paths, 
 | P5.5 | Images built, smoke-tested and pushed by `lab-images.yml` (run on `2afdc78`); anonymous pull works for both | done 2026-12-17 |
 | P5.6 | Run folders, `scripts/lab-capture.py`, smoke run s1 started (`6c30782`) and ended (`f8e90e7`) by commits; complete | done 2026-12-17 |
 | P5.7 | Traefik parser (kubectl prefix, text lines, host filter), `featurize traefik -run <id>`; s1 featurized: 611 rows, 0 dropped | done 2026-12-17 |
-| P5.8 | Runs: **A (a1) done** (started `48e97b6`, ended `e668e38`; complete, 8992 rows); B–G not done (D44) | closed 2026-12-17 |
-| P5.9 | Dataset card, P4+P5 documentation block, D44, L17 | done 2026-12-17; Concepts learned: Ivan |
+| P5.8 | Runs: **A (a1) done** (started `48e97b6`, ended `e668e38`; complete, 8992 rows); B–G next, per `docs/runbook-runs.md` | in progress |
+| P5.9 | Dataset card, P4+P5 documentation block, L17 | drafted 2026-12-17; updated when B–G are done; Concepts learned: Ivan |
 
 ## Running log
 
@@ -806,7 +807,9 @@ templates won't copy).
 - **For step 6:** hydra's `http-post-form` separates its fields with `:`, and a JSON body is full of colons
   (escape as `\:`); test against Juice Shop before run E.
 
-**Next session** (written after run A): superseded the same day by D44, which closed P5 with the benign runs.
+**Next session** (written after run A, updated after the D44 detour): the attack runs B–G, following
+`docs/runbook-runs.md` (run folder, dry runs, capture, start/end commits, featurize), then the dataset card and
+the documentation block are finished with their results.
 
 
 **P5 step 5, first build** (2026-12-17, run on `e11f770`): build and smoke test **passed for both images** (every tool
