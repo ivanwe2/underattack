@@ -1,0 +1,73 @@
+# Run B (b1): sqlmap against the search endpoint's q parameter (P5 run protocol, docs/runbook-runs.md).
+# Copied from runs/s1/tools-check.yaml: same security context, image, /tmp volume and timeout wrapper.
+# Two deviations from the runbook, both measured on 2026-12-17 in throwaway pods:
+# - --technique=BEUS, not BEUST: sqlmap's time-based "heavy query" payloads for SQLite OOM-killed
+#   Juice Shop's 512Mi limit twice (the spike happens ~60 s into a run); BEUS ran clean.
+# - The request count for the capture's completeness check comes from sqlmap's own traffic file:
+#   every request starts a line `HTTP request [#N]:`, and the job echoes `reported N` at the end.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: sqlmap-b1
+  labels:
+    run: b1
+    source: sqlmap
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        run: b1
+        source: sqlmap
+        role: traffic-source
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001               # the image's tools user
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: sqlmap
+          image: ghcr.io/ivanwe2/underattack-attack-tools:2afdc781b21d206e99aa2c21848c9af2eab67a50@sha256:de3fa26f4edf25f6d88d5e22f1f0dfc572aee22a3c4096c86458e1c08e014b0a
+          env:
+            - name: TARGET
+              value: http://traefik-lab.kube-system.svc.cluster.local:8100
+          command: [sh, -c]
+          args:
+            - |
+              timeout 840 sqlmap \
+                -u "$TARGET/rest/products/search?q=test" \
+                --batch --threads 1 --delay 1 \
+                --technique=BEUS --level=2 --risk=1 \
+                -H "Host: juice-shop.homelab.internal" \
+                -t /tmp/traffic.txt --flush-session
+              status=$?
+              [ "$status" -eq 124 ] && status=0   # stopped at the run length: a normal end
+              n=$(grep -cE '^HTTP request \[#[0-9]+\]:' /tmp/traffic.txt 2>/dev/null); n=${n:-0}
+              echo "reported $n"
+              exit "$status"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp                # HOME: where sqlmap keeps its state
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
