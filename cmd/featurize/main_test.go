@@ -7,6 +7,7 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"errors"
+	"io"
 	"maps"
 	"os"
 	"path/filepath"
@@ -33,7 +34,8 @@ func TestRun(t *testing.T) {
 		{name: "no args", args: nil, wantErr: true, wantUsage: true, wantStderr: "Usage: featurize"},
 		{name: "help", args: []string{"--help"}, wantStdout: "Usage: featurize"},
 		{name: "source help", args: []string{"csic", "-h"}, wantStderr: "-out"},
-		{name: "traefik is not implemented yet", args: []string{"traefik"}, wantErr: true},
+		{name: "traefik needs a run", args: []string{"traefik"}, wantErr: true, wantUsage: true},
+		{name: "traefik run not captured", args: []string{"traefik", "-run", "zz", "-lab", t.TempDir()}, wantErr: true},
 		{name: "unknown source", args: []string{"nginx"}, wantErr: true, wantUsage: true, wantStderr: "Usage: featurize"},
 		{name: "unknown flag", args: []string{"csic", "-bogus"}, wantErr: true, wantUsage: true},
 		{name: "extra argument", args: []string{"srbh", "extra"}, wantErr: true, wantUsage: true},
@@ -248,5 +250,93 @@ func TestUnknownLabelIsRefused(t *testing.T) {
 	_, err := writeFeatures(filepath.Join(t.TempDir(), "x.csv.gz"), []input{{path: in, parser: csic.Parser{}}}) // no Label set
 	if err == nil || !strings.Contains(err.Error(), "request 1: label is unknown") {
 		t.Fatalf("error = %v, want an unknown-label error for request 1", err)
+	}
+}
+
+// TestLab featurizes a captured run: the parser's fixture (real lines from smoke run s1, documentation
+// addresses) with a sources.csv that names one benign and one attack source.
+func TestLab(t *testing.T) {
+	lab, out := t.TempDir(), t.TempDir()
+	dir := filepath.Join(lab, "t1")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	capture, err := os.ReadFile(filepath.Join("..", "..", "internal", "parse", "traefik", "testdata", "kubectl.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(name, text string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("traefik.log", string(capture))
+	// 192.0.2.10 is trafficgen until 17:10:00, so its 17:11:20 request matches no source and is dropped.
+	write("sources.csv", "pod,ip,source,start,end\n"+
+		"trafficgen-t1-a,192.0.2.10,trafficgen,2026-12-17T17:09:40Z,2026-12-17T17:10:00Z\n"+
+		"sqlmap-t1-b,192.0.2.20,sqlmap,2026-12-17T17:09:45Z,2026-12-17T17:09:55Z\n")
+
+	var stdout, stderr bytes.Buffer
+	if err := run([]string{"traefik", "-run", "t1", "-lab", lab, "-out", out}, &stdout, &stderr); err != nil {
+		t.Fatalf("run: %v (stderr %q)", err, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "3 requests (2 benign, 1 attack; 0 with a body), 1 dropped") {
+		t.Errorf("stdout = %q", stdout.String())
+	}
+	rows := readCSV(t, filepath.Join(out, "lab-t1.features.csv.gz"))
+	if got := count(column(t, rows, "source")); !maps.Equal(got, map[string]int{"lab-t1-trafficgen": 2, "lab-t1-sqlmap": 1}) {
+		t.Errorf("sources = %v", got)
+	}
+	if got := count(column(t, rows, "label")); !maps.Equal(got, map[string]int{"0": 2, "1": 1}) {
+		t.Errorf("labels = %v", got)
+	}
+	if got := count(column(t, rows, "attack_type")); !maps.Equal(got, map[string]int{"": 2, "sqlmap": 1}) {
+		t.Errorf("attack types = %v", got)
+	}
+	if got := column(t, rows, "query")[0]; got != "q=banana%20%26%20kiwi" {
+		t.Errorf("query = %q, want it as Traefik logged it", got)
+	}
+	for _, name := range []string{"label", "source", "attack_type"} {
+		if slices.Contains(features.Names(), name) {
+			t.Errorf("%q is a feature", name)
+		}
+	}
+}
+
+func TestLabErrors(t *testing.T) {
+	tests := []struct{ name, sources, wantErr string }{
+		{"unknown source", "pod,ip,source,start,end\np,192.0.2.10,wget,2026-12-17T17:09:40Z,2026-12-17T17:12:00Z\n", `unknown source "wget"`},
+		{"two sources at once", "pod,ip,source,start,end\n" +
+			"a,192.0.2.10,trafficgen,2026-12-17T17:09:40Z,2026-12-17T17:12:00Z\n" +
+			"b,192.0.2.10,ffuf,2026-12-17T17:09:40Z,2026-12-17T17:12:00Z\n", "matches two sources"},
+		{"nothing matches", "pod,ip,source,start,end\np,192.0.2.99,trafficgen,2026-12-17T17:09:40Z,2026-12-17T17:12:00Z\n", "no request matched"},
+		{"wrong header", "name,ip\n", "header must be"},
+	}
+	capture, err := os.ReadFile(filepath.Join("..", "..", "internal", "parse", "traefik", "testdata", "kubectl.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			lab, out := t.TempDir(), t.TempDir()
+			dir := filepath.Join(lab, "t1")
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "traefik.log"), capture, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "sources.csv"), []byte(tt.sources), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			err := run([]string{"traefik", "-run", "t1", "-lab", lab, "-out", out}, io.Discard, io.Discard)
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("error = %v, want it to contain %q", err, tt.wantErr)
+			}
+			if _, err := os.Stat(filepath.Join(out, "lab-t1.features.csv.gz")); err == nil {
+				t.Error("a failed run left a feature file behind")
+			}
+		})
 	}
 }

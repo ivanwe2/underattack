@@ -437,6 +437,7 @@ login SQLi), Traefik's path normalization, Juice Shop's 200s for unknown paths, 
 | P5.4 | `cmd/trafficgen` (Ivan, 6 pieces, 12 tests): flags, context, rate limiter, templates, placeholders, sending, the user loop; Traefik logged every request it sent | done 2026-12-16 |
 | P5.5 | Images built, smoke-tested and pushed by `lab-images.yml` (run on `2afdc78`); anonymous pull works for both | done 2026-12-17 |
 | P5.6 | Run folders, `scripts/lab-capture.py`, smoke run s1 started (`6c30782`) and ended (`f8e90e7`) by commits; complete | done 2026-12-17 |
+| P5.7 | Traefik parser (kubectl prefix, text lines, host filter), `featurize traefik -run <id>`; s1 featurized: 611 rows, 0 dropped | done 2026-12-17 |
 
 ## Running log
 
@@ -760,4 +761,18 @@ credentials, then the manifest, the config and a layer) works for both:
 - `kubectl logs -f` exits with status 1 when the capture stops it with SIGTERM; the script now accepts that.
 - `versions.txt` in the run folder: sqlmap 1.10.12, nikto 2.6.1, ffuf 2.3.0, hydra 9.5-3, curl 8.14.1-2+deb13u7,
   perl 5.40.1-6+deb13u1, python3 3.13.5-1, SecLists `057ec4c` with the three lists' checksums.
+
+**P5 step 7, parser and labelling** (2026-12-17):
+- `internal/parse/traefik`: removes kubectl's `[pod/...] <time>` prefix, skips lines that aren't JSON (Traefik's own
+  log is colored text), keeps only one Host when `Parser.Host` is set. New fixture `testdata/kubectl.log`: real
+  s1 lines with documentation addresses in place of the cluster's.
+- `featurize traefik -run <id>` (`cmd/featurize/lab.go`): labels each request by the source whose pod IP is its
+  `ClientHost` and whose time span (+-5 s, as in the capture's check) holds it; `source` = `lab-<run>-<tool>`,
+  `attack_type` = the tool for attack sources; two matching sources is an error, no match is dropped and counted.
+- **s1 featurized:** 611 rows = 593 trafficgen + 18 tools-check, all benign, 0 dropped; queries as logged (`q=O'Neil`,
+  `q=banana%20%26%20kiwi`); `features.json` unchanged (the same 37 features as the public data).
+- **Traefik's warning "can reject some encoded characters in the request path"** (on every start) is advice, not
+  rejection: in 3.7 the `encodedCharacters` options default to allowed (rejection was the default only in
+  3.6.4-3.6.6). Checked: `%2F %5C %00 %3B %25 %3F %23` in a path all reached Juice Shop (200, its SPA fallback)
+  and were logged with the encoding kept. So no blind spot from it.
 

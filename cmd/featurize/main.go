@@ -6,8 +6,10 @@
 //	featurize csic [-in data/raw/csic2010] [-out data/processed]
 //	featurize srbh [-in data/raw/srbh2020/data_capec_multilabel.csv] [-out data/processed]
 //	featurize modsec [-in data/raw/modsec-30day/owasp.zip] [-out data/processed]
+//	featurize traefik -run <id> [-lab data/lab] [-out data/processed]
 //
-// Each run writes <out>/<source>.features.csv.gz and <out>/features.json.
+// Each run writes <out>/<source>.features.csv.gz (lab runs: lab-<id>.features.csv.gz)
+// and <out>/features.json.
 // Run it from the repository root, where the default paths point.
 package main
 
@@ -33,7 +35,7 @@ Sources:
   csic      CSIC 2010: a directory with the three raw request files
   srbh      SR-BH 2020: data_capec_multilabel.csv
   modsec    ModSecurity 30-day 2025: owasp.zip, read without unpacking (attacks only)
-  traefik   Traefik JSON access log (P5, not implemented yet)
+  traefik   a captured lab run: data/lab/<run>/traefik.log, labelled by its sources.csv (P5)
 
 Writes <out>/<source>.features.csv.gz and <out>/features.json.
 Run "featurize <source> -h" for the defaults.
@@ -118,7 +120,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 	case "csic", "srbh", "modsec":
 		return runSource(name, args[1:], stdout, stderr)
 	case "traefik":
-		return errors.New(`source "traefik" is not implemented yet: lab logs come in P5`)
+		return runLab(args[1:], stdout, stderr)
 	default:
 		fmt.Fprint(stderr, usage)
 		return fmt.Errorf("%w: unknown source %q", errUsage, name)
