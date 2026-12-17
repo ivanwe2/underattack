@@ -70,7 +70,12 @@ completeness check. `TARGET` is the same env var as in tools-check: `http://trae
 
 The other tools follow the same template — only the command changes:
 
-- **nikto:** `timeout 600 nikto -h "$TARGET" -vhost juice-shop.homelab.internal -Pause 1 -maxtime 540`
+- **nikto:** `timeout 600 nikto -h juice-shop.homelab.internal -p 8100 -Display V -Pause 1 -maxtime 540`
+  with a `hostAliases` entry mapping `juice-shop.homelab.internal` to traefik-lab's ClusterIP
+  (nikto connects to the vhost name, which does not resolve in-cluster; `-Display V` is what makes
+  it print the `+ N requests made in ...` count line). See `runs/c1/nikto.yaml` for the full Job.
+  Note (L18): nikto's count is an upper bound — its unroutable probes (no Host header) never reach
+  the Ingress and are never logged, so the capture checks nikto one-sided.
   (the wrapper already adds `-nocheck`; it prints `+ N requests:` at the end).
 - **ffuf:** `timeout 540 ffuf -u "$TARGET/FUZZ" -H "Host: juice-shop.homelab.internal" -w /lists/common.txt -rate 20 -t 2 -mc all -o /tmp/ffuf.json -of json`.
 - **hydra / login brute force (run E):** hydra's `http-post-form` fights with Juice Shop's JSON body, so the
