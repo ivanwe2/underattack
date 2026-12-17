@@ -438,6 +438,7 @@ login SQLi), Traefik's path normalization, Juice Shop's 200s for unknown paths, 
 | P5.5 | Images built, smoke-tested and pushed by `lab-images.yml` (run on `2afdc78`); anonymous pull works for both | done 2026-12-17 |
 | P5.6 | Run folders, `scripts/lab-capture.py`, smoke run s1 started (`6c30782`) and ended (`f8e90e7`) by commits; complete | done 2026-12-17 |
 | P5.7 | Traefik parser (kubectl prefix, text lines, host filter), `featurize traefik -run <id>`; s1 featurized: 611 rows, 0 dropped | done 2026-12-17 |
+| P5.8 | Runs: **A (a1) done** (started `48e97b6`, ended `e668e38`; complete, 8992 rows); B–G next session | in progress |
 
 ## Running log
 
@@ -692,14 +693,13 @@ templates won't copy).
 - **For step 6:** hydra's `http-post-form` separates its fields with `:`, and a JSON body is full of colons
   (escape as `\:`); test against Juice Shop before run E.
 
-**Next session, in order:**
-1. Ivan: Actions tab, "Lab images", "Run workflow" on `main` (about 5 minutes). If it fails, the log goes to Claude.
-2. Ivan: make the two new packages public (Packages, `underattack-trafficgen` / `underattack-attack-tools`,
-   Package settings, Change visibility), then Claude checks an anonymous pull and puts the digests in the manifests.
-3. Claude: step 6, run folders and the capture script; the 2-minute smoke run with Ivan there (also checks how
-   users spread over the two Traefik pods).
-4. Claude: step 7, the Traefik parser and `featurize traefik --sources`.
-5. Together: runs A–G (about 2.5 h, mostly waiting), then the dataset card and the P4+P5 docs (Concepts learned).
+**Next session, in order** (updated 2026-12-17 after run A; steps 5-7 and run A are done):
+1. Claude: write the tool Jobs for runs B-F (sqlmap, nikto, ffuf, hydra, xss-replay), each with its rate cap, a
+   `timeout`, its own request count for the completeness check, and a dry run as Pods; Ivan reviews each.
+   Test hydra's JSON body (`\:` escaping) against Juice Shop first.
+2. Together: runs B-F (10-20 min each), then G (all tools staggered, 20 min). Cut order if short: G, xss-replay,
+   shorter B-F.
+3. Step 9: the dataset card in `docs/datasets.md`, the P4+P5 documentation block, Concepts learned (Ivan).
 
 
 **P5 step 5, first build** (2026-12-17, run on `e11f770`): build and smoke test **passed for both images** (every tool
@@ -775,4 +775,42 @@ credentials, then the manifest, the config and a layer) works for both:
   rejection: in 3.7 the `encodedCharacters` options default to allowed (rejection was the default only in
   3.6.4-3.6.6). Checked: `%2F %5C %00 %3B %25 %3F %23` in a path all reached Juice Shop (200, its SPA fallback)
   and were logged with the encoding kept. So no blind spot from it.
+
+
+**Groundwork for runs B-F** (read from the tools' source, 2026-12-17; to confirm when the Jobs are written): the
+completeness check needs each tool's own request count.
+- sqlmap: `-t <file>` logs every request as an `HTTP request [#N]` block (lib/request/connect.py), so the Job
+  counts those; `--host`, `--delay`, `--threads`, `--level`, `--risk`, `--technique`, `--flush-session` exist.
+- nikto: prints `+ <N> requests: <E> error(s) and <V> item(s) reported on the remote host` at the end (nikto.pl),
+  but only when the scan ends by itself, so it gets `-maxtime` below the run's `timeout`; `-Pause` (rate) and
+  `-vhost` (Host header) exist.
+- To check: ffuf with `-mc all -o <file> -of json` (every response a result, so the results are the count);
+  hydra `-V` prints one `[ATTEMPT]` line per try and announces the total tries at start; xss-replay prints one
+  status line per request, like tools-check.
+
+**Run A (a1), benign only, 30 minutes** (2026-12-17 17:47-18:17 UTC; started `48e97b6`, ended `e668e38`):
+
+| Check | Result |
+|---|---|
+| Juice Shop | restarted with annotation `a1` before the Job (fresh database), 0 restarts |
+| trafficgen | 10 users, seed 2; Succeeded; reported 8992, captured 8992 |
+| Traefik pods | unchanged (0 restarts); 0 lines from other hosts, 0 unmatched Juice Shop lines |
+| Rate | exactly 300 requests in every full minute: the 5/s cap binds the whole time |
+| Status codes | 304: 7455, 200: 1493, 201: 32, 500: 6, 401: 4, 400: 2 |
+| Featurized | `lab-a1.features.csv.gz`: 8992 rows, all benign, 223 with a body, 0 dropped |
+
+- **83% of benign requests are 304s** (the ETag cache trafficgen keeps, as a browser does). Status isn't a
+  feature, but the window model's 4xx ratio sees none of them, which is what normal traffic looks like.
+- **The split over the Traefik pods was 8082 / 910, because of keep-alive:** each user keeps one connection for
+  the whole run (10 client ports in all), and kube-proxy picks the pod per connection, so 9 users landed on one
+  pod and 1 on the other. That split has a probability of about 2% (2 * 11 / 1024), unlucky but expected. It
+  doesn't matter for the capture, which follows both pods. A tool with one connection will land on one pod.
+- Traefik's log files: 2.0 MB and 1.2 MB before the run, plus about 11 MB from it; the kubelet rotates at 10 MiB
+  by default (`containerLogMaxSize`), which is why the capture follows the log live instead of reading it afterwards. The counts match,
+  so nothing was lost.
+- The benign errors, all from trafficgen: 500 for searches with an apostrophe (`q=O'Neil` 3, `q=kids'%20smoothie`
+  3), which break Juice Shop's SQL; 401 for `GET /api/Addresss` (4) and 400 for `POST /api/BasketItems/` (2), from
+  journey steps that ran without the state they need (not chased: the browser makes the same mistakes). Labelled
+  benign on purpose: the source decides the label, not the response (D10). An apostrophe in a benign query is
+  exactly the kind of request the classifier has to get right.
 
