@@ -1,0 +1,6 @@
+# Run A (id a1): benign traffic only, 30 minutes (P5 run protocol). The baseline for the window model: what a
+# normal half hour of Juice Shop looks like in Traefik's log. Started and ended by commits to ../../kustomization.yaml.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - trafficgen.yaml
