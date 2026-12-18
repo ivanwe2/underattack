@@ -206,4 +206,4 @@ users, the peak first) started right after it.
 First look at run H with the exported models: `lab-fastai-v3` flags 17 of the 17,935 normal requests (0.09%; run G: 0.13%),
 `v2` 11. All are the hard cases (`O'Neil`, `kids' smoothie`, passwords in the URL), never more than 3 in a minute. So a
 busier day doesn't raise the false alarms per request. New for P8: normal users also get errors, 37 answers with status 500
-in run H (a full basket item, an apostrophe in the search), so "an error appeared" can't mean attack by itself.
+in run H (23 when adding to the basket, cause not checked; 14 searches with an apostrophe), so "an error appeared" can't mean attack by itself.
