@@ -14,7 +14,9 @@ Outcome, as attacks caught when 1% of the normal requests may be flagged (the fa
   **96%** with half of the lab's attacks as well (measured on the other half).
 - **66%** on pages of the app it has never seen. This is the honest limit, and it decided the model: the random forest
   reaches 99.5% on known pages and 0% on new ones.
-- **The login brute force is never caught** per request: normal users send the identical request. It is P8's job.
+- **The login brute force is not included in these lab numbers.** It is never caught per request, because normal users send
+  the identical request; counted as a fifth attack, 96% would be 77%. It is P8's job. (Stated next to the headline
+  everywhere, Ivan 2026-12-18.)
 - The project uses `lab-fastai-v3`, with its alarm threshold in the bundle; `lab-fastai-v2`, without lab attacks, is kept for
   comparison (D46).
 
@@ -64,6 +66,8 @@ Full tables: `reports/results.md` (P6 section).
 | My lab, + 90 min of its normal traffic | 99.5% | 78% |
 | ... + half of the lab's attacks | 99.5% | 96% |
 | That last model, on pages never seen in training | 0% | 66% |
+
+Lab rows: mean of sqlmap, XSS, nikto and ffuf; login brute force not included (0%).
 
 ![One scale](../../reports/p6/headline.png)
 

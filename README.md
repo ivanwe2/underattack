@@ -8,7 +8,8 @@ that this app is under attack right now?**
 **Result so far:** trained on public datasets, the classifier caught 97% of attacks on held-out public data at a 1%
 false-alarm budget, but only 35% on traffic from my own lab. Ninety minutes of the lab's normal traffic brought it back
 to 78%, and adding half of the lab's attacks to 96% (measured on the other half). On pages it had never seen it stays at
-66%. A login brute force is invisible to it: each request looks like a normal login.
+66%. **The login brute force is not included in the lab numbers: the classifier catches 0% of it,** because each request
+looks like a normal login (counted as a fifth attack, 96% would be 77%). Catching it is the window scorer's job.
 
 ![Attacks caught at a 1% false-alarm budget, from public data to the lab](reports/p6/headline.png)
 

@@ -252,9 +252,9 @@ def plot_learning_curve(results: dict[str, pd.DataFrame], path: Path, steps: dic
     plt.close(fig)
 
 
-def plot_bars(panels: dict[str, pd.DataFrame], path: Path, title: str, xlabel: str):
+def plot_bars(panels: dict[str, pd.DataFrame], path: Path, title: str, xlabel: str, note: str = ""):
     """P6: horizontal bars, one panel per model; in each, one group per index entry and one bar per column (at most
-    two), from 0 to 1, with the value at the bar's end."""
+    two), from 0 to 1, with the value at the bar's end. `note`: a line under the figure, for what the numbers leave out."""
     import matplotlib.pyplot as plt
 
     n = max(len(d) for d in panels.values())
@@ -278,6 +278,9 @@ def plot_bars(panels: dict[str, pd.DataFrame], path: Path, title: str, xlabel: s
         handles, labels = axes[0, 0].get_legend_handles_labels()
         fig.legend(handles, labels, frameon=False, loc="lower center", ncols=2, fontsize=9, labelcolor=TEXT)
     fig.suptitle(title, color=TEXT, fontsize=12, x=0.01, ha="left")
-    fig.tight_layout(rect=(0, 0.06 if len(d.columns) > 1 else 0, 1, 1))
+    legend = 0.06 if len(d.columns) > 1 else 0
+    if note:
+        fig.text(0.01, legend + 0.015, note, color=TEXT_2, fontsize=9, ha="left", va="bottom")
+    fig.tight_layout(rect=(0, legend + (0.06 if note else 0), 1, 1))
     fig.savefig(path, dpi=150, facecolor="white")
     plt.close(fig)

@@ -285,6 +285,9 @@ force is reported on its own.
 | **... + half of the lab's attacks** | 99.5% | **96%** |
 | That last model, on pages never seen in training (best threshold) | **0%** | **66%** |
 
+**The login brute force is not included** in the lab rows, which are the mean of sqlmap, xss-replay, nikto and ffuf: every
+model catches 0% of it, because normal users send the identical request. Counted as a fifth attack, 96% would be 77%.
+
 Figure: `reports/p6/headline.png`. The next-day row measures SR-BH's labels more than the models: the "normal" requests
 that score highest are mislabelled scanner probes (`/blog.bac`, `Copy (2) of …`). With 10% flagged it is 55% and 86%.
 
