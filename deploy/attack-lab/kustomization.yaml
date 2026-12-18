@@ -8,7 +8,7 @@ resources:                       # only these files are deployed
   - networkpolicy.yaml
   # The current run (D41). Starting a run is one commit: add its folder here and put its id in the patch below.
   # Ending it is one commit: remove the folder (prune deletes its Jobs); the patch keeps the last id.
-  - runs/h1
+  - runs/i1
 configMapGenerator:
   - name: juice-shop-config      # becomes juice-shop-config-<hash>; the Deployment's reference is rewritten to it
     files:
@@ -31,4 +31,4 @@ patches:
         template:
           metadata:
             annotations:
-              underattack.dev/run: h1
+              underattack.dev/run: i1
