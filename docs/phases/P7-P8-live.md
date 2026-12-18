@@ -160,7 +160,7 @@ addresses don't belong in this repo.
 | P7.3 image | written; waits for the release, then Ivan starts the build | |
 | P7.4 manifests and Argo CD | namespace rules and Service written; waits for the image and Ivan's `homelab-k8s` pull request | |
 | P7.5 check in the cluster | ☐ | |
-| P8.4 two benign runs with a changing load | H ☑, I running | 2026-12-18 |
+| P8.4 two benign runs with a changing load | ☑ | 2026-12-18 |
 | P8, the other steps | ☐ | |
 
 ## Running log
@@ -207,3 +207,6 @@ First look at run H with the exported models: `lab-fastai-v3` flags 17 of the 17
 `v2` 11. All are the hard cases (`O'Neil`, `kids' smoothie`, passwords in the URL), never more than 3 in a minute. So a
 busier day doesn't raise the false alarms per request. New for P8: normal users also get errors, 37 answers with status 500
 in run H (23 when adding to the basket, cause not checked; 14 searches with an apostrophe), so "an error appeared" can't mean attack by itself.
+
+**Run I** (`i1`): complete, 23,646 requests, full minutes from 395 to 1,572. Juice Shop didn't restart in either run. This is the
+window model's test run: only its load and completeness were looked at, no model was scored on it. Ended by commit.
