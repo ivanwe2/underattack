@@ -83,6 +83,36 @@ def test_train_bundle_end_to_end(tmp_path):
     assert loaded.scores(np.array([[6.0, 0.5], [0.2, 0.5]])).tolist()[0] > 0.5
 
 
+def test_train_bundle_with_lab_traffic_sets_a_threshold(tmp_path):
+    """A `[lab]` table (P6): benign lab runs join the training, and an untouched run sets the alarm threshold."""
+    meta_columns = {"attack_type": "", "has_body": 0, "time": "", "method": "GET", "query": ""}
+    public = [{"f1": float(i % 2 * 5), "f2": 0.0, "label": i % 2, **meta_columns, "source": "t", "path": f"/p{i}"} for i in range(100)]
+    columns = ["f1", "f2", *data.META_COLUMNS]
+    processed = tmp_path / "processed"
+    processed.mkdir()
+    pd.DataFrame(public)[columns].to_csv(processed / data.DATASETS["csic"].file, index=False)
+    for run in ("a1", "e1"):  # the app's own pages look like the public attacks; run e1 also holds an attack
+        lab_rows = [{"f1": 5.5, "f2": 1.0, "label": 0, **meta_columns, "source": f"lab-{run}-trafficgen", "path": "/"}] * 60
+        lab_rows += [{"f1": 5.0, "f2": 0.0, "label": 1, **meta_columns, "source": f"lab-{run}-ffuf", "path": "/x"}]
+        pd.DataFrame(lab_rows)[columns].to_csv(processed / f"lab-{run}.features.csv.gz", index=False)
+    (processed / "features.json").write_text(json.dumps({"schema_version": data.SCHEMA_VERSION, "names": ["f1", "f2"]}))
+    text = ('name = "tiny"\nmodel = "forest"\ndatasets = ["csic"]\nvariant = "original"\nseed = 0\nvalid_size = 0.2\n'
+            '[forest]\nn_estimators = 20\nmin_samples_leaf = 1\n'
+            '[lab]\nbenign_runs = ["a1"]\nthreshold_run = "RUN"\nfalse_alarm_budget = 0.01\n')
+    config = tmp_path / "c.toml"
+    config.write_text(text.replace("RUN", "e1"))
+    folder = train.train_bundle(config, tmp_path / "models", processed)
+    meta = json.loads((folder / "meta.json").read_text())
+    assert meta["training"]["lab"] == {"benign_runs": ["a1"], "rows": 60, "attacks": 0}  # no lab attack is trained on
+    threshold = meta["scoring"]["threshold"]["value"]
+    page, attack = bundle.load(folder).scores(np.array([[5.5, 1.0], [5.0, 0.0]]))
+    assert page <= threshold < attack
+
+    config.write_text(text.replace("RUN", "a1"))
+    with pytest.raises(ValueError, match="also trained on"):
+        train.train_bundle(config, tmp_path / "models", processed)
+
+
 def test_git_commit_falls_back_to_the_image_build(tmp_path, monkeypatch):
     """No .git (as in the training image): the commit comes from UNDERATTACK_GIT_COMMIT, or is left out."""
     monkeypatch.setenv("UNDERATTACK_GIT_COMMIT", "abc123")

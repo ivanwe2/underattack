@@ -130,6 +130,12 @@ def remove_flagged(df: pd.DataFrame, f: pd.DataFrame, rule_ids: list[str]) -> pd
     return df[~flagged]
 
 
+def relabel_flagged(df: pd.DataFrame, f: pd.DataFrame, rule_ids: list[str]) -> pd.DataFrame:
+    """P6's variant R1: the benign requests that any of `rule_ids` flags become attacks. For training only, and only
+    where the test labels come from elsewhere (the lab, E7): SR-BH's own test rows would be graded by the rules."""
+    return df.assign(label=df["label"].where(~f[rule_ids].any(axis=1), 1))
+
+
 def leftovers(df: pd.DataFrame, f: pd.DataFrame, n: int = 40, seed: int = 0) -> pd.DataFrame:
     """`n` random benign requests that no rule flags, numbered 1..n: the sample that estimates what the rules miss."""
     rest = df[(df["label"] == 0) & ~f.any(axis=1)]

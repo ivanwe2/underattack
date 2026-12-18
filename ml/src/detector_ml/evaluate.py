@@ -209,3 +209,63 @@ def plot_tradeoff(curves: dict[str, tuple], path: Path, title: str, xlabel: str,
     fig.tight_layout()
     fig.savefig(path, dpi=150, facecolor="white")
     plt.close(fig)
+
+
+MODEL_NAMES = {"forest": "Random forest", "fastai": "fastai network"}
+
+
+def plot_learning_curve(results: dict[str, pd.DataFrame], path: Path, steps: dict[str, str], rows: dict[str, str], title: str):
+    """P6: one small panel per measure (`rows`: column -> panel title), the training data growing from left to right
+    (`steps`: variant -> label), one line per model: the mean over seeds, with a thin bar from the lowest to the highest."""
+    import matplotlib.pyplot as plt
+
+    fig, axes = plt.subplots(len(rows), 1, figsize=(8.2, 2.7 * len(rows) + 0.7), sharex=True, squeeze=False)
+    x = np.arange(len(steps))
+    for ax, (column, name) in zip(axes[:, 0], rows.items()):
+        _axes(ax, "", "share caught")
+        ax.set_xlim(-0.3, len(steps) - 0.7)
+        ax.grid(False, axis="x")
+        for i, (color, (model, d)) in enumerate(zip(SERIES, results.items())):
+            g = d.groupby("variant")[column].agg(["mean", "min", "max"]).loc[list(steps)]
+            at = x + (i - 0.5) * 0.06
+            ax.vlines(at, g["min"], g["max"], color=color, linewidth=1.5, zorder=2)
+            ax.plot(at, g["mean"], color=color, linewidth=2, marker="o", markersize=7, markeredgecolor="white",
+                    markeredgewidth=1.5, label=MODEL_NAMES[model], zorder=3)
+        ax.set_title(name, color=TEXT, fontsize=10, loc="left")
+    axes[-1, 0].set_xticks(x, steps.values(), fontsize=8)
+    axes[0, 0].legend(frameon=False, loc="lower right", fontsize=9, labelcolor=TEXT)
+    fig.suptitle(title, color=TEXT, fontsize=12, x=0.01, ha="left")
+    fig.tight_layout()
+    fig.savefig(path, dpi=150, facecolor="white")
+    plt.close(fig)
+
+
+def plot_bars(panels: dict[str, pd.DataFrame], path: Path, title: str, xlabel: str):
+    """P6: horizontal bars, one panel per model; in each, one group per index entry and one bar per column (at most
+    two), from 0 to 1, with the value at the bar's end."""
+    import matplotlib.pyplot as plt
+
+    n = max(len(d) for d in panels.values())
+    fig, axes = plt.subplots(1, len(panels), figsize=(4.6 * len(panels), 0.62 * n + 1.7), sharey=True, squeeze=False)
+    for ax, (model, d) in zip(axes[0], panels.items()):
+        _axes(ax, xlabel, "")
+        ax.grid(False, axis="y")
+        ax.set_xlim(0, 1.14)
+        ax.set_xticks([0, 0.25, 0.5, 0.75, 1], ["0%", "25%", "50%", "75%", "100%"])
+        y = np.arange(len(d))
+        height = 0.36
+        for i, (color, column) in enumerate(zip(SERIES, d.columns)):
+            at = y + (i - (len(d.columns) - 1) / 2) * (height + 0.03)
+            ax.barh(at, d[column], height=height, color=color, label=column, zorder=3)
+            for yy, v in zip(at, d[column]):
+                ax.text(v + 0.012, yy, f"{v:.1%}" if 0 < v < 0.0995 else f"{v:.0%}", va="center", fontsize=8, color=TEXT_2)
+        ax.set_yticks(y, d.index, fontsize=9, color=TEXT)
+        ax.set_ylim(len(d) - 0.5, -0.5)  # the first entry on top
+        ax.set_title(MODEL_NAMES[model], color=TEXT, fontsize=10, loc="left")
+    if len(d.columns) > 1:
+        handles, labels = axes[0, 0].get_legend_handles_labels()
+        fig.legend(handles, labels, frameon=False, loc="lower center", ncols=2, fontsize=9, labelcolor=TEXT)
+    fig.suptitle(title, color=TEXT, fontsize=12, x=0.01, ha="left")
+    fig.tight_layout(rect=(0, 0.06 if len(d.columns) > 1 else 0, 1, 1))
+    fig.savefig(path, dpi=150, facecolor="white")
+    plt.close(fig)

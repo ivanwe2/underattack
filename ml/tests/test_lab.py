@@ -2,6 +2,7 @@
 
 import json
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -87,3 +88,26 @@ def test_recall_by_tool_weighs_tools_equally_and_counts_attacks_once():
     out = lab.recall_by_tool(df, "m", [0.01, 0.05])
     assert out["1% of benign flagged"].to_dict() == {"ffuf": 0.5, "sqlmap": 0.0, "mean of tools": 0.25}
     assert out["5% of benign flagged"].to_dict() == {"ffuf": 0.5, "sqlmap": 1.0, "mean of tools": 0.75}
+
+
+def test_masked_target_hides_ips_and_random_values():
+    df = pd.DataFrame({"path": ["/192.0.2.7.zip", "/socket.io/", "/rest/products/search"],
+                       "query": ["", "EIO=4&transport=polling&t=abc&sid=x", "q=apple"]})
+    assert lab.masked_target(df).tolist() == [
+        "/<ip>.zip", "/socket.io/?EIO=4&transport=polling&t=…", "/rest/products/search?q=apple"]
+
+
+def test_push_per_feature_recovers_an_additive_model():
+    background = np.zeros((5, 3), dtype=np.float32)
+    X = np.array([[1, 1, 1], [3, 0, 1]], dtype=np.float32)
+    push = lab.push_per_feature(lambda Z: 0.2 * Z[:, 0] - 0.1 * Z[:, 1], X, background, ["a", "b", "c"], rounds=3)
+    assert push.to_dict() == pytest.approx({"a": 0.4, "b": -0.05, "c": 0.0})  # means over the two requests
+
+
+def test_push_per_feature_adds_up_for_a_model_with_interactions():
+    rng = np.random.default_rng(0)
+    X, background = rng.random((20, 4)), np.full((1, 4), 0.5)
+    score = lambda Z: Z[:, 0] * Z[:, 1] + (Z[:, 2] > 0.5)  # noqa: E731
+    push = lab.push_per_feature(score, X, background, list("abcd"), rounds=5)
+    assert push.sum() == pytest.approx(score(X).mean() - score(background).mean())
+    assert push["d"] == pytest.approx(0)

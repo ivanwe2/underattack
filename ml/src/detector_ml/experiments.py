@@ -60,14 +60,14 @@ def prepare_all() -> tuple[dict[str, pd.DataFrame], list[str]]:
 
 def with_variant(prepared: dict[str, pd.DataFrame], variant: str) -> dict[str, pd.DataFrame]:
     """The datasets for one label variant. "audited" removes SR-BH's flagged benign requests before any split,
-    so they leave training and testing alike (D28)."""
+    so they leave training and testing alike (D28). "relabelled" turns them into attacks instead (P6, R1)."""
     if variant == "original":
         return prepared
-    if variant != "audited":
+    if variant not in ("audited", "relabelled"):
         raise ValueError(f"unknown variant {variant!r}")
+    change = audit.remove_flagged if variant == "audited" else audit.relabel_flagged
     srbh = prepared["srbh"]
-    flags = audit.flags(srbh, "srbh")
-    return {**prepared, "srbh": audit.remove_flagged(srbh, flags, audit.KEPT["srbh"])}
+    return {**prepared, "srbh": change(srbh, audit.flags(srbh, "srbh"), audit.KEPT["srbh"])}
 
 
 def whole(df: pd.DataFrame, seed: int, valid_size: float = 0.1) -> dict[str, pd.DataFrame]:

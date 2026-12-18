@@ -1,0 +1,22 @@
+# The P6 model (D46): lab-fastai-v1's data and settings, plus 90 minutes of normal Juice Shop traffic. No lab attack is
+# trained on, so run G and the attack tools stay an honest test for P8.
+# Train: cd ml && uv run python -m detector_ml.train --config configs/lab-fastai-v2.toml
+name = "lab-fastai-v2"
+model = "fastai"              # forest | fastai
+datasets = ["csic", "srbh"]   # names in data.DATASETS
+variant = "audited"           # original | audited (D28)
+seed = 0
+valid_size = 0.1              # a random share of the public data held out for an in-distribution sanity check
+
+[lab]
+benign_runs = ["a1", "b1", "c1", "d1", "f1"]  # their benign traffic, counted as often as it was sent
+threshold_run = "e1"          # never trained on; run g1 stays untouched as the test
+false_alarm_budget = 0.01     # at most this share of the threshold run's benign traffic scores above the threshold
+
+[fastai]                      # unchanged from v1
+layers = [200, 100]
+epochs = 10
+lr = 0.001
+bs = 1024
+log1p = true
+device = "cpu"

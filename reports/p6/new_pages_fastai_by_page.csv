@@ -1,0 +1,973 @@
+path,kind,requests,median_score,flagged,level,training
+/,home page,77,0.9457,0.0,page,R0 public
+/about.component-IIqZi-j4.js,static file,10,0.9997,0.0,page,R0 public
+/api/Addresss,API call,9,0.999,0.0,page,R0 public
+/api/BasketItems/,API call,40,0.9991,0.0,page,R0 public
+/api/Challenges/,API call,149,0.9999,0.0,page,R0 public
+/api/Feedbacks/,API call,21,0.9875,0.0,page,R0 public
+/api/Products/1,API call,5,0.9997,0.0,page,R0 public
+/api/Products/13,API call,2,0.9999,0.0,page,R0 public
+/api/Products/14,API call,8,0.9999,0.0,page,R0 public
+/api/Products/15,API call,1,0.9999,0.0,page,R0 public
+/api/Products/16,API call,1,0.9999,0.0,page,R0 public
+/api/Products/17,API call,2,0.9999,0.0,page,R0 public
+/api/Products/18,API call,1,0.9999,0.0,page,R0 public
+/api/Products/2,API call,1,0.9997,0.0,page,R0 public
+/api/Products/20,API call,1,0.9999,0.0,page,R0 public
+/api/Products/22,API call,3,0.9999,0.0,page,R0 public
+/api/Products/23,API call,4,0.9999,0.0,page,R0 public
+/api/Products/24,API call,2,0.9999,0.0,page,R0 public
+/api/Products/25,API call,4,0.9999,0.0,page,R0 public
+/api/Products/26,API call,3,0.9999,0.0,page,R0 public
+/api/Products/29,API call,1,0.9999,0.0,page,R0 public
+/api/Products/30,API call,2,0.9999,0.0,page,R0 public
+/api/Products/32,API call,3,0.9999,0.0,page,R0 public
+/api/Products/33,API call,4,0.9999,0.0,page,R0 public
+/api/Products/34,API call,3,0.9999,0.0,page,R0 public
+/api/Products/35,API call,5,0.9999,0.0,page,R0 public
+/api/Products/36,API call,3,0.9999,0.0,page,R0 public
+/api/Products/37,API call,2,0.9999,0.0,page,R0 public
+/api/Products/38,API call,1,0.9999,0.0,page,R0 public
+/api/Products/4,API call,2,0.9997,0.0,page,R0 public
+/api/Products/41,API call,1,0.9999,0.0,page,R0 public
+/api/Products/42,API call,2,0.9999,0.0,page,R0 public
+/api/Products/43,API call,2,0.9999,0.0,page,R0 public
+/api/Products/47,API call,1,0.9999,0.0,page,R0 public
+/api/Products/48,API call,2,0.9999,0.0,page,R0 public
+/api/Products/49,API call,3,0.9999,0.0,page,R0 public
+/api/Products/5,API call,2,0.9997,0.0,page,R0 public
+/api/Products/50,API call,7,0.9999,0.0,page,R0 public
+/api/Products/51,API call,1,0.9999,0.0,page,R0 public
+/api/Products/52,API call,3,0.9999,0.0,page,R0 public
+/api/Products/53,API call,4,0.9999,0.0,page,R0 public
+/api/Products/54,API call,2,0.9999,0.0,page,R0 public
+/api/Products/55,API call,1,0.9999,0.0,page,R0 public
+/api/Products/6,API call,1,0.9997,0.0,page,R0 public
+/api/Products/7,API call,1,0.9997,0.0,page,R0 public
+/api/Products/9,API call,4,0.9997,0.0,page,R0 public
+/api/Quantitys/,API call,159,0.999,0.0,page,R0 public
+/api/Recycles/,API call,9,0.9988,0.0,page,R0 public
+/api/SecurityAnswers/,API call,10,0.9964,0.0,page,R0 public
+/api/SecurityQuestions/,API call,10,0.9997,0.0,page,R0 public
+/api/Users/,API call,10,0.9984,0.0,page,R0 public
+/assets/i18n/en.json,static file,75,0.5511,0.0,page,R0 public
+/assets/public/favicon_js.ico,static file,275,0.7888,0.0,page,R0 public
+/assets/public/images/JuiceShop_Logo.png,static file,75,0.9986,0.0,page,R0 public
+/assets/public/images/carousel/1.jpg,static file,10,0.1823,0.0,page,R0 public
+/assets/public/images/carousel/2.jpg,static file,10,0.1823,0.0,page,R0 public
+/assets/public/images/chatbotAvatar.png,static file,9,0.9499,0.0,page,R0 public
+/assets/public/images/products/apple_juice-1x.avif,static file,116,0.5574,0.0,page,R0 public
+/assets/public/images/products/apple_pressings-1x.avif,static file,115,0.4991,0.0,page,R0 public
+/assets/public/images/products/apple_pressings.jpg,static file,9,0.3186,0.0,page,R0 public
+/assets/public/images/products/artwork2-1x.avif,static file,116,0.2319,0.0,page,R0 public
+/assets/public/images/products/banana_juice-1x.avif,static file,116,0.5853,0.0,page,R0 public
+/assets/public/images/products/basil_smoothie-1x.avif,static file,114,0.5957,0.0,page,R0 public
+/assets/public/images/products/berry_juice-1x.avif,static file,117,0.5357,0.0,page,R0 public
+/assets/public/images/products/braga-1x.avif,static file,113,0.2999,0.0,page,R0 public
+/assets/public/images/products/card_alpha-1x.avif,static file,115,0.5046,0.0,page,R0 public
+/assets/public/images/products/carrot_juice-1x.avif,static file,111,0.5857,0.0,page,R0 public
+/assets/public/images/products/dragonfruit_juice-1x.avif,static file,112,0.7024,0.0,page,R0 public
+/assets/public/images/products/eggfruit_juice-1x.avif,static file,111,0.621,0.0,page,R0 public
+/assets/public/images/products/elderflower_cordial-1x.avif,static file,112,0.6132,0.0,page,R0 public
+/assets/public/images/products/fan_facemask-1x.avif,static file,116,0.5855,0.0,page,R0 public
+/assets/public/images/products/fan_girlie-1x.avif,static file,111,0.4923,0.0,page,R0 public
+/assets/public/images/products/fruit_press-1x.avif,static file,112,0.5595,0.0,page,R0 public
+/assets/public/images/products/fruit_press.jpg,static file,9,0.4519,0.0,page,R0 public
+/assets/public/images/products/grape_juice-1x.avif,static file,115,0.5417,0.0,page,R0 public
+/assets/public/images/products/green_smoothie-1x.avif,static file,109,0.6605,0.0,page,R0 public
+/assets/public/images/products/lemon_juice-1x.avif,static file,113,0.5334,0.0,page,R0 public
+/assets/public/images/products/melon_bike-1x.avif,static file,112,0.4712,0.0,page,R0 public
+/assets/public/images/products/melon_juice-1x.avif,static file,113,0.5334,0.0,page,R0 public
+/assets/public/images/products/no-results.png,static file,10,0.4586,0.0,page,R0 public
+/assets/public/images/products/permafrost-1x.avif,static file,112,0.4288,0.0,page,R0 public
+/assets/public/images/products/pineapple_juice-1x.avif,static file,4,0.5969,0.0,page,R0 public
+/assets/public/images/uploads/%E1%93%9A%E1%98%8F%E1%97%A2-,static file,10,0.4897,0.0,page,R0 public
+/assets/public/images/uploads/BeeHaven.png,static file,9,0.9807,0.0,page,R0 public
+/assets/public/images/uploads/IMG_4253.jpg,static file,9,0.9927,0.0,page,R0 public
+/assets/public/images/uploads/building-something-literally-bottom-up-1721152342603.jpg,static file,9,0.163,0.0,page,R0 public
+/assets/public/images/uploads/everything-up-and-running!-1721152385146.jpg,static file,9,0.6724,0.0,page,R0 public
+/assets/public/images/uploads/favorite-hiking-place.png,static file,9,0.6571,0.0,page,R0 public
+/assets/public/images/uploads/magn(et)ificent!-1571814229653.jpg,static file,10,0.9775,0.0,page,R0 public
+/assets/public/images/uploads/my-rare-collectors-item!-[%CC%B2%CC%85$%CC%B2%CC%85(%CC%B2%CC%85-%CD%A1%C2%B0-%CD%9C%CA%96-%CD%A1%C2%B0%CC%B2%CC%85)%CC%B2%CC%85$%CC%B2%CC%85]-1572603645543.jpg,static file,10,0.9738,0.0,page,R0 public
+/assets/public/images/uploads/putting-in-the-hardware-1721152366854.jpg,static file,9,0.5188,0.0,page,R0 public
+"/assets/public/images/uploads/sorted-the-pieces,-starting-assembly-process-1721152307290.jpg",static file,9,0.0513,0.0,page,R0 public
+/chunk-ChpS9ZCw.js,static file,75,1.0,0.0,page,R0 public
+/chunk-DBPdFzgj.js,static file,77,1.0,0.0,page,R0 public
+/chunk-DUxhVIAN.js,static file,75,0.9999,0.0,page,R0 public
+/main.js,static file,75,0.9017,0.0,page,R0 public
+/media/material-icons-LEZCGFVT.woff2,static file,75,0.9571,0.0,page,R0 public
+/polyfills.js,static file,75,0.9956,0.0,page,R0 public
+/recycle.component-JGiJ1XBA.js,static file,9,0.9995,0.0,page,R0 public
+/rest/admin/application-configuration,API call,505,0.6236,0.0,page,R0 public
+/rest/admin/application-version,API call,150,0.7908,0.0,page,R0 public
+/rest/basket/10,API call,14,0.1707,0.0,page,R0 public
+/rest/basket/11,API call,18,0.2148,0.0,page,R0 public
+/rest/basket/12,API call,6,0.1707,0.0,page,R0 public
+/rest/basket/13,API call,10,0.1707,0.0,page,R0 public
+/rest/basket/14,API call,8,0.1707,0.0,page,R0 public
+/rest/basket/15,API call,8,0.1707,0.0,page,R0 public
+/rest/basket/6,API call,4,0.3099,0.0,page,R0 public
+/rest/basket/7,API call,16,0.3099,0.0,page,R0 public
+/rest/basket/8,API call,8,0.3099,0.0,page,R0 public
+/rest/basket/9,API call,16,0.3099,0.0,page,R0 public
+/rest/captcha/,API call,21,0.8915,0.0,page,R0 public
+/rest/languages,API call,75,0.8293,0.0,page,R0 public
+/rest/memories/,API call,10,0.9423,0.0,page,R0 public
+/rest/products/1/reviews,API call,5,0.1299,0.0,page,R0 public
+/rest/products/13/reviews,API call,2,0.1143,0.0,page,R0 public
+/rest/products/14/reviews,API call,8,0.1143,0.0,page,R0 public
+/rest/products/15/reviews,API call,1,0.1143,0.0,page,R0 public
+/rest/products/16/reviews,API call,1,0.1143,0.0,page,R0 public
+/rest/products/17/reviews,API call,2,0.1143,0.0,page,R0 public
+/rest/products/18/reviews,API call,1,0.1143,0.0,page,R0 public
+/rest/products/2/reviews,API call,1,0.1299,0.0,page,R0 public
+/rest/products/20/reviews,API call,1,0.1143,0.0,page,R0 public
+/rest/products/22/reviews,API call,3,0.1348,0.0,page,R0 public
+/rest/products/23/reviews,API call,4,0.1143,0.0,page,R0 public
+/rest/products/24/reviews,API call,2,0.1143,0.0,page,R0 public
+/rest/products/25/reviews,API call,4,0.1143,0.0,page,R0 public
+/rest/products/26/reviews,API call,3,0.1143,0.0,page,R0 public
+/rest/products/29/reviews,API call,1,0.1143,0.0,page,R0 public
+/rest/products/30/reviews,API call,2,0.1143,0.0,page,R0 public
+/rest/products/32/reviews,API call,3,0.1143,0.0,page,R0 public
+/rest/products/33/reviews,API call,4,0.1348,0.0,page,R0 public
+/rest/products/34/reviews,API call,3,0.1143,0.0,page,R0 public
+/rest/products/35/reviews,API call,5,0.1143,0.0,page,R0 public
+/rest/products/36/reviews,API call,3,0.1143,0.0,page,R0 public
+/rest/products/37/reviews,API call,2,0.1143,0.0,page,R0 public
+/rest/products/38/reviews,API call,1,0.1143,0.0,page,R0 public
+/rest/products/4/reviews,API call,2,0.1299,0.0,page,R0 public
+/rest/products/41/reviews,API call,1,0.1143,0.0,page,R0 public
+/rest/products/42/reviews,API call,2,0.1143,0.0,page,R0 public
+/rest/products/43/reviews,API call,2,0.1143,0.0,page,R0 public
+/rest/products/47/reviews,API call,1,0.1143,0.0,page,R0 public
+/rest/products/48/reviews,API call,2,0.1143,0.0,page,R0 public
+/rest/products/49/reviews,API call,3,0.1143,0.0,page,R0 public
+/rest/products/5/reviews,API call,2,0.1299,0.0,page,R0 public
+/rest/products/50/reviews,API call,7,0.1143,0.0,page,R0 public
+/rest/products/51/reviews,API call,1,0.1143,0.0,page,R0 public
+/rest/products/52/reviews,API call,3,0.1143,0.0,page,R0 public
+/rest/products/53/reviews,API call,4,0.1143,0.0,page,R0 public
+/rest/products/54/reviews,API call,2,0.1143,0.0,page,R0 public
+/rest/products/55/reviews,API call,1,0.1348,0.0,page,R0 public
+/rest/products/6/reviews,API call,1,0.1299,0.0,page,R0 public
+/rest/products/7/reviews,API call,1,0.1299,0.0,page,R0 public
+/rest/products/9/reviews,API call,4,0.1299,0.0,page,R0 public
+/rest/products/search,product search,198,0.1564,0.0202,page,R0 public
+/rest/user/change-password,API call,3,0.3011,0.0,page,R0 public
+/rest/user/login,API call,34,0.2446,0.0,page,R0 public
+/rest/user/whoami,API call,309,0.4018,0.0,page,R0 public
+/rolldown-runtime-BoHGiXSq.js,static file,77,0.9998,0.0,page,R0 public
+/scripts.js,static file,75,0.9946,0.0,page,R0 public
+/socket.io/,socket.io polling,225,0.9979,0.04,page,R0 public
+/styles.css,static file,75,0.9945,0.0,page,R0 public
+/,home page,77,0.6844,1.0,page,R2 + benign
+/about.component-IIqZi-j4.js,static file,10,0.0771,0.0,page,R2 + benign
+/api/Addresss,API call,9,0.0695,0.0,page,R2 + benign
+/api/BasketItems/,API call,40,0.0515,0.0,page,R2 + benign
+/api/Challenges/,API call,149,0.9791,1.0,page,R2 + benign
+/api/Feedbacks/,API call,21,0.0176,0.0,page,R2 + benign
+/api/Products/1,API call,5,0.0005,0.0,page,R2 + benign
+/api/Products/13,API call,2,0.0006,0.0,page,R2 + benign
+/api/Products/14,API call,8,0.0006,0.0,page,R2 + benign
+/api/Products/15,API call,1,0.0009,0.0,page,R2 + benign
+/api/Products/16,API call,1,0.0003,0.0,page,R2 + benign
+/api/Products/17,API call,2,0.0006,0.0,page,R2 + benign
+/api/Products/18,API call,1,0.0009,0.0,page,R2 + benign
+/api/Products/2,API call,1,0.0008,0.0,page,R2 + benign
+/api/Products/20,API call,1,0.0006,0.0,page,R2 + benign
+/api/Products/22,API call,3,0.0012,0.0,page,R2 + benign
+/api/Products/23,API call,4,0.0003,0.0,page,R2 + benign
+/api/Products/24,API call,2,0.0003,0.0,page,R2 + benign
+/api/Products/25,API call,4,0.0005,0.0,page,R2 + benign
+/api/Products/26,API call,3,0.0005,0.0,page,R2 + benign
+/api/Products/29,API call,1,0.0008,0.0,page,R2 + benign
+/api/Products/30,API call,2,0.0008,0.0,page,R2 + benign
+/api/Products/32,API call,3,0.0003,0.0,page,R2 + benign
+/api/Products/33,API call,4,0.0006,0.0,page,R2 + benign
+/api/Products/34,API call,3,0.0006,0.0,page,R2 + benign
+/api/Products/35,API call,5,0.0006,0.0,page,R2 + benign
+/api/Products/36,API call,3,0.0003,0.0,page,R2 + benign
+/api/Products/37,API call,2,0.0005,0.0,page,R2 + benign
+/api/Products/38,API call,1,0.0006,0.0,page,R2 + benign
+/api/Products/4,API call,2,0.0008,0.0,page,R2 + benign
+/api/Products/41,API call,1,0.0008,0.0,page,R2 + benign
+/api/Products/42,API call,2,0.0009,0.0,page,R2 + benign
+/api/Products/43,API call,2,0.0009,0.0,page,R2 + benign
+/api/Products/47,API call,1,0.0008,0.0,page,R2 + benign
+/api/Products/48,API call,2,0.0009,0.0,page,R2 + benign
+/api/Products/49,API call,3,0.0003,0.0,page,R2 + benign
+/api/Products/5,API call,2,0.0007,0.0,page,R2 + benign
+/api/Products/50,API call,7,0.0008,0.0,page,R2 + benign
+/api/Products/51,API call,1,0.0008,0.0,page,R2 + benign
+/api/Products/52,API call,3,0.0008,0.0,page,R2 + benign
+/api/Products/53,API call,4,0.0009,0.0,page,R2 + benign
+/api/Products/54,API call,2,0.0006,0.0,page,R2 + benign
+/api/Products/55,API call,1,0.0012,0.0,page,R2 + benign
+/api/Products/6,API call,1,0.0008,0.0,page,R2 + benign
+/api/Products/7,API call,1,0.0004,0.0,page,R2 + benign
+/api/Products/9,API call,4,0.001,0.0,page,R2 + benign
+/api/Quantitys/,API call,159,0.0527,0.0,page,R2 + benign
+/api/Recycles/,API call,9,0.0079,0.0,page,R2 + benign
+/api/SecurityAnswers/,API call,10,0.5382,1.0,page,R2 + benign
+/api/SecurityQuestions/,API call,10,0.8079,1.0,page,R2 + benign
+/api/Users/,API call,10,0.2547,1.0,page,R2 + benign
+/assets/i18n/en.json,static file,75,0.3098,1.0,page,R2 + benign
+/assets/public/favicon_js.ico,static file,275,0.8056,1.0,page,R2 + benign
+/assets/public/images/JuiceShop_Logo.png,static file,75,0.9989,1.0,page,R2 + benign
+/assets/public/images/carousel/1.jpg,static file,10,0.0338,0.0,page,R2 + benign
+/assets/public/images/carousel/2.jpg,static file,10,0.0256,0.0,page,R2 + benign
+/assets/public/images/chatbotAvatar.png,static file,9,0.0035,0.0,page,R2 + benign
+/assets/public/images/products/apple_juice-1x.avif,static file,116,0.0025,0.0,page,R2 + benign
+/assets/public/images/products/apple_pressings-1x.avif,static file,115,0.0051,0.0,page,R2 + benign
+/assets/public/images/products/apple_pressings.jpg,static file,9,0.1261,0.0,page,R2 + benign
+/assets/public/images/products/artwork2-1x.avif,static file,116,0.0,0.0,page,R2 + benign
+/assets/public/images/products/banana_juice-1x.avif,static file,116,0.0023,0.0,page,R2 + benign
+/assets/public/images/products/basil_smoothie-1x.avif,static file,114,0.0015,0.0,page,R2 + benign
+/assets/public/images/products/berry_juice-1x.avif,static file,117,0.0011,0.0,page,R2 + benign
+/assets/public/images/products/braga-1x.avif,static file,113,0.0003,0.0,page,R2 + benign
+/assets/public/images/products/card_alpha-1x.avif,static file,115,0.004,0.0,page,R2 + benign
+/assets/public/images/products/carrot_juice-1x.avif,static file,111,0.0017,0.0,page,R2 + benign
+/assets/public/images/products/dragonfruit_juice-1x.avif,static file,112,0.0005,0.0,page,R2 + benign
+/assets/public/images/products/eggfruit_juice-1x.avif,static file,111,0.0023,0.0,page,R2 + benign
+/assets/public/images/products/elderflower_cordial-1x.avif,static file,112,0.0017,0.0,page,R2 + benign
+/assets/public/images/products/fan_facemask-1x.avif,static file,116,0.0024,0.0,page,R2 + benign
+/assets/public/images/products/fan_girlie-1x.avif,static file,111,0.004,0.0,page,R2 + benign
+/assets/public/images/products/fruit_press-1x.avif,static file,112,0.0075,0.0,page,R2 + benign
+/assets/public/images/products/fruit_press.jpg,static file,9,0.1177,0.0,page,R2 + benign
+/assets/public/images/products/grape_juice-1x.avif,static file,115,0.0023,0.0,page,R2 + benign
+/assets/public/images/products/green_smoothie-1x.avif,static file,109,0.001,0.0,page,R2 + benign
+/assets/public/images/products/lemon_juice-1x.avif,static file,113,0.0023,0.0,page,R2 + benign
+/assets/public/images/products/melon_bike-1x.avif,static file,112,0.0027,0.0,page,R2 + benign
+/assets/public/images/products/melon_juice-1x.avif,static file,113,0.0009,0.0,page,R2 + benign
+/assets/public/images/products/no-results.png,static file,10,0.0985,0.0,page,R2 + benign
+/assets/public/images/products/permafrost-1x.avif,static file,112,0.0,0.0,page,R2 + benign
+/assets/public/images/products/pineapple_juice-1x.avif,static file,4,0.0026,0.0,page,R2 + benign
+/assets/public/images/uploads/%E1%93%9A%E1%98%8F%E1%97%A2-,static file,10,0.0014,0.0,page,R2 + benign
+/assets/public/images/uploads/BeeHaven.png,static file,9,0.8887,1.0,page,R2 + benign
+/assets/public/images/uploads/IMG_4253.jpg,static file,9,0.9554,1.0,page,R2 + benign
+/assets/public/images/uploads/building-something-literally-bottom-up-1721152342603.jpg,static file,9,0.0015,0.0,page,R2 + benign
+/assets/public/images/uploads/everything-up-and-running!-1721152385146.jpg,static file,9,0.0004,0.0,page,R2 + benign
+/assets/public/images/uploads/favorite-hiking-place.png,static file,9,0.1212,0.0,page,R2 + benign
+/assets/public/images/uploads/magn(et)ificent!-1571814229653.jpg,static file,10,0.9967,1.0,page,R2 + benign
+/assets/public/images/uploads/my-rare-collectors-item!-[%CC%B2%CC%85$%CC%B2%CC%85(%CC%B2%CC%85-%CD%A1%C2%B0-%CD%9C%CA%96-%CD%A1%C2%B0%CC%B2%CC%85)%CC%B2%CC%85$%CC%B2%CC%85]-1572603645543.jpg,static file,10,0.0,0.0,page,R2 + benign
+/assets/public/images/uploads/putting-in-the-hardware-1721152366854.jpg,static file,9,1e-04,0.0,page,R2 + benign
+"/assets/public/images/uploads/sorted-the-pieces,-starting-assembly-process-1721152307290.jpg",static file,9,0.0081,0.0,page,R2 + benign
+/chunk-ChpS9ZCw.js,static file,75,0.9661,1.0,page,R2 + benign
+/chunk-DBPdFzgj.js,static file,77,0.9386,1.0,page,R2 + benign
+/chunk-DUxhVIAN.js,static file,75,0.9981,1.0,page,R2 + benign
+/main.js,static file,75,0.9244,1.0,page,R2 + benign
+/media/material-icons-LEZCGFVT.woff2,static file,75,0.9674,1.0,page,R2 + benign
+/polyfills.js,static file,75,0.5664,1.0,page,R2 + benign
+/recycle.component-JGiJ1XBA.js,static file,9,0.9256,1.0,page,R2 + benign
+/rest/admin/application-configuration,API call,505,0.0337,0.0,page,R2 + benign
+/rest/admin/application-version,API call,150,0.1222,0.0,page,R2 + benign
+/rest/basket/10,API call,14,0.0038,0.0,page,R2 + benign
+/rest/basket/11,API call,18,0.0017,0.0,page,R2 + benign
+/rest/basket/12,API call,6,0.0117,0.0,page,R2 + benign
+/rest/basket/13,API call,10,0.0038,0.0,page,R2 + benign
+/rest/basket/14,API call,8,0.0117,0.0,page,R2 + benign
+/rest/basket/15,API call,8,0.0022,0.0,page,R2 + benign
+/rest/basket/6,API call,4,0.0022,0.0,page,R2 + benign
+/rest/basket/7,API call,16,0.0022,0.0,page,R2 + benign
+/rest/basket/8,API call,8,0.0117,0.0,page,R2 + benign
+/rest/basket/9,API call,16,0.0022,0.0,page,R2 + benign
+/rest/captcha/,API call,21,0.2076,0.0,page,R2 + benign
+/rest/languages,API call,75,0.1553,0.0,page,R2 + benign
+/rest/memories/,API call,10,0.2237,1.0,page,R2 + benign
+/rest/products/1/reviews,API call,5,0.0083,0.0,page,R2 + benign
+/rest/products/13/reviews,API call,2,0.0009,0.0,page,R2 + benign
+/rest/products/14/reviews,API call,8,0.0014,0.0,page,R2 + benign
+/rest/products/15/reviews,API call,1,0.0005,0.0,page,R2 + benign
+/rest/products/16/reviews,API call,1,0.0014,0.0,page,R2 + benign
+/rest/products/17/reviews,API call,2,0.0067,0.0,page,R2 + benign
+/rest/products/18/reviews,API call,1,0.0005,0.0,page,R2 + benign
+/rest/products/2/reviews,API call,1,0.017,0.0,page,R2 + benign
+/rest/products/20/reviews,API call,1,0.001,0.0,page,R2 + benign
+/rest/products/22/reviews,API call,3,0.0068,0.0,page,R2 + benign
+/rest/products/23/reviews,API call,4,0.001,0.0,page,R2 + benign
+/rest/products/24/reviews,API call,2,0.0014,0.0,page,R2 + benign
+/rest/products/25/reviews,API call,4,0.0005,0.0,page,R2 + benign
+/rest/products/26/reviews,API call,3,0.0009,0.0,page,R2 + benign
+/rest/products/29/reviews,API call,1,0.0067,0.0,page,R2 + benign
+/rest/products/30/reviews,API call,2,0.0009,0.0,page,R2 + benign
+/rest/products/32/reviews,API call,3,0.0067,0.0,page,R2 + benign
+/rest/products/33/reviews,API call,4,0.0068,0.0,page,R2 + benign
+/rest/products/34/reviews,API call,3,0.0067,0.0,page,R2 + benign
+/rest/products/35/reviews,API call,5,0.001,0.0,page,R2 + benign
+/rest/products/36/reviews,API call,3,0.0067,0.0,page,R2 + benign
+/rest/products/37/reviews,API call,2,0.0067,0.0,page,R2 + benign
+/rest/products/38/reviews,API call,1,0.0014,0.0,page,R2 + benign
+/rest/products/4/reviews,API call,2,0.0083,0.0,page,R2 + benign
+/rest/products/41/reviews,API call,1,0.0005,0.0,page,R2 + benign
+/rest/products/42/reviews,API call,2,0.0005,0.0,page,R2 + benign
+/rest/products/43/reviews,API call,2,0.0067,0.0,page,R2 + benign
+/rest/products/47/reviews,API call,1,0.0014,0.0,page,R2 + benign
+/rest/products/48/reviews,API call,2,0.001,0.0,page,R2 + benign
+/rest/products/49/reviews,API call,3,0.0014,0.0,page,R2 + benign
+/rest/products/5/reviews,API call,2,0.0083,0.0,page,R2 + benign
+/rest/products/50/reviews,API call,7,0.0067,0.0,page,R2 + benign
+/rest/products/51/reviews,API call,1,0.0009,0.0,page,R2 + benign
+/rest/products/52/reviews,API call,3,0.0067,0.0,page,R2 + benign
+/rest/products/53/reviews,API call,4,0.001,0.0,page,R2 + benign
+/rest/products/54/reviews,API call,2,0.0005,0.0,page,R2 + benign
+/rest/products/55/reviews,API call,1,0.0068,0.0,page,R2 + benign
+/rest/products/6/reviews,API call,1,0.0068,0.0,page,R2 + benign
+/rest/products/7/reviews,API call,1,0.017,0.0,page,R2 + benign
+/rest/products/9/reviews,API call,4,0.0012,0.0,page,R2 + benign
+/rest/products/search,product search,198,0.0028,0.0606,page,R2 + benign
+/rest/user/change-password,API call,3,0.2731,1.0,page,R2 + benign
+/rest/user/login,API call,34,0.0184,0.0,page,R2 + benign
+/rest/user/whoami,API call,309,0.0078,0.0,page,R2 + benign
+/rolldown-runtime-BoHGiXSq.js,static file,77,0.8189,1.0,page,R2 + benign
+/scripts.js,static file,75,0.3353,1.0,page,R2 + benign
+/socket.io/,socket.io polling,225,0.9913,1.0,page,R2 + benign
+/styles.css,static file,75,0.7018,1.0,page,R2 + benign
+/,home page,77,0.9148,1.0,page,R3 + benign + attacks
+/about.component-IIqZi-j4.js,static file,10,0.2325,0.0,page,R3 + benign + attacks
+/api/Addresss,API call,9,0.0573,0.0,page,R3 + benign + attacks
+/api/BasketItems/,API call,40,0.0291,0.0,page,R3 + benign + attacks
+/api/Challenges/,API call,149,0.8416,1.0,page,R3 + benign + attacks
+/api/Feedbacks/,API call,21,0.0366,0.0,page,R3 + benign + attacks
+/api/Products/1,API call,5,1e-04,0.0,page,R3 + benign + attacks
+/api/Products/13,API call,2,0.0007,0.0,page,R3 + benign + attacks
+/api/Products/14,API call,8,0.0007,0.0,page,R3 + benign + attacks
+/api/Products/15,API call,1,0.002,0.0,page,R3 + benign + attacks
+/api/Products/16,API call,1,0.0002,0.0,page,R3 + benign + attacks
+/api/Products/17,API call,2,0.0007,0.0,page,R3 + benign + attacks
+/api/Products/18,API call,1,0.002,0.0,page,R3 + benign + attacks
+/api/Products/2,API call,1,0.0003,0.0,page,R3 + benign + attacks
+/api/Products/20,API call,1,0.0007,0.0,page,R3 + benign + attacks
+/api/Products/22,API call,3,0.0021,0.0,page,R3 + benign + attacks
+/api/Products/23,API call,4,0.0002,0.0,page,R3 + benign + attacks
+/api/Products/24,API call,2,0.0002,0.0,page,R3 + benign + attacks
+/api/Products/25,API call,4,1e-04,0.0,page,R3 + benign + attacks
+/api/Products/26,API call,3,1e-04,0.0,page,R3 + benign + attacks
+/api/Products/29,API call,1,0.0021,0.0,page,R3 + benign + attacks
+/api/Products/30,API call,2,0.0021,0.0,page,R3 + benign + attacks
+/api/Products/32,API call,3,0.0002,0.0,page,R3 + benign + attacks
+/api/Products/33,API call,4,0.0002,0.0,page,R3 + benign + attacks
+/api/Products/34,API call,3,0.0007,0.0,page,R3 + benign + attacks
+/api/Products/35,API call,5,0.0007,0.0,page,R3 + benign + attacks
+/api/Products/36,API call,3,0.0002,0.0,page,R3 + benign + attacks
+/api/Products/37,API call,2,1e-04,0.0,page,R3 + benign + attacks
+/api/Products/38,API call,1,0.0007,0.0,page,R3 + benign + attacks
+/api/Products/4,API call,2,0.0003,0.0,page,R3 + benign + attacks
+/api/Products/41,API call,1,0.0021,0.0,page,R3 + benign + attacks
+/api/Products/42,API call,2,0.002,0.0,page,R3 + benign + attacks
+/api/Products/43,API call,2,0.002,0.0,page,R3 + benign + attacks
+/api/Products/47,API call,1,0.0021,0.0,page,R3 + benign + attacks
+/api/Products/48,API call,2,0.002,0.0,page,R3 + benign + attacks
+/api/Products/49,API call,3,0.0002,0.0,page,R3 + benign + attacks
+/api/Products/5,API call,2,0.0008,0.0,page,R3 + benign + attacks
+/api/Products/50,API call,7,0.0021,0.0,page,R3 + benign + attacks
+/api/Products/51,API call,1,0.0021,0.0,page,R3 + benign + attacks
+/api/Products/52,API call,3,0.0021,0.0,page,R3 + benign + attacks
+/api/Products/53,API call,4,0.002,0.0,page,R3 + benign + attacks
+/api/Products/54,API call,2,0.0007,0.0,page,R3 + benign + attacks
+/api/Products/55,API call,1,0.0021,0.0,page,R3 + benign + attacks
+/api/Products/6,API call,1,0.0003,0.0,page,R3 + benign + attacks
+/api/Products/7,API call,1,1e-04,0.0,page,R3 + benign + attacks
+/api/Products/9,API call,4,0.0013,0.0,page,R3 + benign + attacks
+/api/Quantitys/,API call,159,0.0277,0.0,page,R3 + benign + attacks
+/api/Recycles/,API call,9,0.0053,0.0,page,R3 + benign + attacks
+/api/SecurityAnswers/,API call,10,0.2915,1.0,page,R3 + benign + attacks
+/api/SecurityQuestions/,API call,10,0.7965,1.0,page,R3 + benign + attacks
+/api/Users/,API call,10,0.4916,1.0,page,R3 + benign + attacks
+/assets/i18n/en.json,static file,75,0.3643,1.0,page,R3 + benign + attacks
+/assets/public/favicon_js.ico,static file,275,0.7639,1.0,page,R3 + benign + attacks
+/assets/public/images/JuiceShop_Logo.png,static file,75,0.9987,1.0,page,R3 + benign + attacks
+/assets/public/images/carousel/1.jpg,static file,10,0.0049,0.0,page,R3 + benign + attacks
+/assets/public/images/carousel/2.jpg,static file,10,0.006,0.0,page,R3 + benign + attacks
+/assets/public/images/chatbotAvatar.png,static file,9,0.002,0.0,page,R3 + benign + attacks
+/assets/public/images/products/apple_juice-1x.avif,static file,116,0.0063,0.0,page,R3 + benign + attacks
+/assets/public/images/products/apple_pressings-1x.avif,static file,115,0.0092,0.0,page,R3 + benign + attacks
+/assets/public/images/products/apple_pressings.jpg,static file,9,0.1514,0.0,page,R3 + benign + attacks
+/assets/public/images/products/artwork2-1x.avif,static file,116,0.0,0.0,page,R3 + benign + attacks
+/assets/public/images/products/banana_juice-1x.avif,static file,116,0.0017,0.0,page,R3 + benign + attacks
+/assets/public/images/products/basil_smoothie-1x.avif,static file,114,0.003,0.0,page,R3 + benign + attacks
+/assets/public/images/products/berry_juice-1x.avif,static file,117,0.003,0.0,page,R3 + benign + attacks
+/assets/public/images/products/braga-1x.avif,static file,113,0.0011,0.0,page,R3 + benign + attacks
+/assets/public/images/products/card_alpha-1x.avif,static file,115,0.0081,0.0,page,R3 + benign + attacks
+/assets/public/images/products/carrot_juice-1x.avif,static file,111,0.0037,0.0,page,R3 + benign + attacks
+/assets/public/images/products/dragonfruit_juice-1x.avif,static file,112,0.0029,0.0,page,R3 + benign + attacks
+/assets/public/images/products/eggfruit_juice-1x.avif,static file,111,0.0014,0.0,page,R3 + benign + attacks
+/assets/public/images/products/elderflower_cordial-1x.avif,static file,112,0.0057,0.0,page,R3 + benign + attacks
+/assets/public/images/products/fan_facemask-1x.avif,static file,116,0.0019,0.0,page,R3 + benign + attacks
+/assets/public/images/products/fan_girlie-1x.avif,static file,111,0.0062,0.0,page,R3 + benign + attacks
+/assets/public/images/products/fruit_press-1x.avif,static file,112,0.0172,0.0,page,R3 + benign + attacks
+/assets/public/images/products/fruit_press.jpg,static file,9,0.0473,0.0,page,R3 + benign + attacks
+/assets/public/images/products/grape_juice-1x.avif,static file,115,0.0051,0.0,page,R3 + benign + attacks
+/assets/public/images/products/green_smoothie-1x.avif,static file,109,0.0021,0.0,page,R3 + benign + attacks
+/assets/public/images/products/lemon_juice-1x.avif,static file,113,0.0017,0.0,page,R3 + benign + attacks
+/assets/public/images/products/melon_bike-1x.avif,static file,112,0.0031,0.0,page,R3 + benign + attacks
+/assets/public/images/products/melon_juice-1x.avif,static file,113,0.0027,0.0,page,R3 + benign + attacks
+/assets/public/images/products/no-results.png,static file,10,0.2082,0.0,page,R3 + benign + attacks
+/assets/public/images/products/permafrost-1x.avif,static file,112,0.0003,0.0,page,R3 + benign + attacks
+/assets/public/images/products/pineapple_juice-1x.avif,static file,4,0.0014,0.0,page,R3 + benign + attacks
+/assets/public/images/uploads/%E1%93%9A%E1%98%8F%E1%97%A2-,static file,10,0.0,0.0,page,R3 + benign + attacks
+/assets/public/images/uploads/BeeHaven.png,static file,9,0.9193,1.0,page,R3 + benign + attacks
+/assets/public/images/uploads/IMG_4253.jpg,static file,9,0.9456,1.0,page,R3 + benign + attacks
+/assets/public/images/uploads/building-something-literally-bottom-up-1721152342603.jpg,static file,9,0.0032,0.0,page,R3 + benign + attacks
+/assets/public/images/uploads/everything-up-and-running!-1721152385146.jpg,static file,9,0.2159,0.0,page,R3 + benign + attacks
+/assets/public/images/uploads/favorite-hiking-place.png,static file,9,0.0564,0.0,page,R3 + benign + attacks
+/assets/public/images/uploads/magn(et)ificent!-1571814229653.jpg,static file,10,0.9914,1.0,page,R3 + benign + attacks
+/assets/public/images/uploads/my-rare-collectors-item!-[%CC%B2%CC%85$%CC%B2%CC%85(%CC%B2%CC%85-%CD%A1%C2%B0-%CD%9C%CA%96-%CD%A1%C2%B0%CC%B2%CC%85)%CC%B2%CC%85$%CC%B2%CC%85]-1572603645543.jpg,static file,10,0.0009,0.0,page,R3 + benign + attacks
+/assets/public/images/uploads/putting-in-the-hardware-1721152366854.jpg,static file,9,0.0465,0.0,page,R3 + benign + attacks
+"/assets/public/images/uploads/sorted-the-pieces,-starting-assembly-process-1721152307290.jpg",static file,9,0.0352,0.0,page,R3 + benign + attacks
+/chunk-ChpS9ZCw.js,static file,75,0.9812,1.0,page,R3 + benign + attacks
+/chunk-DBPdFzgj.js,static file,77,0.946,1.0,page,R3 + benign + attacks
+/chunk-DUxhVIAN.js,static file,75,0.9949,1.0,page,R3 + benign + attacks
+/main.js,static file,75,0.9427,1.0,page,R3 + benign + attacks
+/media/material-icons-LEZCGFVT.woff2,static file,75,0.9952,1.0,page,R3 + benign + attacks
+/polyfills.js,static file,75,0.7484,1.0,page,R3 + benign + attacks
+/recycle.component-JGiJ1XBA.js,static file,9,0.9444,1.0,page,R3 + benign + attacks
+/rest/admin/application-configuration,API call,505,0.06,0.0,page,R3 + benign + attacks
+/rest/admin/application-version,API call,150,0.0762,0.0,page,R3 + benign + attacks
+/rest/basket/10,API call,14,0.0003,0.0,page,R3 + benign + attacks
+/rest/basket/11,API call,18,0.0006,0.0,page,R3 + benign + attacks
+/rest/basket/12,API call,6,0.0013,0.0,page,R3 + benign + attacks
+/rest/basket/13,API call,10,0.0003,0.0,page,R3 + benign + attacks
+/rest/basket/14,API call,8,0.0013,0.0,page,R3 + benign + attacks
+/rest/basket/15,API call,8,0.0002,0.0,page,R3 + benign + attacks
+/rest/basket/6,API call,4,0.0008,0.0,page,R3 + benign + attacks
+/rest/basket/7,API call,16,0.0008,0.0,page,R3 + benign + attacks
+/rest/basket/8,API call,8,0.0047,0.0,page,R3 + benign + attacks
+/rest/basket/9,API call,16,0.0008,0.0,page,R3 + benign + attacks
+/rest/captcha/,API call,21,0.3137,0.0,page,R3 + benign + attacks
+/rest/languages,API call,75,0.8577,1.0,page,R3 + benign + attacks
+/rest/memories/,API call,10,0.1063,0.0,page,R3 + benign + attacks
+/rest/products/1/reviews,API call,5,0.0035,0.0,page,R3 + benign + attacks
+/rest/products/13/reviews,API call,2,0.001,0.0,page,R3 + benign + attacks
+/rest/products/14/reviews,API call,8,0.0005,0.0,page,R3 + benign + attacks
+/rest/products/15/reviews,API call,1,0.0009,0.0,page,R3 + benign + attacks
+/rest/products/16/reviews,API call,1,0.0005,0.0,page,R3 + benign + attacks
+/rest/products/17/reviews,API call,2,0.001,0.0,page,R3 + benign + attacks
+/rest/products/18/reviews,API call,1,0.0009,0.0,page,R3 + benign + attacks
+/rest/products/2/reviews,API call,1,0.007,0.0,page,R3 + benign + attacks
+/rest/products/20/reviews,API call,1,0.0004,0.0,page,R3 + benign + attacks
+/rest/products/22/reviews,API call,3,0.0011,0.0,page,R3 + benign + attacks
+/rest/products/23/reviews,API call,4,0.0004,0.0,page,R3 + benign + attacks
+/rest/products/24/reviews,API call,2,0.0005,0.0,page,R3 + benign + attacks
+/rest/products/25/reviews,API call,4,0.0009,0.0,page,R3 + benign + attacks
+/rest/products/26/reviews,API call,3,0.001,0.0,page,R3 + benign + attacks
+/rest/products/29/reviews,API call,1,0.001,0.0,page,R3 + benign + attacks
+/rest/products/30/reviews,API call,2,0.001,0.0,page,R3 + benign + attacks
+/rest/products/32/reviews,API call,3,0.001,0.0,page,R3 + benign + attacks
+/rest/products/33/reviews,API call,4,0.0011,0.0,page,R3 + benign + attacks
+/rest/products/34/reviews,API call,3,0.001,0.0,page,R3 + benign + attacks
+/rest/products/35/reviews,API call,5,0.0004,0.0,page,R3 + benign + attacks
+/rest/products/36/reviews,API call,3,0.001,0.0,page,R3 + benign + attacks
+/rest/products/37/reviews,API call,2,0.001,0.0,page,R3 + benign + attacks
+/rest/products/38/reviews,API call,1,0.0005,0.0,page,R3 + benign + attacks
+/rest/products/4/reviews,API call,2,0.0035,0.0,page,R3 + benign + attacks
+/rest/products/41/reviews,API call,1,0.0009,0.0,page,R3 + benign + attacks
+/rest/products/42/reviews,API call,2,0.0009,0.0,page,R3 + benign + attacks
+/rest/products/43/reviews,API call,2,0.001,0.0,page,R3 + benign + attacks
+/rest/products/47/reviews,API call,1,0.0005,0.0,page,R3 + benign + attacks
+/rest/products/48/reviews,API call,2,0.0004,0.0,page,R3 + benign + attacks
+/rest/products/49/reviews,API call,3,0.0005,0.0,page,R3 + benign + attacks
+/rest/products/5/reviews,API call,2,0.0035,0.0,page,R3 + benign + attacks
+/rest/products/50/reviews,API call,7,0.001,0.0,page,R3 + benign + attacks
+/rest/products/51/reviews,API call,1,0.001,0.0,page,R3 + benign + attacks
+/rest/products/52/reviews,API call,3,0.001,0.0,page,R3 + benign + attacks
+/rest/products/53/reviews,API call,4,0.0004,0.0,page,R3 + benign + attacks
+/rest/products/54/reviews,API call,2,0.0009,0.0,page,R3 + benign + attacks
+/rest/products/55/reviews,API call,1,0.0011,0.0,page,R3 + benign + attacks
+/rest/products/6/reviews,API call,1,0.0031,0.0,page,R3 + benign + attacks
+/rest/products/7/reviews,API call,1,0.007,0.0,page,R3 + benign + attacks
+/rest/products/9/reviews,API call,4,0.0284,0.0,page,R3 + benign + attacks
+/rest/products/search,product search,198,0.0335,0.0606,page,R3 + benign + attacks
+/rest/user/change-password,API call,3,0.1082,0.3333,page,R3 + benign + attacks
+/rest/user/login,API call,34,0.0292,0.0,page,R3 + benign + attacks
+/rest/user/whoami,API call,309,0.1251,0.0,page,R3 + benign + attacks
+/rolldown-runtime-BoHGiXSq.js,static file,77,0.8061,1.0,page,R3 + benign + attacks
+/scripts.js,static file,75,0.4748,1.0,page,R3 + benign + attacks
+/socket.io/,socket.io polling,225,0.975,1.0,page,R3 + benign + attacks
+/styles.css,static file,75,0.8425,1.0,page,R3 + benign + attacks
+/,home page,77,0.9457,0.0,area,R0 public
+/about.component-IIqZi-j4.js,static file,10,0.9997,0.0,area,R0 public
+/api/Addresss,API call,9,0.999,0.0,area,R0 public
+/api/BasketItems/,API call,40,0.9991,0.0,area,R0 public
+/api/Challenges/,API call,149,0.9999,0.0,area,R0 public
+/api/Feedbacks/,API call,21,0.9875,0.0,area,R0 public
+/api/Products/1,API call,5,0.9997,0.0,area,R0 public
+/api/Products/13,API call,2,0.9999,0.0,area,R0 public
+/api/Products/14,API call,8,0.9999,0.0,area,R0 public
+/api/Products/15,API call,1,0.9999,0.0,area,R0 public
+/api/Products/16,API call,1,0.9999,0.0,area,R0 public
+/api/Products/17,API call,2,0.9999,0.0,area,R0 public
+/api/Products/18,API call,1,0.9999,0.0,area,R0 public
+/api/Products/2,API call,1,0.9997,0.0,area,R0 public
+/api/Products/20,API call,1,0.9999,0.0,area,R0 public
+/api/Products/22,API call,3,0.9999,0.0,area,R0 public
+/api/Products/23,API call,4,0.9999,0.0,area,R0 public
+/api/Products/24,API call,2,0.9999,0.0,area,R0 public
+/api/Products/25,API call,4,0.9999,0.0,area,R0 public
+/api/Products/26,API call,3,0.9999,0.0,area,R0 public
+/api/Products/29,API call,1,0.9999,0.0,area,R0 public
+/api/Products/30,API call,2,0.9999,0.0,area,R0 public
+/api/Products/32,API call,3,0.9999,0.0,area,R0 public
+/api/Products/33,API call,4,0.9999,0.0,area,R0 public
+/api/Products/34,API call,3,0.9999,0.0,area,R0 public
+/api/Products/35,API call,5,0.9999,0.0,area,R0 public
+/api/Products/36,API call,3,0.9999,0.0,area,R0 public
+/api/Products/37,API call,2,0.9999,0.0,area,R0 public
+/api/Products/38,API call,1,0.9999,0.0,area,R0 public
+/api/Products/4,API call,2,0.9997,0.0,area,R0 public
+/api/Products/41,API call,1,0.9999,0.0,area,R0 public
+/api/Products/42,API call,2,0.9999,0.0,area,R0 public
+/api/Products/43,API call,2,0.9999,0.0,area,R0 public
+/api/Products/47,API call,1,0.9999,0.0,area,R0 public
+/api/Products/48,API call,2,0.9999,0.0,area,R0 public
+/api/Products/49,API call,3,0.9999,0.0,area,R0 public
+/api/Products/5,API call,2,0.9997,0.0,area,R0 public
+/api/Products/50,API call,7,0.9999,0.0,area,R0 public
+/api/Products/51,API call,1,0.9999,0.0,area,R0 public
+/api/Products/52,API call,3,0.9999,0.0,area,R0 public
+/api/Products/53,API call,4,0.9999,0.0,area,R0 public
+/api/Products/54,API call,2,0.9999,0.0,area,R0 public
+/api/Products/55,API call,1,0.9999,0.0,area,R0 public
+/api/Products/6,API call,1,0.9997,0.0,area,R0 public
+/api/Products/7,API call,1,0.9997,0.0,area,R0 public
+/api/Products/9,API call,4,0.9997,0.0,area,R0 public
+/api/Quantitys/,API call,159,0.999,0.0,area,R0 public
+/api/Recycles/,API call,9,0.9988,0.0,area,R0 public
+/api/SecurityAnswers/,API call,10,0.9964,0.0,area,R0 public
+/api/SecurityQuestions/,API call,10,0.9997,0.0,area,R0 public
+/api/Users/,API call,10,0.9984,0.0,area,R0 public
+/assets/i18n/en.json,static file,75,0.5511,0.0,area,R0 public
+/assets/public/favicon_js.ico,static file,275,0.7888,0.0,area,R0 public
+/assets/public/images/JuiceShop_Logo.png,static file,75,0.9986,0.0,area,R0 public
+/assets/public/images/carousel/1.jpg,static file,10,0.1823,0.0,area,R0 public
+/assets/public/images/carousel/2.jpg,static file,10,0.1823,0.0,area,R0 public
+/assets/public/images/chatbotAvatar.png,static file,9,0.9499,0.0,area,R0 public
+/assets/public/images/products/apple_juice-1x.avif,static file,116,0.5574,0.0,area,R0 public
+/assets/public/images/products/apple_pressings-1x.avif,static file,115,0.4991,0.0,area,R0 public
+/assets/public/images/products/apple_pressings.jpg,static file,9,0.3186,0.0,area,R0 public
+/assets/public/images/products/artwork2-1x.avif,static file,116,0.2319,0.0,area,R0 public
+/assets/public/images/products/banana_juice-1x.avif,static file,116,0.5853,0.0,area,R0 public
+/assets/public/images/products/basil_smoothie-1x.avif,static file,114,0.5957,0.0,area,R0 public
+/assets/public/images/products/berry_juice-1x.avif,static file,117,0.5357,0.0,area,R0 public
+/assets/public/images/products/braga-1x.avif,static file,113,0.2999,0.0,area,R0 public
+/assets/public/images/products/card_alpha-1x.avif,static file,115,0.5046,0.0,area,R0 public
+/assets/public/images/products/carrot_juice-1x.avif,static file,111,0.5857,0.0,area,R0 public
+/assets/public/images/products/dragonfruit_juice-1x.avif,static file,112,0.7024,0.0,area,R0 public
+/assets/public/images/products/eggfruit_juice-1x.avif,static file,111,0.621,0.0,area,R0 public
+/assets/public/images/products/elderflower_cordial-1x.avif,static file,112,0.6132,0.0,area,R0 public
+/assets/public/images/products/fan_facemask-1x.avif,static file,116,0.5855,0.0,area,R0 public
+/assets/public/images/products/fan_girlie-1x.avif,static file,111,0.4923,0.0,area,R0 public
+/assets/public/images/products/fruit_press-1x.avif,static file,112,0.5595,0.0,area,R0 public
+/assets/public/images/products/fruit_press.jpg,static file,9,0.4519,0.0,area,R0 public
+/assets/public/images/products/grape_juice-1x.avif,static file,115,0.5417,0.0,area,R0 public
+/assets/public/images/products/green_smoothie-1x.avif,static file,109,0.6605,0.0,area,R0 public
+/assets/public/images/products/lemon_juice-1x.avif,static file,113,0.5334,0.0,area,R0 public
+/assets/public/images/products/melon_bike-1x.avif,static file,112,0.4712,0.0,area,R0 public
+/assets/public/images/products/melon_juice-1x.avif,static file,113,0.5334,0.0,area,R0 public
+/assets/public/images/products/no-results.png,static file,10,0.4586,0.0,area,R0 public
+/assets/public/images/products/permafrost-1x.avif,static file,112,0.4288,0.0,area,R0 public
+/assets/public/images/products/pineapple_juice-1x.avif,static file,4,0.5969,0.0,area,R0 public
+/assets/public/images/uploads/%E1%93%9A%E1%98%8F%E1%97%A2-,static file,10,0.4897,0.0,area,R0 public
+/assets/public/images/uploads/BeeHaven.png,static file,9,0.9807,0.0,area,R0 public
+/assets/public/images/uploads/IMG_4253.jpg,static file,9,0.9927,0.0,area,R0 public
+/assets/public/images/uploads/building-something-literally-bottom-up-1721152342603.jpg,static file,9,0.163,0.0,area,R0 public
+/assets/public/images/uploads/everything-up-and-running!-1721152385146.jpg,static file,9,0.6724,0.0,area,R0 public
+/assets/public/images/uploads/favorite-hiking-place.png,static file,9,0.6571,0.0,area,R0 public
+/assets/public/images/uploads/magn(et)ificent!-1571814229653.jpg,static file,10,0.9775,0.0,area,R0 public
+/assets/public/images/uploads/my-rare-collectors-item!-[%CC%B2%CC%85$%CC%B2%CC%85(%CC%B2%CC%85-%CD%A1%C2%B0-%CD%9C%CA%96-%CD%A1%C2%B0%CC%B2%CC%85)%CC%B2%CC%85$%CC%B2%CC%85]-1572603645543.jpg,static file,10,0.9738,0.0,area,R0 public
+/assets/public/images/uploads/putting-in-the-hardware-1721152366854.jpg,static file,9,0.5188,0.0,area,R0 public
+"/assets/public/images/uploads/sorted-the-pieces,-starting-assembly-process-1721152307290.jpg",static file,9,0.0513,0.0,area,R0 public
+/chunk-ChpS9ZCw.js,static file,75,1.0,0.0,area,R0 public
+/chunk-DBPdFzgj.js,static file,77,1.0,0.0,area,R0 public
+/chunk-DUxhVIAN.js,static file,75,0.9999,0.0,area,R0 public
+/main.js,static file,75,0.9017,0.0,area,R0 public
+/media/material-icons-LEZCGFVT.woff2,static file,75,0.9571,0.0,area,R0 public
+/polyfills.js,static file,75,0.9956,0.0,area,R0 public
+/recycle.component-JGiJ1XBA.js,static file,9,0.9995,0.0,area,R0 public
+/rest/admin/application-configuration,API call,505,0.6236,0.0,area,R0 public
+/rest/admin/application-version,API call,150,0.7908,0.0,area,R0 public
+/rest/basket/10,API call,14,0.1707,0.0,area,R0 public
+/rest/basket/11,API call,18,0.2148,0.0,area,R0 public
+/rest/basket/12,API call,6,0.1707,0.0,area,R0 public
+/rest/basket/13,API call,10,0.1707,0.0,area,R0 public
+/rest/basket/14,API call,8,0.1707,0.0,area,R0 public
+/rest/basket/15,API call,8,0.1707,0.0,area,R0 public
+/rest/basket/6,API call,4,0.3099,0.0,area,R0 public
+/rest/basket/7,API call,16,0.3099,0.0,area,R0 public
+/rest/basket/8,API call,8,0.3099,0.0,area,R0 public
+/rest/basket/9,API call,16,0.3099,0.0,area,R0 public
+/rest/captcha/,API call,21,0.8915,0.0,area,R0 public
+/rest/languages,API call,75,0.8293,0.0,area,R0 public
+/rest/memories/,API call,10,0.9423,0.0,area,R0 public
+/rest/products/1/reviews,API call,5,0.1299,0.0,area,R0 public
+/rest/products/13/reviews,API call,2,0.1143,0.0,area,R0 public
+/rest/products/14/reviews,API call,8,0.1143,0.0,area,R0 public
+/rest/products/15/reviews,API call,1,0.1143,0.0,area,R0 public
+/rest/products/16/reviews,API call,1,0.1143,0.0,area,R0 public
+/rest/products/17/reviews,API call,2,0.1143,0.0,area,R0 public
+/rest/products/18/reviews,API call,1,0.1143,0.0,area,R0 public
+/rest/products/2/reviews,API call,1,0.1299,0.0,area,R0 public
+/rest/products/20/reviews,API call,1,0.1143,0.0,area,R0 public
+/rest/products/22/reviews,API call,3,0.1348,0.0,area,R0 public
+/rest/products/23/reviews,API call,4,0.1143,0.0,area,R0 public
+/rest/products/24/reviews,API call,2,0.1143,0.0,area,R0 public
+/rest/products/25/reviews,API call,4,0.1143,0.0,area,R0 public
+/rest/products/26/reviews,API call,3,0.1143,0.0,area,R0 public
+/rest/products/29/reviews,API call,1,0.1143,0.0,area,R0 public
+/rest/products/30/reviews,API call,2,0.1143,0.0,area,R0 public
+/rest/products/32/reviews,API call,3,0.1143,0.0,area,R0 public
+/rest/products/33/reviews,API call,4,0.1348,0.0,area,R0 public
+/rest/products/34/reviews,API call,3,0.1143,0.0,area,R0 public
+/rest/products/35/reviews,API call,5,0.1143,0.0,area,R0 public
+/rest/products/36/reviews,API call,3,0.1143,0.0,area,R0 public
+/rest/products/37/reviews,API call,2,0.1143,0.0,area,R0 public
+/rest/products/38/reviews,API call,1,0.1143,0.0,area,R0 public
+/rest/products/4/reviews,API call,2,0.1299,0.0,area,R0 public
+/rest/products/41/reviews,API call,1,0.1143,0.0,area,R0 public
+/rest/products/42/reviews,API call,2,0.1143,0.0,area,R0 public
+/rest/products/43/reviews,API call,2,0.1143,0.0,area,R0 public
+/rest/products/47/reviews,API call,1,0.1143,0.0,area,R0 public
+/rest/products/48/reviews,API call,2,0.1143,0.0,area,R0 public
+/rest/products/49/reviews,API call,3,0.1143,0.0,area,R0 public
+/rest/products/5/reviews,API call,2,0.1299,0.0,area,R0 public
+/rest/products/50/reviews,API call,7,0.1143,0.0,area,R0 public
+/rest/products/51/reviews,API call,1,0.1143,0.0,area,R0 public
+/rest/products/52/reviews,API call,3,0.1143,0.0,area,R0 public
+/rest/products/53/reviews,API call,4,0.1143,0.0,area,R0 public
+/rest/products/54/reviews,API call,2,0.1143,0.0,area,R0 public
+/rest/products/55/reviews,API call,1,0.1348,0.0,area,R0 public
+/rest/products/6/reviews,API call,1,0.1299,0.0,area,R0 public
+/rest/products/7/reviews,API call,1,0.1299,0.0,area,R0 public
+/rest/products/9/reviews,API call,4,0.1299,0.0,area,R0 public
+/rest/products/search,product search,198,0.1564,0.0202,area,R0 public
+/rest/user/change-password,API call,3,0.3011,0.0,area,R0 public
+/rest/user/login,API call,34,0.2446,0.0,area,R0 public
+/rest/user/whoami,API call,309,0.4018,0.0,area,R0 public
+/rolldown-runtime-BoHGiXSq.js,static file,77,0.9998,0.0,area,R0 public
+/scripts.js,static file,75,0.9946,0.0,area,R0 public
+/socket.io/,socket.io polling,225,0.9979,0.04,area,R0 public
+/styles.css,static file,75,0.9945,0.0,area,R0 public
+/,home page,77,0.9914,1.0,area,R2 + benign
+/about.component-IIqZi-j4.js,static file,10,0.2302,0.0,area,R2 + benign
+/api/Addresss,API call,9,0.0108,0.0,area,R2 + benign
+/api/BasketItems/,API call,40,0.5683,1.0,area,R2 + benign
+/api/Challenges/,API call,149,0.9864,1.0,area,R2 + benign
+/api/Feedbacks/,API call,21,0.0028,0.0,area,R2 + benign
+/api/Products/1,API call,5,0.9999,1.0,area,R2 + benign
+/api/Products/13,API call,2,1.0,1.0,area,R2 + benign
+/api/Products/14,API call,8,1.0,1.0,area,R2 + benign
+/api/Products/15,API call,1,1.0,1.0,area,R2 + benign
+/api/Products/16,API call,1,1.0,1.0,area,R2 + benign
+/api/Products/17,API call,2,1.0,1.0,area,R2 + benign
+/api/Products/18,API call,1,1.0,1.0,area,R2 + benign
+/api/Products/2,API call,1,0.9999,1.0,area,R2 + benign
+/api/Products/20,API call,1,1.0,1.0,area,R2 + benign
+/api/Products/22,API call,3,1.0,1.0,area,R2 + benign
+/api/Products/23,API call,4,1.0,1.0,area,R2 + benign
+/api/Products/24,API call,2,1.0,1.0,area,R2 + benign
+/api/Products/25,API call,4,1.0,1.0,area,R2 + benign
+/api/Products/26,API call,3,1.0,1.0,area,R2 + benign
+/api/Products/29,API call,1,1.0,1.0,area,R2 + benign
+/api/Products/30,API call,2,1.0,1.0,area,R2 + benign
+/api/Products/32,API call,3,1.0,1.0,area,R2 + benign
+/api/Products/33,API call,4,1.0,1.0,area,R2 + benign
+/api/Products/34,API call,3,1.0,1.0,area,R2 + benign
+/api/Products/35,API call,5,1.0,1.0,area,R2 + benign
+/api/Products/36,API call,3,1.0,1.0,area,R2 + benign
+/api/Products/37,API call,2,1.0,1.0,area,R2 + benign
+/api/Products/38,API call,1,1.0,1.0,area,R2 + benign
+/api/Products/4,API call,2,0.9999,1.0,area,R2 + benign
+/api/Products/41,API call,1,1.0,1.0,area,R2 + benign
+/api/Products/42,API call,2,1.0,1.0,area,R2 + benign
+/api/Products/43,API call,2,1.0,1.0,area,R2 + benign
+/api/Products/47,API call,1,1.0,1.0,area,R2 + benign
+/api/Products/48,API call,2,1.0,1.0,area,R2 + benign
+/api/Products/49,API call,3,1.0,1.0,area,R2 + benign
+/api/Products/5,API call,2,0.9999,1.0,area,R2 + benign
+/api/Products/50,API call,7,1.0,1.0,area,R2 + benign
+/api/Products/51,API call,1,1.0,1.0,area,R2 + benign
+/api/Products/52,API call,3,1.0,1.0,area,R2 + benign
+/api/Products/53,API call,4,1.0,1.0,area,R2 + benign
+/api/Products/54,API call,2,1.0,1.0,area,R2 + benign
+/api/Products/55,API call,1,1.0,1.0,area,R2 + benign
+/api/Products/6,API call,1,0.9999,1.0,area,R2 + benign
+/api/Products/7,API call,1,0.9999,1.0,area,R2 + benign
+/api/Products/9,API call,4,0.9999,1.0,area,R2 + benign
+/api/Quantitys/,API call,159,0.0554,0.0,area,R2 + benign
+/api/Recycles/,API call,9,0.0084,0.0,area,R2 + benign
+/api/SecurityAnswers/,API call,10,0.844,1.0,area,R2 + benign
+/api/SecurityQuestions/,API call,10,0.7421,1.0,area,R2 + benign
+/api/Users/,API call,10,0.1908,0.0,area,R2 + benign
+/assets/i18n/en.json,static file,75,0.2905,1.0,area,R2 + benign
+/assets/public/favicon_js.ico,static file,275,0.7313,1.0,area,R2 + benign
+/assets/public/images/JuiceShop_Logo.png,static file,75,0.9975,1.0,area,R2 + benign
+/assets/public/images/carousel/1.jpg,static file,10,0.0551,0.0,area,R2 + benign
+/assets/public/images/carousel/2.jpg,static file,10,0.0551,0.0,area,R2 + benign
+/assets/public/images/chatbotAvatar.png,static file,9,0.7198,1.0,area,R2 + benign
+/assets/public/images/products/apple_juice-1x.avif,static file,116,0.4447,1.0,area,R2 + benign
+/assets/public/images/products/apple_pressings-1x.avif,static file,115,0.3567,1.0,area,R2 + benign
+/assets/public/images/products/apple_pressings.jpg,static file,9,0.231,1.0,area,R2 + benign
+/assets/public/images/products/artwork2-1x.avif,static file,116,0.0957,0.0,area,R2 + benign
+/assets/public/images/products/banana_juice-1x.avif,static file,116,0.4933,1.0,area,R2 + benign
+/assets/public/images/products/basil_smoothie-1x.avif,static file,114,0.4193,1.0,area,R2 + benign
+/assets/public/images/products/berry_juice-1x.avif,static file,117,0.5045,1.0,area,R2 + benign
+/assets/public/images/products/braga-1x.avif,static file,113,0.2856,1.0,area,R2 + benign
+/assets/public/images/products/card_alpha-1x.avif,static file,115,0.4394,1.0,area,R2 + benign
+/assets/public/images/products/carrot_juice-1x.avif,static file,111,0.4641,1.0,area,R2 + benign
+/assets/public/images/products/dragonfruit_juice-1x.avif,static file,112,0.6312,1.0,area,R2 + benign
+/assets/public/images/products/eggfruit_juice-1x.avif,static file,111,0.4612,1.0,area,R2 + benign
+/assets/public/images/products/elderflower_cordial-1x.avif,static file,112,0.5343,1.0,area,R2 + benign
+/assets/public/images/products/fan_facemask-1x.avif,static file,116,0.4806,1.0,area,R2 + benign
+/assets/public/images/products/fan_girlie-1x.avif,static file,111,0.4455,1.0,area,R2 + benign
+/assets/public/images/products/fruit_press-1x.avif,static file,112,0.4013,1.0,area,R2 + benign
+/assets/public/images/products/fruit_press.jpg,static file,9,0.3209,1.0,area,R2 + benign
+/assets/public/images/products/grape_juice-1x.avif,static file,115,0.4488,1.0,area,R2 + benign
+/assets/public/images/products/green_smoothie-1x.avif,static file,109,0.5538,1.0,area,R2 + benign
+/assets/public/images/products/lemon_juice-1x.avif,static file,113,0.506,1.0,area,R2 + benign
+/assets/public/images/products/melon_bike-1x.avif,static file,112,0.4138,1.0,area,R2 + benign
+/assets/public/images/products/melon_juice-1x.avif,static file,113,0.506,1.0,area,R2 + benign
+/assets/public/images/products/no-results.png,static file,10,0.3341,1.0,area,R2 + benign
+/assets/public/images/products/permafrost-1x.avif,static file,112,0.2834,1.0,area,R2 + benign
+/assets/public/images/products/pineapple_juice-1x.avif,static file,4,0.4361,1.0,area,R2 + benign
+/assets/public/images/uploads/%E1%93%9A%E1%98%8F%E1%97%A2-,static file,10,1e-04,0.0,area,R2 + benign
+/assets/public/images/uploads/BeeHaven.png,static file,9,0.9269,1.0,area,R2 + benign
+/assets/public/images/uploads/IMG_4253.jpg,static file,9,0.9677,1.0,area,R2 + benign
+/assets/public/images/uploads/building-something-literally-bottom-up-1721152342603.jpg,static file,9,0.048,0.0,area,R2 + benign
+/assets/public/images/uploads/everything-up-and-running!-1721152385146.jpg,static file,9,0.51,1.0,area,R2 + benign
+/assets/public/images/uploads/favorite-hiking-place.png,static file,9,0.6444,1.0,area,R2 + benign
+/assets/public/images/uploads/magn(et)ificent!-1571814229653.jpg,static file,10,0.9998,1.0,area,R2 + benign
+/assets/public/images/uploads/my-rare-collectors-item!-[%CC%B2%CC%85$%CC%B2%CC%85(%CC%B2%CC%85-%CD%A1%C2%B0-%CD%9C%CA%96-%CD%A1%C2%B0%CC%B2%CC%85)%CC%B2%CC%85$%CC%B2%CC%85]-1572603645543.jpg,static file,10,0.0004,0.0,area,R2 + benign
+/assets/public/images/uploads/putting-in-the-hardware-1721152366854.jpg,static file,9,0.2962,1.0,area,R2 + benign
+"/assets/public/images/uploads/sorted-the-pieces,-starting-assembly-process-1721152307290.jpg",static file,9,0.0301,0.0,area,R2 + benign
+/chunk-ChpS9ZCw.js,static file,75,0.0403,0.0,area,R2 + benign
+/chunk-DBPdFzgj.js,static file,77,0.0027,0.0,area,R2 + benign
+/chunk-DUxhVIAN.js,static file,75,0.1237,0.0,area,R2 + benign
+/main.js,static file,75,0.9653,1.0,area,R2 + benign
+/media/material-icons-LEZCGFVT.woff2,static file,75,0.0114,0.0,area,R2 + benign
+/polyfills.js,static file,75,0.5626,1.0,area,R2 + benign
+/recycle.component-JGiJ1XBA.js,static file,9,0.0,0.0,area,R2 + benign
+/rest/admin/application-configuration,API call,505,0.6393,1.0,area,R2 + benign
+/rest/admin/application-version,API call,150,0.5576,1.0,area,R2 + benign
+/rest/basket/10,API call,14,0.0005,0.0,area,R2 + benign
+/rest/basket/11,API call,18,0.0008,0.0,area,R2 + benign
+/rest/basket/12,API call,6,0.0005,0.0,area,R2 + benign
+/rest/basket/13,API call,10,0.0005,0.0,area,R2 + benign
+/rest/basket/14,API call,8,0.0005,0.0,area,R2 + benign
+/rest/basket/15,API call,8,0.0005,0.0,area,R2 + benign
+/rest/basket/6,API call,4,0.0004,0.0,area,R2 + benign
+/rest/basket/7,API call,16,0.0004,0.0,area,R2 + benign
+/rest/basket/8,API call,8,0.0004,0.0,area,R2 + benign
+/rest/basket/9,API call,16,0.0004,0.0,area,R2 + benign
+/rest/captcha/,API call,21,0.2496,1.0,area,R2 + benign
+/rest/languages,API call,75,0.4943,1.0,area,R2 + benign
+/rest/memories/,API call,10,0.3189,1.0,area,R2 + benign
+/rest/products/1/reviews,API call,5,0.0176,0.0,area,R2 + benign
+/rest/products/13/reviews,API call,2,0.0117,0.0,area,R2 + benign
+/rest/products/14/reviews,API call,8,0.0117,0.0,area,R2 + benign
+/rest/products/15/reviews,API call,1,0.0117,0.0,area,R2 + benign
+/rest/products/16/reviews,API call,1,0.0117,0.0,area,R2 + benign
+/rest/products/17/reviews,API call,2,0.0117,0.0,area,R2 + benign
+/rest/products/18/reviews,API call,1,0.0117,0.0,area,R2 + benign
+/rest/products/2/reviews,API call,1,0.0176,0.0,area,R2 + benign
+/rest/products/20/reviews,API call,1,0.0117,0.0,area,R2 + benign
+/rest/products/22/reviews,API call,3,0.0161,0.0,area,R2 + benign
+/rest/products/23/reviews,API call,4,0.0117,0.0,area,R2 + benign
+/rest/products/24/reviews,API call,2,0.0117,0.0,area,R2 + benign
+/rest/products/25/reviews,API call,4,0.0117,0.0,area,R2 + benign
+/rest/products/26/reviews,API call,3,0.0117,0.0,area,R2 + benign
+/rest/products/29/reviews,API call,1,0.0117,0.0,area,R2 + benign
+/rest/products/30/reviews,API call,2,0.0117,0.0,area,R2 + benign
+/rest/products/32/reviews,API call,3,0.0117,0.0,area,R2 + benign
+/rest/products/33/reviews,API call,4,0.0161,0.0,area,R2 + benign
+/rest/products/34/reviews,API call,3,0.0117,0.0,area,R2 + benign
+/rest/products/35/reviews,API call,5,0.0117,0.0,area,R2 + benign
+/rest/products/36/reviews,API call,3,0.0117,0.0,area,R2 + benign
+/rest/products/37/reviews,API call,2,0.0117,0.0,area,R2 + benign
+/rest/products/38/reviews,API call,1,0.0117,0.0,area,R2 + benign
+/rest/products/4/reviews,API call,2,0.0176,0.0,area,R2 + benign
+/rest/products/41/reviews,API call,1,0.0117,0.0,area,R2 + benign
+/rest/products/42/reviews,API call,2,0.0117,0.0,area,R2 + benign
+/rest/products/43/reviews,API call,2,0.0117,0.0,area,R2 + benign
+/rest/products/47/reviews,API call,1,0.0117,0.0,area,R2 + benign
+/rest/products/48/reviews,API call,2,0.0117,0.0,area,R2 + benign
+/rest/products/49/reviews,API call,3,0.0117,0.0,area,R2 + benign
+/rest/products/5/reviews,API call,2,0.0176,0.0,area,R2 + benign
+/rest/products/50/reviews,API call,7,0.0117,0.0,area,R2 + benign
+/rest/products/51/reviews,API call,1,0.0117,0.0,area,R2 + benign
+/rest/products/52/reviews,API call,3,0.0117,0.0,area,R2 + benign
+/rest/products/53/reviews,API call,4,0.0117,0.0,area,R2 + benign
+/rest/products/54/reviews,API call,2,0.0117,0.0,area,R2 + benign
+/rest/products/55/reviews,API call,1,0.0161,0.0,area,R2 + benign
+/rest/products/6/reviews,API call,1,0.0176,0.0,area,R2 + benign
+/rest/products/7/reviews,API call,1,0.0176,0.0,area,R2 + benign
+/rest/products/9/reviews,API call,4,0.0176,0.0,area,R2 + benign
+/rest/products/search,product search,198,0.0011,0.0909,area,R2 + benign
+/rest/user/change-password,API call,3,0.1211,0.3333,area,R2 + benign
+/rest/user/login,API call,34,0.0719,0.0,area,R2 + benign
+/rest/user/whoami,API call,309,0.0032,0.0,area,R2 + benign
+/rolldown-runtime-BoHGiXSq.js,static file,77,0.0067,0.0,area,R2 + benign
+/scripts.js,static file,75,0.54,1.0,area,R2 + benign
+/socket.io/,socket.io polling,225,0.9963,1.0,area,R2 + benign
+/styles.css,static file,75,0.8748,1.0,area,R2 + benign
+/,home page,77,0.9358,1.0,area,R3 + benign + attacks
+/about.component-IIqZi-j4.js,static file,10,0.1463,0.0,area,R3 + benign + attacks
+/api/Addresss,API call,9,0.0468,0.0,area,R3 + benign + attacks
+/api/BasketItems/,API call,40,0.5587,1.0,area,R3 + benign + attacks
+/api/Challenges/,API call,149,0.988,1.0,area,R3 + benign + attacks
+/api/Feedbacks/,API call,21,0.0172,0.0,area,R3 + benign + attacks
+/api/Products/1,API call,5,0.9986,1.0,area,R3 + benign + attacks
+/api/Products/13,API call,2,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/14,API call,8,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/15,API call,1,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/16,API call,1,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/17,API call,2,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/18,API call,1,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/2,API call,1,0.9986,1.0,area,R3 + benign + attacks
+/api/Products/20,API call,1,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/22,API call,3,0.9988,1.0,area,R3 + benign + attacks
+/api/Products/23,API call,4,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/24,API call,2,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/25,API call,4,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/26,API call,3,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/29,API call,1,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/30,API call,2,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/32,API call,3,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/33,API call,4,0.9988,1.0,area,R3 + benign + attacks
+/api/Products/34,API call,3,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/35,API call,5,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/36,API call,3,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/37,API call,2,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/38,API call,1,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/4,API call,2,0.9986,1.0,area,R3 + benign + attacks
+/api/Products/41,API call,1,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/42,API call,2,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/43,API call,2,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/47,API call,1,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/48,API call,2,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/49,API call,3,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/5,API call,2,0.9986,1.0,area,R3 + benign + attacks
+/api/Products/50,API call,7,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/51,API call,1,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/52,API call,3,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/53,API call,4,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/54,API call,2,0.9987,1.0,area,R3 + benign + attacks
+/api/Products/55,API call,1,0.9988,1.0,area,R3 + benign + attacks
+/api/Products/6,API call,1,0.9986,1.0,area,R3 + benign + attacks
+/api/Products/7,API call,1,0.9986,1.0,area,R3 + benign + attacks
+/api/Products/9,API call,4,0.9986,1.0,area,R3 + benign + attacks
+/api/Quantitys/,API call,159,0.034,0.0,area,R3 + benign + attacks
+/api/Recycles/,API call,9,0.0096,0.0,area,R3 + benign + attacks
+/api/SecurityAnswers/,API call,10,0.8257,1.0,area,R3 + benign + attacks
+/api/SecurityQuestions/,API call,10,0.85,1.0,area,R3 + benign + attacks
+/api/Users/,API call,10,0.5374,1.0,area,R3 + benign + attacks
+/assets/i18n/en.json,static file,75,0.3537,1.0,area,R3 + benign + attacks
+/assets/public/favicon_js.ico,static file,275,0.7143,1.0,area,R3 + benign + attacks
+/assets/public/images/JuiceShop_Logo.png,static file,75,0.9984,1.0,area,R3 + benign + attacks
+/assets/public/images/carousel/1.jpg,static file,10,0.0957,0.0,area,R3 + benign + attacks
+/assets/public/images/carousel/2.jpg,static file,10,0.0957,0.0,area,R3 + benign + attacks
+/assets/public/images/chatbotAvatar.png,static file,9,0.8524,1.0,area,R3 + benign + attacks
+/assets/public/images/products/apple_juice-1x.avif,static file,116,0.5118,1.0,area,R3 + benign + attacks
+/assets/public/images/products/apple_pressings-1x.avif,static file,115,0.4635,1.0,area,R3 + benign + attacks
+/assets/public/images/products/apple_pressings.jpg,static file,9,0.2761,1.0,area,R3 + benign + attacks
+/assets/public/images/products/artwork2-1x.avif,static file,116,0.2633,1.0,area,R3 + benign + attacks
+/assets/public/images/products/banana_juice-1x.avif,static file,116,0.5633,1.0,area,R3 + benign + attacks
+/assets/public/images/products/basil_smoothie-1x.avif,static file,114,0.544,1.0,area,R3 + benign + attacks
+/assets/public/images/products/berry_juice-1x.avif,static file,117,0.5184,1.0,area,R3 + benign + attacks
+/assets/public/images/products/braga-1x.avif,static file,113,0.3286,1.0,area,R3 + benign + attacks
+/assets/public/images/products/card_alpha-1x.avif,static file,115,0.4834,1.0,area,R3 + benign + attacks
+/assets/public/images/products/carrot_juice-1x.avif,static file,111,0.5455,1.0,area,R3 + benign + attacks
+/assets/public/images/products/dragonfruit_juice-1x.avif,static file,112,0.6713,1.0,area,R3 + benign + attacks
+/assets/public/images/products/eggfruit_juice-1x.avif,static file,111,0.5694,1.0,area,R3 + benign + attacks
+/assets/public/images/products/elderflower_cordial-1x.avif,static file,112,0.5933,1.0,area,R3 + benign + attacks
+/assets/public/images/products/fan_facemask-1x.avif,static file,116,0.554,1.0,area,R3 + benign + attacks
+/assets/public/images/products/fan_girlie-1x.avif,static file,111,0.4723,1.0,area,R3 + benign + attacks
+/assets/public/images/products/fruit_press-1x.avif,static file,112,0.4552,1.0,area,R3 + benign + attacks
+/assets/public/images/products/fruit_press.jpg,static file,9,0.3684,1.0,area,R3 + benign + attacks
+/assets/public/images/products/grape_juice-1x.avif,static file,115,0.5304,1.0,area,R3 + benign + attacks
+/assets/public/images/products/green_smoothie-1x.avif,static file,109,0.6121,1.0,area,R3 + benign + attacks
+/assets/public/images/products/lemon_juice-1x.avif,static file,113,0.5125,1.0,area,R3 + benign + attacks
+/assets/public/images/products/melon_bike-1x.avif,static file,112,0.442,1.0,area,R3 + benign + attacks
+/assets/public/images/products/melon_juice-1x.avif,static file,113,0.5125,1.0,area,R3 + benign + attacks
+/assets/public/images/products/no-results.png,static file,10,0.3769,1.0,area,R3 + benign + attacks
+/assets/public/images/products/permafrost-1x.avif,static file,112,0.4111,1.0,area,R3 + benign + attacks
+/assets/public/images/products/pineapple_juice-1x.avif,static file,4,0.559,1.0,area,R3 + benign + attacks
+/assets/public/images/uploads/%E1%93%9A%E1%98%8F%E1%97%A2-,static file,10,0.0584,0.0,area,R3 + benign + attacks
+/assets/public/images/uploads/BeeHaven.png,static file,9,0.9646,1.0,area,R3 + benign + attacks
+/assets/public/images/uploads/IMG_4253.jpg,static file,9,0.9973,1.0,area,R3 + benign + attacks
+/assets/public/images/uploads/building-something-literally-bottom-up-1721152342603.jpg,static file,9,0.1092,0.0,area,R3 + benign + attacks
+/assets/public/images/uploads/everything-up-and-running!-1721152385146.jpg,static file,9,0.4016,1.0,area,R3 + benign + attacks
+/assets/public/images/uploads/favorite-hiking-place.png,static file,9,0.6782,1.0,area,R3 + benign + attacks
+/assets/public/images/uploads/magn(et)ificent!-1571814229653.jpg,static file,10,0.9988,1.0,area,R3 + benign + attacks
+/assets/public/images/uploads/my-rare-collectors-item!-[%CC%B2%CC%85$%CC%B2%CC%85(%CC%B2%CC%85-%CD%A1%C2%B0-%CD%9C%CA%96-%CD%A1%C2%B0%CC%B2%CC%85)%CC%B2%CC%85$%CC%B2%CC%85]-1572603645543.jpg,static file,10,0.6203,1.0,area,R3 + benign + attacks
+/assets/public/images/uploads/putting-in-the-hardware-1721152366854.jpg,static file,9,0.2091,0.0,area,R3 + benign + attacks
+"/assets/public/images/uploads/sorted-the-pieces,-starting-assembly-process-1721152307290.jpg",static file,9,0.1286,0.0,area,R3 + benign + attacks
+/chunk-ChpS9ZCw.js,static file,75,0.0371,0.0,area,R3 + benign + attacks
+/chunk-DBPdFzgj.js,static file,77,0.001,0.0,area,R3 + benign + attacks
+/chunk-DUxhVIAN.js,static file,75,0.1714,1.0,area,R3 + benign + attacks
+/main.js,static file,75,0.928,1.0,area,R3 + benign + attacks
+/media/material-icons-LEZCGFVT.woff2,static file,75,0.0041,0.0,area,R3 + benign + attacks
+/polyfills.js,static file,75,0.8376,1.0,area,R3 + benign + attacks
+/recycle.component-JGiJ1XBA.js,static file,9,0.0,0.0,area,R3 + benign + attacks
+/rest/admin/application-configuration,API call,505,0.3724,1.0,area,R3 + benign + attacks
+/rest/admin/application-version,API call,150,0.6533,1.0,area,R3 + benign + attacks
+/rest/basket/10,API call,14,0.0036,0.0,area,R3 + benign + attacks
+/rest/basket/11,API call,18,0.009,0.0,area,R3 + benign + attacks
+/rest/basket/12,API call,6,0.0036,0.0,area,R3 + benign + attacks
+/rest/basket/13,API call,10,0.0036,0.0,area,R3 + benign + attacks
+/rest/basket/14,API call,8,0.0036,0.0,area,R3 + benign + attacks
+/rest/basket/15,API call,8,0.0036,0.0,area,R3 + benign + attacks
+/rest/basket/6,API call,4,0.006,0.0,area,R3 + benign + attacks
+/rest/basket/7,API call,16,0.006,0.0,area,R3 + benign + attacks
+/rest/basket/8,API call,8,0.006,0.0,area,R3 + benign + attacks
+/rest/basket/9,API call,16,0.006,0.0,area,R3 + benign + attacks
+/rest/captcha/,API call,21,0.2792,1.0,area,R3 + benign + attacks
+/rest/languages,API call,75,0.7658,1.0,area,R3 + benign + attacks
+/rest/memories/,API call,10,0.1483,0.0,area,R3 + benign + attacks
+/rest/products/1/reviews,API call,5,0.0204,0.0,area,R3 + benign + attacks
+/rest/products/13/reviews,API call,2,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/14/reviews,API call,8,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/15/reviews,API call,1,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/16/reviews,API call,1,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/17/reviews,API call,2,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/18/reviews,API call,1,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/2/reviews,API call,1,0.0204,0.0,area,R3 + benign + attacks
+/rest/products/20/reviews,API call,1,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/22/reviews,API call,3,0.0227,0.0,area,R3 + benign + attacks
+/rest/products/23/reviews,API call,4,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/24/reviews,API call,2,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/25/reviews,API call,4,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/26/reviews,API call,3,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/29/reviews,API call,1,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/30/reviews,API call,2,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/32/reviews,API call,3,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/33/reviews,API call,4,0.0227,0.0,area,R3 + benign + attacks
+/rest/products/34/reviews,API call,3,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/35/reviews,API call,5,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/36/reviews,API call,3,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/37/reviews,API call,2,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/38/reviews,API call,1,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/4/reviews,API call,2,0.0204,0.0,area,R3 + benign + attacks
+/rest/products/41/reviews,API call,1,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/42/reviews,API call,2,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/43/reviews,API call,2,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/47/reviews,API call,1,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/48/reviews,API call,2,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/49/reviews,API call,3,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/5/reviews,API call,2,0.0204,0.0,area,R3 + benign + attacks
+/rest/products/50/reviews,API call,7,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/51/reviews,API call,1,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/52/reviews,API call,3,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/53/reviews,API call,4,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/54/reviews,API call,2,0.0214,0.0,area,R3 + benign + attacks
+/rest/products/55/reviews,API call,1,0.0227,0.0,area,R3 + benign + attacks
+/rest/products/6/reviews,API call,1,0.0204,0.0,area,R3 + benign + attacks
+/rest/products/7/reviews,API call,1,0.0204,0.0,area,R3 + benign + attacks
+/rest/products/9/reviews,API call,4,0.0204,0.0,area,R3 + benign + attacks
+/rest/products/search,product search,198,0.0315,0.0909,area,R3 + benign + attacks
+/rest/user/change-password,API call,3,0.6052,1.0,area,R3 + benign + attacks
+/rest/user/login,API call,34,0.1049,0.0,area,R3 + benign + attacks
+/rest/user/whoami,API call,309,0.0278,0.0,area,R3 + benign + attacks
+/rolldown-runtime-BoHGiXSq.js,static file,77,0.012,0.0,area,R3 + benign + attacks
+/scripts.js,static file,75,0.5684,1.0,area,R3 + benign + attacks
+/socket.io/,socket.io polling,225,0.9957,1.0,area,R3 + benign + attacks
+/styles.css,static file,75,0.9287,1.0,area,R3 + benign + attacks

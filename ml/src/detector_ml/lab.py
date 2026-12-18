@@ -97,3 +97,34 @@ def recall_by_tool(df: pd.DataFrame, model: str, benign_rates: Sequence[float]) 
         column = {tool: evaluate.recall_at_flag_rate(d[model], benign, rate)[0] for tool, d in attacks.groupby("tool")}
         columns[f"{rate:.0%} of benign flagged"] = {**column, "mean of tools": float(np.mean(list(column.values())))}
     return pd.DataFrame(columns)
+
+
+def masked_target(df: pd.DataFrame) -> pd.Series:
+    """Path and query for printing: the values that change on every request are cut (socket.io's `t=` and `sid=`),
+    and IP addresses are masked, because notebook outputs get committed (nikto probes for `/<ip>.zip`)."""
+    target = df["path"].where(df["query"] == "", df["path"] + "?" + df["query"])
+    target = target.where(~df["path"].str.startswith("/socket.io/"), target.str.replace(r"&t=.*", "&t=…", regex=True))
+    return target.str.replace(r"\d{1,3}(?:\.\d{1,3}){3}", "<ip>", regex=True)
+
+
+def push_per_feature(score, X: np.ndarray, background: np.ndarray, names: list[str], rounds: int = 40,
+                     seed: int = 0) -> pd.Series:
+    """Which features lift the scores of `X` above those of ordinary `background` requests (sampled Shapley values).
+
+    For each request: start from a random background request and change its features to the request's own values one at
+    a time, in random order; each change of the score is credited to the feature just changed. Averaged over `rounds`
+    orders and over the requests. The values add up to mean score(X) - mean score(background), for any model."""
+    rng = np.random.default_rng(seed)
+    n, k = X.shape
+    total = np.zeros(k)
+    for _ in range(rounds):
+        order = rng.permuted(np.tile(np.arange(k), (n, 1)), axis=1)  # every request gets its own order
+        current = background[rng.integers(len(background), size=n)].copy()
+        steps = [current.copy()]
+        for j in range(k):
+            at = (np.arange(n), order[:, j])
+            current[at] = X[at]
+            steps.append(current.copy())
+        s = np.asarray(score(np.concatenate(steps)), dtype=float).reshape(k + 1, n)
+        np.add.at(total, order.T.ravel(), np.diff(s, axis=0).ravel())
+    return pd.Series(total / (rounds * n), index=names).sort_values(ascending=False)
