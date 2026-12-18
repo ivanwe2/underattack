@@ -280,9 +280,10 @@ force is reported on its own.
 |---|---|---|
 | Public data, random held-out part | 98% | 97% |
 | Public data, the next day (SR-BH, audited) | 0% | 10% |
-| **My lab, nothing retrained** | 0% | **36%** |
-| **My lab, + 90 min of its normal traffic** | 99.5% | **84%** |
-| The same, on pages never seen in training (best threshold) | **0%** | **55%** |
+| **My lab, nothing retrained** | 0% | **35%** |
+| My lab, + 90 min of its normal traffic | 99.5% | 78% |
+| **... + half of the lab's attacks** | 99.5% | **96%** |
+| That last model, on pages never seen in training (best threshold) | **0%** | **66%** |
 
 Figure: `reports/p6/headline.png`. The next-day row measures SR-BH's labels more than the models: the "normal" requests
 that score highest are mislabelled scanner probes (`/blog.bac`, `Copy (2) of …`). With 10% flagged it is 55% and 86%.
@@ -304,47 +305,58 @@ query (`/styles.css`), 98% are attacks. Features that lift the scores: `digit_ra
 
 | Training data | Forest: mean caught | Network: mean caught | Network per tool: sqlmap / xss / nikto / ffuf | E7 recall, forest / network |
 |---|---|---|---|---|
-| R0 public | 0% | 36% | 44 / 78 / 18 / 3% | 50 / 61% |
-| R1 public, SR-BH probes relabelled | 0% | 18% | 15 / 44 / 11 / 3% | 37 / 49% |
-| R2 + 5 min normal lab traffic | 99.5% | 64% | 99 / 96 / 40 / 23% | 49 / 66% |
-| R2 + 30 min | 99.5% | 84% | 99 / 97 / 77 / 62% | 50 / 61% |
-| **R2 + 90 min** | 99.5% | **84%** | 99 / 99 / 80 / 60% | 50 / **72%** |
-| R3 + 90 min + 10% of the lab attacks | 99.5% | 92% | 99 / 99 / 83 / 86% | 45 / 67% |
-| R3 + 90 min + all | 99.5% | 96% | 99 / 100 / 89 / 98% | **18** / 61% |
-| R4 lab data only | 99.3% | 93% | 97 / 100 / 79 / 95% | **12 / 0%** |
+| R0 public | 0% | 35% | 43 / 78 / 16 / 3% | 50 / 61% |
+| R1 public, SR-BH probes relabelled | 0% | 17% | 14 / 44 / 9 / 3% | 37 / 49% |
+| R2 + 5 min normal lab traffic | 99.5% | 61% | 99 / 96 / 31 / 16% | 49 / 66% |
+| R2 + 30 min | 99.5% | 79% | 99 / 96 / 73 / 48% | 50 / 61% |
+| R2 + 90 min (`lab-fastai-v2`) | 99.5% | 78% | 99 / 99 / 72 / 42% | 50 / 72% |
+| R3 + 90 min + 10% of the lab attacks | 99.5% | 87% | 99 / 99 / 73 / 75% | 45 / 67% |
+| R3 + 90 min + 25% | 99.5% | 94% | 99 / 100 / 83 / 96% | 46 / 61% |
+| **R3 + 90 min + all of the training half (`lab-fastai-v3`)** | 99.5% | **96%** | 99 / 100 / 87 / 97% | **18** / 61% |
+| R4 lab data only | 99.3% | 87% | 97 / 100 / 61 / 91% | **12 / 0%** |
 
-- From R2 on, 0–0.9% of run G's normal traffic is flagged, within the 1% budget. The login is never caught.
-- The network's spread over seeds is up to 15 points for its mean (from 5 minutes on) and up to 33 points for E7, so its E7
-  differences between R0, R1, R2 and R3 are within the noise. R4's 0% is not.
-- **Leave one tool out (network):** sqlmap 98%, xss-replay 98%, nikto 87%, ffuf 59%.
+- From R2 on, at most 0.9% of run G's normal traffic is flagged, within the 1% budget. The login is never caught.
+- The network's spread over seeds is up to 22 points for the means in this table (2 points for
+  the last R3 row) and up to 33 points for E7, so its E7 differences between R0, R1, R2 and R3 are within the noise. R4's 0% is not.
+- **Leave one tool out (network):** sqlmap 98%, xss-replay 98%, nikto 86%, ffuf 53%.
 - Figure: `reports/p6/learning_curve.png`.
 
-### Does it know attacks, or only the app?
+### Does it know attacks, or only the app? (seed 0)
 
-| | Forest (R2) | Network (R2) |
+| | Forest, R2 / R3 | Network, R2 / R3 |
 |---|---|---|
-| Normal traffic to a hidden page that raises an alarm | 85% | 27% |
-| ... when a whole area of the app is hidden | 100% | 75% |
-| Attacks caught at 1%, best threshold, hidden pages: mean | 0% | 55% |
-| ... sqlmap / xss-replay / nikto / ffuf | 0 / 0 / 0 / 0% | 100 / 94 / 24 / 2% |
+| Normal traffic to hidden pages that raises an alarm | 85 / 74% | 27 / 27% |
+| ... when whole areas of the app are hidden | 100 / 100% | 74 / 33% |
+| Attacks caught at 1%, best threshold, hidden pages: mean | 0 / 0% | 55 / **66%** |
+| ... sqlmap | 0 / 0% | 100 / 100% |
+| ... xss-replay | 0 / 0% | 94 / 97% |
+| ... nikto | 0 / 0% | 24 / 28% |
+| ... ffuf | 0 / 0% | 2 / 41% |
 
 **A list without a model** ("was this feature vector in the normal training traffic?") catches 97–100% per tool and flags
-2.7% of the normal traffic. On known pages the retrained forest does no more than that.
+2.7% of the normal traffic. On known pages the retrained forest does little more than that.
 
-### The exported model, `lab-fastai-v2` (D46)
+### The exported models (D46)
 
-Threshold 0.196, set on run E. On run G: 0.12% of the normal traffic flagged; caught: sqlmap 98%, xss-replay 100%, nikto
-82%, ffuf 42% (mean 81%; seed 0), login 0%. All of G's traffic: precision 0.997, recall 0.46 (ffuf is 87% of the attack
-requests), F1 0.63, PR-AUC 0.932, FPR at 95% recall 0.18.
+| On run G | `lab-fastai-v3` (used) | `lab-fastai-v2` (comparison) |
+|---|---|---|
+| Training data from the lab | 90 min normal + half of the attack vectors | 90 min normal |
+| Threshold (set on run E) | 0.234 | 0.200 |
+| Normal traffic flagged | 0.13% | 0.12% |
+| Attacks v3 never saw: sqlmap / xss / nikto / ffuf | 100 / 100 / 89 / 97% | 100 / 100 / 82 / 39% |
+| ... mean of the four | **97%** | 80% |
+| Login brute force | 0% | 0% |
+| All of G's traffic: precision / recall / F1 | 0.998 / 0.94 / 0.97 | 0.997 / 0.46 / 0.63 |
+| PR-AUC / FPR at 95% recall | 0.990 / 0.03 | 0.932 / 0.18 |
 
 ### Findings
 
-- **The models moved to a new app and called its normal traffic an attack.** What was missing was this app's normal
-  traffic, not knowledge of attacks: 30–90 minutes of it are enough, and no attack has to be recorded.
+- **The models moved to a new app and called its normal traffic an attack.** Half an hour of this app's normal traffic
+  repairs most of it without any attack example. Attack examples then help with plain-word probing (ffuf).
 - **The best score belongs to the worse model.** The forest memorized the app. The fastai network is the one that still
   works, in part, on pages it has never seen.
 - **A new page costs false alarms with every model.** After a release the detector needs fresh normal traffic.
 - **Payloads can be recognized in one request, behaviour can't.** sqlmap and XSS are caught at 98–100%; plain-word
-  probing (ffuf) partly; the login brute force never. That part is the window level's job (P8).
+  probing (ffuf) only after examples of it; the login brute force never. That part is the window level's job (P8).
 - **One app, one traffic generator:** `trafficgen` replays the same journeys, so every lab number on known pages is a best
   case.

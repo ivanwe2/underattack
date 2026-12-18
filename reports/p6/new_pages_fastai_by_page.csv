@@ -159,7 +159,7 @@ path,kind,requests,median_score,flagged,level,training
 /rest/user/whoami,API call,309,0.4018,0.0,page,R0 public
 /rolldown-runtime-BoHGiXSq.js,static file,77,0.9998,0.0,page,R0 public
 /scripts.js,static file,75,0.9946,0.0,page,R0 public
-/socket.io/,socket.io polling,225,0.9979,0.04,page,R0 public
+/socket.io/,socket.io polling,225,0.9979,0.0133,page,R0 public
 /styles.css,static file,75,0.9945,0.0,page,R0 public
 /,home page,77,0.6844,1.0,page,R2 + benign
 /about.component-IIqZi-j4.js,static file,10,0.0771,0.0,page,R2 + benign
@@ -371,10 +371,10 @@ path,kind,requests,median_score,flagged,level,training
 /api/Products/9,API call,4,0.0013,0.0,page,R3 + benign + attacks
 /api/Quantitys/,API call,159,0.0277,0.0,page,R3 + benign + attacks
 /api/Recycles/,API call,9,0.0053,0.0,page,R3 + benign + attacks
-/api/SecurityAnswers/,API call,10,0.2915,1.0,page,R3 + benign + attacks
+/api/SecurityAnswers/,API call,10,0.2915,0.0,page,R3 + benign + attacks
 /api/SecurityQuestions/,API call,10,0.7965,1.0,page,R3 + benign + attacks
 /api/Users/,API call,10,0.4916,1.0,page,R3 + benign + attacks
-/assets/i18n/en.json,static file,75,0.3643,1.0,page,R3 + benign + attacks
+/assets/i18n/en.json,static file,75,0.3643,0.0,page,R3 + benign + attacks
 /assets/public/favicon_js.ico,static file,275,0.7639,1.0,page,R3 + benign + attacks
 /assets/public/images/JuiceShop_Logo.png,static file,75,0.9987,1.0,page,R3 + benign + attacks
 /assets/public/images/carousel/1.jpg,static file,10,0.0049,0.0,page,R3 + benign + attacks
@@ -477,7 +477,7 @@ path,kind,requests,median_score,flagged,level,training
 /rest/products/6/reviews,API call,1,0.0031,0.0,page,R3 + benign + attacks
 /rest/products/7/reviews,API call,1,0.007,0.0,page,R3 + benign + attacks
 /rest/products/9/reviews,API call,4,0.0284,0.0,page,R3 + benign + attacks
-/rest/products/search,product search,198,0.0335,0.0606,page,R3 + benign + attacks
+/rest/products/search,product search,198,0.0335,0.0455,page,R3 + benign + attacks
 /rest/user/change-password,API call,3,0.1082,0.3333,page,R3 + benign + attacks
 /rest/user/login,API call,34,0.0292,0.0,page,R3 + benign + attacks
 /rest/user/whoami,API call,309,0.1251,0.0,page,R3 + benign + attacks
@@ -645,7 +645,7 @@ path,kind,requests,median_score,flagged,level,training
 /rest/user/whoami,API call,309,0.4018,0.0,area,R0 public
 /rolldown-runtime-BoHGiXSq.js,static file,77,0.9998,0.0,area,R0 public
 /scripts.js,static file,75,0.9946,0.0,area,R0 public
-/socket.io/,socket.io polling,225,0.9979,0.04,area,R0 public
+/socket.io/,socket.io polling,225,0.9979,0.0133,area,R0 public
 /styles.css,static file,75,0.9945,0.0,area,R0 public
 /,home page,77,0.9914,1.0,area,R2 + benign
 /about.component-IIqZi-j4.js,static file,10,0.2302,0.0,area,R2 + benign
@@ -806,7 +806,7 @@ path,kind,requests,median_score,flagged,level,training
 /rest/user/login,API call,34,0.0719,0.0,area,R2 + benign
 /rest/user/whoami,API call,309,0.0032,0.0,area,R2 + benign
 /rolldown-runtime-BoHGiXSq.js,static file,77,0.0067,0.0,area,R2 + benign
-/scripts.js,static file,75,0.54,1.0,area,R2 + benign
+/scripts.js,static file,75,0.54,0.0,area,R2 + benign
 /socket.io/,socket.io polling,225,0.9963,1.0,area,R2 + benign
 /styles.css,static file,75,0.8748,1.0,area,R2 + benign
 /,home page,77,0.9358,1.0,area,R3 + benign + attacks
@@ -866,36 +866,36 @@ path,kind,requests,median_score,flagged,level,training
 /assets/public/images/carousel/1.jpg,static file,10,0.0957,0.0,area,R3 + benign + attacks
 /assets/public/images/carousel/2.jpg,static file,10,0.0957,0.0,area,R3 + benign + attacks
 /assets/public/images/chatbotAvatar.png,static file,9,0.8524,1.0,area,R3 + benign + attacks
-/assets/public/images/products/apple_juice-1x.avif,static file,116,0.5118,1.0,area,R3 + benign + attacks
-/assets/public/images/products/apple_pressings-1x.avif,static file,115,0.4635,1.0,area,R3 + benign + attacks
-/assets/public/images/products/apple_pressings.jpg,static file,9,0.2761,1.0,area,R3 + benign + attacks
-/assets/public/images/products/artwork2-1x.avif,static file,116,0.2633,1.0,area,R3 + benign + attacks
-/assets/public/images/products/banana_juice-1x.avif,static file,116,0.5633,1.0,area,R3 + benign + attacks
-/assets/public/images/products/basil_smoothie-1x.avif,static file,114,0.544,1.0,area,R3 + benign + attacks
-/assets/public/images/products/berry_juice-1x.avif,static file,117,0.5184,1.0,area,R3 + benign + attacks
-/assets/public/images/products/braga-1x.avif,static file,113,0.3286,1.0,area,R3 + benign + attacks
-/assets/public/images/products/card_alpha-1x.avif,static file,115,0.4834,1.0,area,R3 + benign + attacks
-/assets/public/images/products/carrot_juice-1x.avif,static file,111,0.5455,1.0,area,R3 + benign + attacks
+/assets/public/images/products/apple_juice-1x.avif,static file,116,0.5118,0.0,area,R3 + benign + attacks
+/assets/public/images/products/apple_pressings-1x.avif,static file,115,0.4635,0.0,area,R3 + benign + attacks
+/assets/public/images/products/apple_pressings.jpg,static file,9,0.2761,0.0,area,R3 + benign + attacks
+/assets/public/images/products/artwork2-1x.avif,static file,116,0.2633,0.0,area,R3 + benign + attacks
+/assets/public/images/products/banana_juice-1x.avif,static file,116,0.5633,0.0,area,R3 + benign + attacks
+/assets/public/images/products/basil_smoothie-1x.avif,static file,114,0.544,0.0,area,R3 + benign + attacks
+/assets/public/images/products/berry_juice-1x.avif,static file,117,0.5184,0.0,area,R3 + benign + attacks
+/assets/public/images/products/braga-1x.avif,static file,113,0.3286,0.0,area,R3 + benign + attacks
+/assets/public/images/products/card_alpha-1x.avif,static file,115,0.4834,0.0,area,R3 + benign + attacks
+/assets/public/images/products/carrot_juice-1x.avif,static file,111,0.5455,0.0,area,R3 + benign + attacks
 /assets/public/images/products/dragonfruit_juice-1x.avif,static file,112,0.6713,1.0,area,R3 + benign + attacks
-/assets/public/images/products/eggfruit_juice-1x.avif,static file,111,0.5694,1.0,area,R3 + benign + attacks
-/assets/public/images/products/elderflower_cordial-1x.avif,static file,112,0.5933,1.0,area,R3 + benign + attacks
-/assets/public/images/products/fan_facemask-1x.avif,static file,116,0.554,1.0,area,R3 + benign + attacks
-/assets/public/images/products/fan_girlie-1x.avif,static file,111,0.4723,1.0,area,R3 + benign + attacks
-/assets/public/images/products/fruit_press-1x.avif,static file,112,0.4552,1.0,area,R3 + benign + attacks
-/assets/public/images/products/fruit_press.jpg,static file,9,0.3684,1.0,area,R3 + benign + attacks
-/assets/public/images/products/grape_juice-1x.avif,static file,115,0.5304,1.0,area,R3 + benign + attacks
+/assets/public/images/products/eggfruit_juice-1x.avif,static file,111,0.5694,0.0,area,R3 + benign + attacks
+/assets/public/images/products/elderflower_cordial-1x.avif,static file,112,0.5933,0.0,area,R3 + benign + attacks
+/assets/public/images/products/fan_facemask-1x.avif,static file,116,0.554,0.0,area,R3 + benign + attacks
+/assets/public/images/products/fan_girlie-1x.avif,static file,111,0.4723,0.0,area,R3 + benign + attacks
+/assets/public/images/products/fruit_press-1x.avif,static file,112,0.4552,0.0,area,R3 + benign + attacks
+/assets/public/images/products/fruit_press.jpg,static file,9,0.3684,0.0,area,R3 + benign + attacks
+/assets/public/images/products/grape_juice-1x.avif,static file,115,0.5304,0.0,area,R3 + benign + attacks
 /assets/public/images/products/green_smoothie-1x.avif,static file,109,0.6121,1.0,area,R3 + benign + attacks
-/assets/public/images/products/lemon_juice-1x.avif,static file,113,0.5125,1.0,area,R3 + benign + attacks
-/assets/public/images/products/melon_bike-1x.avif,static file,112,0.442,1.0,area,R3 + benign + attacks
-/assets/public/images/products/melon_juice-1x.avif,static file,113,0.5125,1.0,area,R3 + benign + attacks
-/assets/public/images/products/no-results.png,static file,10,0.3769,1.0,area,R3 + benign + attacks
-/assets/public/images/products/permafrost-1x.avif,static file,112,0.4111,1.0,area,R3 + benign + attacks
-/assets/public/images/products/pineapple_juice-1x.avif,static file,4,0.559,1.0,area,R3 + benign + attacks
+/assets/public/images/products/lemon_juice-1x.avif,static file,113,0.5125,0.0,area,R3 + benign + attacks
+/assets/public/images/products/melon_bike-1x.avif,static file,112,0.442,0.0,area,R3 + benign + attacks
+/assets/public/images/products/melon_juice-1x.avif,static file,113,0.5125,0.0,area,R3 + benign + attacks
+/assets/public/images/products/no-results.png,static file,10,0.3769,0.0,area,R3 + benign + attacks
+/assets/public/images/products/permafrost-1x.avif,static file,112,0.4111,0.0,area,R3 + benign + attacks
+/assets/public/images/products/pineapple_juice-1x.avif,static file,4,0.559,0.0,area,R3 + benign + attacks
 /assets/public/images/uploads/%E1%93%9A%E1%98%8F%E1%97%A2-,static file,10,0.0584,0.0,area,R3 + benign + attacks
 /assets/public/images/uploads/BeeHaven.png,static file,9,0.9646,1.0,area,R3 + benign + attacks
 /assets/public/images/uploads/IMG_4253.jpg,static file,9,0.9973,1.0,area,R3 + benign + attacks
 /assets/public/images/uploads/building-something-literally-bottom-up-1721152342603.jpg,static file,9,0.1092,0.0,area,R3 + benign + attacks
-/assets/public/images/uploads/everything-up-and-running!-1721152385146.jpg,static file,9,0.4016,1.0,area,R3 + benign + attacks
+/assets/public/images/uploads/everything-up-and-running!-1721152385146.jpg,static file,9,0.4016,0.0,area,R3 + benign + attacks
 /assets/public/images/uploads/favorite-hiking-place.png,static file,9,0.6782,1.0,area,R3 + benign + attacks
 /assets/public/images/uploads/magn(et)ificent!-1571814229653.jpg,static file,10,0.9988,1.0,area,R3 + benign + attacks
 /assets/public/images/uploads/my-rare-collectors-item!-[%CC%B2%CC%85$%CC%B2%CC%85(%CC%B2%CC%85-%CD%A1%C2%B0-%CD%9C%CA%96-%CD%A1%C2%B0%CC%B2%CC%85)%CC%B2%CC%85$%CC%B2%CC%85]-1572603645543.jpg,static file,10,0.6203,1.0,area,R3 + benign + attacks
@@ -908,7 +908,7 @@ path,kind,requests,median_score,flagged,level,training
 /media/material-icons-LEZCGFVT.woff2,static file,75,0.0041,0.0,area,R3 + benign + attacks
 /polyfills.js,static file,75,0.8376,1.0,area,R3 + benign + attacks
 /recycle.component-JGiJ1XBA.js,static file,9,0.0,0.0,area,R3 + benign + attacks
-/rest/admin/application-configuration,API call,505,0.3724,1.0,area,R3 + benign + attacks
+/rest/admin/application-configuration,API call,505,0.3724,0.0,area,R3 + benign + attacks
 /rest/admin/application-version,API call,150,0.6533,1.0,area,R3 + benign + attacks
 /rest/basket/10,API call,14,0.0036,0.0,area,R3 + benign + attacks
 /rest/basket/11,API call,18,0.009,0.0,area,R3 + benign + attacks

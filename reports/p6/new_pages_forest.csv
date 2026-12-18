@@ -1,7 +1,7 @@
 level,training,requests,known threshold: flagged@1%,best threshold: sqlmap@1%,best threshold: xss-replay@1%,best threshold: nikto@1%,best threshold: ffuf@1%,best threshold: hydra@1%,best threshold: mean@1%,known threshold: flagged@5%,best threshold: sqlmap@5%,best threshold: xss-replay@5%,best threshold: nikto@5%,best threshold: ffuf@5%,best threshold: hydra@5%,best threshold: mean@5%,auc: sqlmap,auc: xss-replay,auc: nikto,auc: ffuf
 page,R0 public,5992,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.7416,0.7248,0.7998,0.7385
 page,R2 + benign,5992,0.853,0.0,0.0,0.0,0.0,0.0,0.0,0.853,0.0,0.0,0.3912,0.3565,0.0,0.1869,0.8501,0.812,0.8779,0.8538
-page,R3 + benign + attacks,5992,0.8344,0.0,0.0,0.0,0.0,0.0,0.0,0.8344,0.0,0.0,0.0,0.0,0.0,0.0,0.9472,0.877,0.8913,0.8967
+page,R3 + benign + attacks,5992,0.7356,0.0,0.0,0.0,0.0,0.0,0.0,0.8344,0.0,0.0,0.0,0.0,0.0,0.0,0.9472,0.877,0.8913,0.8967
 area,R0 public,5992,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.7416,0.7248,0.7998,0.7385
 area,R2 + benign,5992,1.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0,0.0362,0.0042,0.4541,0.4666,0.0,0.2403,0.8162,0.7886,0.8434,0.8123
 area,R3 + benign + attacks,5992,1.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.9593,0.8884,0.8866,0.8836

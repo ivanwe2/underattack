@@ -5,34 +5,74 @@
       "public data: the next day": 0.0,
       "my lab, nothing retrained": 0.0,
       "my lab, + 90 min of its normal traffic": 0.9953,
-      "the same, on pages never seen in training": 0.0
+      "... + half of the lab's attacks": 0.9953,
+      "that last model, on pages never seen in training": 0.0
     },
     "fastai": {
       "public data: random held-out part": 0.9722,
       "public data: the next day": 0.103,
-      "my lab, nothing retrained": 0.3586,
-      "my lab, + 90 min of its normal traffic": 0.8429,
-      "the same, on pages never seen in training": 0.5481
+      "my lab, nothing retrained": 0.3477,
+      "my lab, + 90 min of its normal traffic": 0.7802,
+      "... + half of the lab's attacks": 0.9566,
+      "that last model, on pages never seen in training": 0.6617
     }
   },
-  "lab-fastai-v2_on_run_g": {
-    "threshold": 0.1957,
-    "normal_flagged": 0.00117,
-    "caught": {
+  "lab-fastai-v2": {
+    "threshold": 0.19953321665525436,
+    "normal flagged": 0.0011682242990654205,
+    "attacks v3 never saw (test half)": {
+      "ffuf": 0.3926,
+      "hydra": 0.0,
+      "nikto": 0.8232,
+      "sqlmap": 1.0,
+      "xss-replay": 1.0
+    },
+    "all of run G's attacks": {
       "ffuf": 0.4226,
       "hydra": 0.0,
       "nikto": 0.8239,
       "sqlmap": 0.978,
       "xss-replay": 1.0
     },
-    "n": 11426,
-    "n_attack": 5434,
-    "precision": 0.9972,
-    "recall": 0.4553,
-    "f1": 0.6251,
-    "fpr": 0.0012,
-    "pr_auc": 0.9323,
-    "fpr_at_recall_0.95": 0.1811,
-    "threshold_at_recall_0.95": 0.0135
+    "all of run G's traffic": {
+      "n": 11426,
+      "n_attack": 5434,
+      "precision": 0.9972,
+      "recall": 0.4553,
+      "f1": 0.6251,
+      "fpr": 0.0012,
+      "pr_auc": 0.9323,
+      "fpr_at_recall_0.95": 0.1811,
+      "threshold_at_recall_0.95": 0.0135
+    }
+  },
+  "lab-fastai-v3": {
+    "threshold": 0.23371511697769165,
+    "normal flagged": 0.0013351134846461949,
+    "attacks v3 never saw (test half)": {
+      "ffuf": 0.9733,
+      "hydra": 0.0,
+      "nikto": 0.8895,
+      "sqlmap": 1.0,
+      "xss-replay": 1.0
+    },
+    "all of run G's attacks": {
+      "ffuf": 0.976,
+      "hydra": 0.0,
+      "nikto": 0.8805,
+      "sqlmap": 0.989,
+      "xss-replay": 1.0
+    },
+    "all of run G's traffic": {
+      "n": 11426,
+      "n_attack": 5434,
+      "precision": 0.9984,
+      "recall": 0.9426,
+      "f1": 0.9697,
+      "fpr": 0.0013,
+      "pr_auc": 0.9902,
+      "fpr_at_recall_0.95": 0.028,
+      "threshold_at_recall_0.95": 0.1703
+    }
   }
 }

@@ -6,9 +6,9 @@ A web-app attack detector that reads HTTP access logs and answers one question: 
 that this app is under attack right now?**
 
 **Result so far:** trained on public datasets, the classifier caught 97% of attacks on held-out public data at a 1%
-false-alarm budget, but only 36% on traffic from my own lab. Ninety minutes of the lab's *normal* traffic, without a
-single attack example, brought it back to 84%. On pages it had never seen it stayed at 55%. A login brute force is
-invisible to it: each request looks like a normal login.
+false-alarm budget, but only 35% on traffic from my own lab. Ninety minutes of the lab's normal traffic brought it back
+to 78%, and adding half of the lab's attacks to 96% (measured on the other half). On pages it had never seen it stays at
+66%. A login brute force is invisible to it: each request looks like a normal login.
 
 ![Attacks caught at a 1% false-alarm budget, from public data to the lab](reports/p6/headline.png)
 

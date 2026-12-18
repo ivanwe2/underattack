@@ -1,7 +1,7 @@
 # P6: evaluate on lab data and retrain
 
-**Status: done** (2026-12-18, 1 session; estimate 1.25 in `docs/plan.md`). Two things are open for Ivan: the review of D45
-and D46, which Claude decided on his behalf so that the phase could finish that day, and *Concepts learned*.
+**Status: done** (2026-12-18, 1 session; estimate 1.25 in `docs/plan.md`). Open for Ivan: a look at D45, and *Concepts
+learned*.
 
 The standard sections come first; the plan, the progress table and the running log follow.
 
@@ -10,12 +10,13 @@ The standard sections come first; the plan, the progress table and the running l
 Goal: the headline result. How good is a model trained on public data when it meets a new app, and what brings it back?
 
 Outcome, as attacks caught when 1% of the normal requests may be flagged (the fastai network):
-- **97%** on held-out public data, **36%** on the lab, **84%** after adding 90 minutes of the lab's normal traffic. No lab
-  attack was needed.
-- **55%** on pages of the app it has never seen. This is the honest limit, and it decided the model: the random forest
+- **97%** on held-out public data, **35%** on the lab, **78%** after adding 90 minutes of the lab's normal traffic, and
+  **96%** with half of the lab's attacks as well (measured on the other half).
+- **66%** on pages of the app it has never seen. This is the honest limit, and it decided the model: the random forest
   reaches 99.5% on known pages and 0% on new ones.
 - **The login brute force is never caught** per request: normal users send the identical request. It is P8's job.
-- The exported model is `lab-fastai-v2`, with its alarm threshold in the bundle (D46).
+- The project uses `lab-fastai-v3`, with its alarm threshold in the bundle; `lab-fastai-v2`, without lab attacks, is kept for
+  comparison (D46).
 
 ## What was built
 
@@ -23,11 +24,11 @@ Outcome, as attacks caught when 1% of the normal requests may be flagged (the fa
 |---|---|
 | `ml/src/detector_ml/lab.py` | load the lab runs, overlap between runs, per-tool tables, feature attribution (sampled Shapley values) |
 | `ml/src/detector_ml/retrain.py` | the split (D45), the variants R0–R5, `--new-pages`, the lookup-list baseline |
-| `ml/src/detector_ml/train.py` | a `[lab]` table in the config: benign lab runs join the training, another run sets the threshold |
-| `ml/src/detector_ml/evaluate.py`, `audit.py`, `experiments.py` | two figures; the "relabelled" variant (R1) |
-| `ml/configs/lab-fastai-v2.toml` | the exported model |
+| `ml/src/detector_ml/train.py` | a `[lab]` table in the config: benign lab runs and half of the attack vectors join the training, another run sets the threshold |
+| `ml/src/detector_ml/evaluate.py`, `audit.py`, `experiments.py` | two figures, `alarm_threshold` (L21); the "relabelled" variant (R1) |
+| `ml/configs/lab-fastai-v3.toml`, `lab-fastai-v2.toml` | the model the project uses, and the comparison |
 | `ml/notebooks/03_lab_eval.ipynb` | the whole phase with explanations, committed with outputs |
-| `ml/tests/test_lab.py`, `test_retrain.py`, `test_bundle.py` | 25 new tests (118 in total), among them "no attack vector is in both training and test" |
+| `ml/tests/test_lab.py`, `test_retrain.py`, `test_bundle.py`, `test_evaluate.py` | 28 new tests (121 in total), among them "no attack vector is in both training and test" |
 | `reports/p6/` | CSVs, `headline.png`, `learning_curve.png` |
 
 All written by Claude. The error analysis was planned as Ivan's part; he asked Claude to do it.
@@ -40,16 +41,17 @@ for m in forest fastai; do                                                 # abo
   uv run python -m detector_ml.retrain --model $m
   uv run python -m detector_ml.retrain --model $m --new-pages
 done
-uv run python -m detector_ml.train --config configs/lab-fastai-v2.toml     # -> models/lab-fastai-v2/
+uv run python -m detector_ml.train --config configs/lab-fastai-v3.toml     # -> models/lab-fastai-v3/; then v2
 uv run --with nbclient jupyter execute --inplace notebooks/03_lab_eval.ipynb
 ```
 
 ## Decisions
 
 - **D45:** how the lab data is split and counted: attacks by feature vector, normal traffic by run; 1% budget.
-- **D46:** the lab model is the fastai network, trained on the public data plus normal lab traffic, without lab attacks.
+- **D46:** the project uses `lab-fastai-v3`: the network, trained on public data, normal lab traffic and half of the lab's
+  attack vectors. `lab-fastai-v2` (no lab attacks) is the comparison.
 
-Both follow Claude's recommendations and are open to Ivan's review.
+D45 follows Claude's recommendation; D46 is Ivan's decision.
 
 ## Results
 
@@ -58,9 +60,10 @@ Full tables: `reports/results.md` (P6 section).
 | Attacks caught at a 1% false-alarm budget | Forest | Network |
 |---|---|---|
 | Public data, random held-out part | 98% | 97% |
-| My lab, nothing retrained | 0% | 36% |
-| My lab, + 90 min of its normal traffic | 99.5% | 84% |
-| The same, on pages never seen in training | 0% | 55% |
+| My lab, nothing retrained | 0% | 35% |
+| My lab, + 90 min of its normal traffic | 99.5% | 78% |
+| ... + half of the lab's attacks | 99.5% | 96% |
+| That last model, on pages never seen in training | 0% | 66% |
 
 ![One scale](../../reports/p6/headline.png)
 
@@ -70,12 +73,15 @@ Full tables: `reports/results.md` (P6 section).
 - **Why:** the public data has hardly any normal requests of that shape (98% of its one-level paths are attacks). The
   scores rise through `digit_ratio`, path length and depth (forest), `param_count` and `digit_ratio` (network).
 - **False negatives** are plain words without a payload: ffuf's `/page_1` and `/401`, nikto's backup-file names.
-- **Conclusion:** the models lacked this app's normal traffic, not knowledge of attacks. Retraining confirmed it.
+- **Conclusion:** the models mainly lacked this app's normal traffic. Retraining confirmed it; attack examples then helped
+  with ffuf's plain words.
 
 ## What broke and why
 
 - **L19:** the planned test run wasn't unseen. Run G repeats the requests of runs B–F.
 - **L20:** a near-perfect score came from memorizing the app. The lookup list and the hidden pages showed it.
+- **L21:** the alarm threshold sat exactly on the score of one popular page, so that page was flagged or not by chance.
+  Found because the exported model didn't match its experiment. All experiments were rerun with the fixed rule.
 - **Smaller ones, no lesson entry:**
   - The forest's scores differed in the last digits between runs, because its trees are summed in whatever order the
     threads finish. Scores are now rounded to 6 decimals: a score equal to a threshold must not fall either way.
@@ -97,26 +103,25 @@ Full tables: `reports/results.md` (P6 section).
 
 ## Open questions and parked ideas
 
-- **For Ivan, D45 and D46.** The main alternative for D46 is adding the lab attacks: 96% instead of 84%, mostly through
-  ffuf, but P8 would then be tested on tools the model was trained on.
-- **For Ivan, a rule slip from P5:** two run manifests (`runs/c1/nikto.yaml`, `runs/g1/tools.yaml`) contain an in-cluster
-  service IP. It is only reachable inside the cluster, but the hard rule says no IPs in committed files. Options: replace
-  it with a placeholder (a rerun then has to fill it in), or allow it as an exception. Git's history keeps it either way.
+- **In-cluster IP in two run manifests** (`runs/c1/nikto.yaml`, `runs/g1/tools.yaml`): it breaks the no-IPs rule but is only
+  reachable inside the cluster. Ivan, 2026-12-18: leave it.
 - **Discussion slot not held yet:** domain shift; per-request against behavioural detection; how an attacker would evade
   these features (the misses show one way: plain words, slowly).
-- **Is 84% the ceiling for these features?** Text-aware features (parking lot) would let the model see `.env` instead of
+- **New pages are the weak spot** (66%, and false alarms on 27% of their traffic). Text-aware features (parking lot) would let the model see `.env` instead of
   counts.
 - The new-pages check ran with one seed, and each number holds for one app and one traffic generator.
 
 ## Handoff
 
-- **P7 serves `models/lab-fastai-v2`** (`bundle.load`): 37 features in `features.json` order, score from 0 to 1. The threshold
-  is in `meta.json` under `scoring.threshold`: flag when **score > value** (0.196). Scores are not calibrated probabilities.
-- **P8 gets a per-request signal with known holes.** On run G: 0.12% of the normal requests flagged (less than one in two
-  minutes at 300 requests a minute), sqlmap 98%, XSS 100%, nikto 82%, ffuf 42%, login 0%.
+- **P7 serves `models/lab-fastai-v3`** (`bundle.load`): 37 features in `features.json` order, score from 0 to 1. The threshold
+  is in `meta.json` under `scoring.threshold`: flag when **score > value** (0.234). Scores are not calibrated probabilities.
+- **P8 gets a good per-request signal with known holes.** On run G: 0.13% of the normal requests flagged (one every two to
+  three minutes at 300 requests a minute), sqlmap 99%, XSS 100%, nikto 88%, ffuf 98%, login 0%.
 - **What the window level can use instead,** measured in the lab: ffuf sends about 1,200 requests a minute and the login loop
   60 logins a minute, against 300 requests and about 1.3 logins a minute from 10 normal users.
-- **Run G is still unseen** by the exported model and its threshold. Use A–F to build the window model, and G to test it.
+- **Run G in P8:** v3 never saw G's normal traffic, nor half of its attack vectors, but G repeats the other half. So report
+  P8 with both models: v3 is the result, v2 (no lab attack in training) shows what happens with unknown tools. Build the
+  window model on runs A–F and test it on G.
 - **After an app release,** expect false alarms on new pages: record normal traffic and retrain (about half a minute on
   the CPU).
 
@@ -238,7 +243,7 @@ LLM stays loaded.
 | P6.1 P3 models on the lab | ☑ | 2026-12-18 |
 | P6.2 error analysis | ☑ (Claude, at Ivan's request) | 2026-12-18 |
 | P6.3 retraining, with two added checks | ☑ (7.1–7.3 as recommended) | 2026-12-18 |
-| P6.4 model and threshold | ☑ (D46, Ivan's review open) | 2026-12-18 |
+| P6.4 model and threshold | ☑ (D46) | 2026-12-18 |
 | P6.5 figures, results, headline | ☑ (headline drafted by Claude) | 2026-12-18 |
 | P6.6 phase documentation | ☑ (*Concepts learned* open) | 2026-12-18 |
 
@@ -274,7 +279,7 @@ In this table the mean is over all five tools, the login included. From step 3 o
 the URL and the login is shown on its own; by that count the network starts at 36–37%, not 30%.
 
 **Who decided what.** Ivan had to leave and asked Claude to do the error analysis and to finish P6 that day. Decisions
-7.1–7.3 were applied as recommended (D45), and the model was chosen the same way (D46).
+7.1–7.3 were applied as recommended (D45). Claude proposed `lab-fastai-v2`; Ivan asked for the better model instead (D46).
 
 **Step 2, error analysis** (notebook section 3). See "Results" above. The apostrophe searches from the plan's question are
 flagged by both models (0.91 to 1.00), but the everyday pages are the real problem.
@@ -286,11 +291,14 @@ flagged by both models (0.91 to 1.00), but the everyday pages are the real probl
    test number was read: the lookup list and the hidden pages.
 3. The lookup list alone catches 97–100% per tool. The first version of the hidden-pages check used the threshold from
    known pages (the forest flagged 85%); the second one also asks for the best possible threshold, so that the model is
-   judged and not the threshold (forest 0%, network 55% at 1%).
+   judged and not the threshold (at 1%: forest 0%; network 55%, and 66% with lab attacks in training).
 4. The full grid: 15 variants, 3 seeds, 2 models. R1 (relabelled probes) was the first planned experiment and didn't help.
 
-**Step 4, export.** `lab-fastai-v2`, trained from commit `43c0ebc`. Seed 0 was fixed in the config beforehand; on run G it
-catches 81% (mean of the four tools), a little less than the three-seed mean.
+**Step 4, export.** First `lab-fastai-v2`, then, after Ivan's "would we want better results?", `lab-fastai-v3`. Checking v3
+against its experiment run showed the same recall but ten times the false alarms (1.39% against 0.13%): the threshold sat on
+`/scripts.js`'s score (L21). With the fixed rule both models were exported again from commit `10527de` and the whole grid
+was rerun. The forest's numbers didn't move; the network's dropped by up to 6 points (R2: 84% to 78%), because its
+thresholds are now a little higher. Every number in this note is from the rerun.
 
 **Step 5, one scale.** On the public data's next day both models catch almost nothing at a 1% budget. The top-scored "normal"
 requests there are mislabelled scanner probes that the P3 audit rules miss: the backup-file rule knows `.bak` and
