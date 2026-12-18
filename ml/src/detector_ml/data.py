@@ -65,19 +65,20 @@ def load_schema(processed: Path = PROCESSED) -> list[str]:
 
 
 def load(name: str, processed: Path = PROCESSED) -> tuple[pd.DataFrame, list[str]]:
-    """Load one dataset's feature CSV. Returns the frame and the feature names (from features.json).
+    """Load one registered dataset's feature CSV. Returns the frame and the feature names (from features.json)."""
+    return load_file(DATASETS[name].file, processed)
+
+
+def load_file(file: str, processed: Path = PROCESSED) -> tuple[pd.DataFrame, list[str]]:
+    """Load a feature CSV by file name (the lab runs, lab.py, are one file per run).
 
     Text columns stay text: `keep_default_na=False` stops pandas from turning empty strings (and values like
     "NA" or "null", which do occur in paths) into NaN.
     """
     names = load_schema(processed)
-    df = pd.read_csv(
-        processed / DATASETS[name].file,
-        dtype={c: str for c in TEXT_COLUMNS},
-        keep_default_na=False,
-    )
+    df = pd.read_csv(processed / file, dtype={c: str for c in TEXT_COLUMNS}, keep_default_na=False)
     if list(df.columns) != names + META_COLUMNS:
-        raise SchemaError(f"{DATASETS[name].file}: the columns don't match features.json + the metadata columns")
+        raise SchemaError(f"{file}: the columns don't match features.json + the metadata columns")
     df[names] = df[names].astype("float32")
     return df, names
 
