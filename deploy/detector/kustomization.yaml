@@ -1,0 +1,6 @@
+# The live detector (P7/P8, D48): namespace attack-detector, synced by Argo CD's attack-detector Application.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:                       # only these files are deployed
+  - networkpolicy.yaml
+  - model-service.yaml

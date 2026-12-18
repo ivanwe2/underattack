@@ -1,4 +1,4 @@
-# The build context is ml/: send only what the Dockerfile copies.
+# The build context is ml/ (ml/Dockerfile and images/model-service/Dockerfile): send only what they copy.
 *
 !pyproject.toml
 !uv.lock

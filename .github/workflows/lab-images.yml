@@ -1,5 +1,5 @@
-# The lab images (P5 step 5, D42): trafficgen and attack-tools, built, smoke-tested and pushed to ghcr.io.
-# Started by hand from the Actions tab ("Lab images" -> "Run workflow"). Tagged with the commit SHA; the run
+# The lab images (P5 step 5, D42; P7, D47): trafficgen, attack-tools and model-service, built, smoke-tested and pushed
+# to ghcr.io. Started by hand from the Actions tab ("Lab images" -> "Run workflow"), one image per run. Tagged with the commit SHA; the run
 # manifests reference the digests this workflow writes into its summary. Both packages came out public on their
 # first push from this public repository (checked 2026-12-17 with an anonymous pull), although GitHub's docs say a
 # new package starts private: after creating a new image, check that a pull without credentials works.
@@ -7,30 +7,29 @@ name: Lab images
 
 on:
   workflow_dispatch:
+    inputs:
+      image:
+        description: "which image"
+        type: choice
+        options: [model-service, trafficgen, attack-tools]
+        default: model-service
 
 permissions:
   contents: read
 
 jobs:
   image:
-    name: ${{ matrix.image }}
+    name: ${{ inputs.image }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
       packages: write # push to ghcr.io with the workflow's own token
-    strategy:
-      fail-fast: false # one image failing doesn't stop the other
-      matrix:
-        include:
-          - image: trafficgen
-            context: . # needs go.mod and cmd/trafficgen
-          - image: attack-tools
-            context: images/attack-tools
     env:
-      IMAGE: ${{ matrix.image }}
-      CONTEXT: ${{ matrix.context }}
-      REF: ghcr.io/${{ github.repository_owner }}/underattack-${{ matrix.image }}:${{ github.sha }}
+      IMAGE: ${{ inputs.image }}
+      # What each Dockerfile may copy from: trafficgen needs go.mod and cmd/, model-service the Python project.
+      CONTEXT: ${{ inputs.image == 'trafficgen' && '.' || inputs.image == 'model-service' && 'ml' || 'images/attack-tools' }}
+      REF: ghcr.io/${{ github.repository_owner }}/underattack-${{ inputs.image }}:${{ github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
