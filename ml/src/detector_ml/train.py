@@ -153,7 +153,9 @@ def train_bundle(config_path, out_dir=None, processed=None):
     3. The final fit uses every row.
 
     With a `[lab]` table (P6), the benign traffic of its `benign_runs` joins every fit, counted as often as it was sent,
-    and the alarm threshold is set on the benign traffic of `threshold_run`, which is never trained on.
+    and the alarm threshold is set on the benign traffic of `threshold_run`, which is never trained on. With
+    `attack_split_seed`, the training half of the lab's attack vectors joins too (retrain.split with that seed), so the
+    other half stays an honest test.
     """
     import tomllib
     from datetime import datetime, timezone
@@ -184,10 +186,19 @@ def train_bundle(config_path, out_dir=None, processed=None):
             raise ValueError(f"{config_path}: threshold_run {lab_cfg['threshold_run']!r} is also trained on")
         runs, _ = lab.load_runs([*lab_cfg["benign_runs"], lab_cfg["threshold_run"]], processed)
         runs = runs[runs["label"] == 0]
-        lab_benign = runs[runs["run"] != lab_cfg["threshold_run"]]
+        lab_benign, lab_attacks = runs[runs["run"] != lab_cfg["threshold_run"]], None
+        if "attack_split_seed" in lab_cfg:
+            from detector_ml import retrain
+
+            if (set(lab_cfg["benign_runs"]), lab_cfg["threshold_run"]) != (set(retrain.TRAIN_RUNS), retrain.VALID_RUN):
+                raise ValueError(f"{config_path}: lab attacks need the runs of retrain.py's split")
+            parts = retrain.split(lab.load_runs(processed=processed)[0], names, lab_cfg["attack_split_seed"])
+            lab_benign = parts.benign_train
+            lab_attacks = retrain.combine(None, lab_benign, parts.attacks_train).query("label == 1")
+        lab_rows = pd.concat([lab_benign, lab_attacks], ignore_index=True)
 
     def training_set(public):
-        return data.xy(public if lab_benign is None else pd.concat([public, lab_benign], ignore_index=True), names)
+        return data.xy(pd.concat([public, lab_rows], ignore_index=True) if lab_cfg else public, names)
 
     if kind == "forest":
         fit, score = partial(fit_random_forest, **cfg["forest"]), scores
@@ -220,7 +231,8 @@ def train_bundle(config_path, out_dir=None, processed=None):
         "training": {
             "datasets": {name: {"rows": len(frames[name]), "attacks": int(frames[name]["label"].sum())} for name in cfg["datasets"]},
             "variant": cfg["variant"], "rows": len(rows), "attacks": int(rows["label"].sum()), "seed": seed,
-            "lab": None if lab_cfg is None else {"benign_runs": lab_cfg["benign_runs"], "rows": len(lab_benign), "attacks": 0},
+            "lab": None if lab_cfg is None else {"benign_runs": lab_cfg["benign_runs"], "rows": len(lab_rows), "attacks": int(lab_rows["label"].sum()),
+                                                     "attack_split_seed": lab_cfg.get("attack_split_seed")},
         },
         "in_distribution_check": {"note": "random held-out share of the public training data; not an estimate of lab performance",
                                   "valid_size": cfg["valid_size"], **check},

@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from detector_ml import data, retrain
+from detector_ml import data, lab, retrain
 
 NAMES = ["f1", "f2"]
 
@@ -139,3 +139,32 @@ def test_allow_list():
     out = retrain.allow_list(lab_rows(), NAMES)
     assert (out["benign traffic flagged"] == 0).all()
     assert out.loc["same page", "hydra"] == 0 and out.loc["same page", "xss-replay"] == 1
+
+
+def test_train_bundle_with_lab_attacks_trains_on_the_training_half_only(tmp_path, monkeypatch):
+    import json
+
+    from detector_ml import train
+
+    rows = lab_rows()
+    processed = tmp_path / "processed"
+    processed.mkdir()
+    (processed / "features.json").write_text(json.dumps({"schema_version": data.SCHEMA_VERSION, "names": NAMES}))
+    for run, d in rows.groupby("run"):
+        d.assign(attack_type="", has_body=0, source=f"lab-{run}-" + d["tool"])[[*NAMES, *data.META_COLUMNS]].to_csv(
+            processed / f"lab-{run}.features.csv.gz", index=False)
+    public = pd.DataFrame({"f1": [1.0, 400.0] * 50, "f2": 0.0, "label": [0, 1] * 50, "attack_type": "", "source": "t", "has_body": 0,
+                           "time": "", "method": "GET", "path": [f"/p{i}" for i in range(100)], "query": ""})
+    public[[*NAMES, *data.META_COLUMNS]].to_csv(processed / data.DATASETS["csic"].file, index=False)
+    config = tmp_path / "c.toml"
+    config.write_text('name = "t"\nmodel = "forest"\ndatasets = ["csic"]\nvariant = "original"\nseed = 0\nvalid_size = 0.2\n'
+                      '[forest]\nn_estimators = 5\n[lab]\nbenign_runs = ["a1", "b1", "c1", "d1", "f1"]\nthreshold_run = "e1"\n'
+                      'attack_split_seed = 0\nfalse_alarm_budget = 0.01\n')
+    seen = []
+    fit = train.fit_random_forest
+    monkeypatch.setattr(train, "fit_random_forest", lambda X, y, seed, **k: seen.append((X, y)) or fit(X, y, seed, **k))
+    meta = json.loads((train.train_bundle(config, tmp_path / "models", processed) / "meta.json").read_text())
+    test = retrain.split(lab.load_runs(processed=processed)[0], NAMES, 0).attacks_test
+    trained_attacks = {x for X, y in seen for x in X[y == 1][:, 0]}
+    assert meta["training"]["lab"]["attacks"] > 0
+    assert not trained_attacks & set(test["f1"])

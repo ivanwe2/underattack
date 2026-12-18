@@ -45,7 +45,10 @@ class LabSplit:
 
 
 def split(rows: pd.DataFrame, names: list[str], seed: int) -> LabSplit:
-    """Split the lab rows (lab.load_runs). The seed changes which attack vectors are tested, never the benign runs."""
+    """Split the lab rows. The seed changes which attack vectors are tested, never the benign runs.
+
+    Always pass all runs as `lab.load_runs()` returns them: vectors are numbered by first appearance, so other rows or
+    another order would draw other halves for the same seed."""
     rows = rows.assign(vector=lab.vector_ids(rows, names))
     benign, attacks = rows[rows["label"] == 0], lab.distinct(rows[rows["label"] == 1])
     vectors = np.random.default_rng(seed).permutation(np.sort(attacks.loc[attacks["tool"] != LOGIN, "vector"].unique()))

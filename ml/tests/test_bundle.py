@@ -103,7 +103,8 @@ def test_train_bundle_with_lab_traffic_sets_a_threshold(tmp_path):
     config.write_text(text.replace("RUN", "e1"))
     folder = train.train_bundle(config, tmp_path / "models", processed)
     meta = json.loads((folder / "meta.json").read_text())
-    assert meta["training"]["lab"] == {"benign_runs": ["a1"], "rows": 60, "attacks": 0}  # no lab attack is trained on
+    assert meta["training"]["lab"] == {"benign_runs": ["a1"], "rows": 60, "attacks": 0,  # no lab attack is trained on
+                                       "attack_split_seed": None}
     threshold = meta["scoring"]["threshold"]["value"]
     page, attack = bundle.load(folder).scores(np.array([[5.5, 1.0], [5.0, 0.0]]))
     assert page <= threshold < attack

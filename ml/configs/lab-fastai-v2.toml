@@ -1,5 +1,5 @@
-# The P6 model (D46): lab-fastai-v1's data and settings, plus 90 minutes of normal Juice Shop traffic. No lab attack is
-# trained on, so run G and the attack tools stay an honest test for P8.
+# The P6 comparison model (D46): lab-fastai-v1's data and settings, plus 90 minutes of normal Juice Shop traffic and no
+# lab attack. It answers "what if the attack tool is new?"; the project uses lab-fastai-v3.
 # Train: cd ml && uv run python -m detector_ml.train --config configs/lab-fastai-v2.toml
 name = "lab-fastai-v2"
 model = "fastai"              # forest | fastai
