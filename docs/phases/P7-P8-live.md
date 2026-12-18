@@ -1,0 +1,174 @@
+# P7 + P8: the live detector (model service, then the Go tailer and P(under attack))
+
+**Status: planned** (2026-12-18). P7 is planned in full and waits for decisions 7.1 and 7.2. P8 is planned to step level;
+its design is finished with Ivan when P7 is done. One note for both phases, as in `docs/plan.md`.
+
+## The big picture
+
+Until now the detector exists as files: a model that scores saved logs. After these two phases it runs.
+
+```
+someone opens Juice Shop ─> Traefik writes a log line
+                              │  (P8) the Go tailer reads it and computes the 37 features
+                              ▼
+                    (P7) model service: "this request: 0.97"
+                              │  (P8) the tailer looks at the last minute as a whole
+                              ▼
+                    P(under attack) = 0.99 ─> Prometheus ─> Grafana
+```
+
+**Why two levels?** The model judges one request. A login brute force is 60 perfectly normal logins a minute: no single
+one is suspicious, the minute is. And one false alarm among 300 normal requests shouldn't alarm anybody.
+
+## P7 plan (2026-12-18)
+
+### 1. What P7 delivers, and why
+
+`lab-fastai-v3` behind a small HTTP service in the cluster: feature vectors in, scores out. The tailer is Go and the model
+is Python (D12), so they need a border between them. It also is АГДИН's "model export and serving" part.
+
+### 2. Who writes what
+
+| Part | Who |
+|---|---|
+| `ml/src/detector_ml/serve.py` and tests, image, workflow, manifests | Claude, explained before each piece |
+| The release with the model file, the `homelab-k8s` pull request, starting the image build | **Ivan** (GitHub, works from a phone) |
+| The test with `curl`, the decisions in section 7 | together |
+
+No Go from Ivan in P7; his part is P8.
+
+### 3. Facts the design rests on (measured 2026-12-18)
+
+| Fact | Value | Consequence |
+|---|---|---|
+| The CPU build of PyTorch gives the same scores | 11,426 requests of run G: largest difference 0.0, no verdict changes, 1 or 2 threads | Serve on the CPU; no GPU node needed (D14) |
+| Speed | 2.4 ms for 1 request, 2.6 ms for 300, 3.2 ms for 1,000 | The time is overhead per call, not per request: send batches. One replica is plenty (ffuf's peak is 20 requests a second) |
+| Memory | 390 MB after loading, CPU build (the GPU build: 680 MB); start takes 3.3 s | Request 450 MiB, limit 768 MiB; fits on either worker |
+| Size | the Python environment is 1.3 GB, 744 MB of it PyTorch | Run on a worker (39 GB free), never on the control plane (9 GB free) |
+| The model file is safe to publish | 0.36 MB; 0 rows of data inside; no paths, names or addresses; trained on CSIC, SR-BH (CC0) and our lab, not on Biblio-US17 | Decision 7.1 |
+| ml-lab can't create a GitHub release | it has a deploy key for Git only, and no `gh` | Ivan uploads the file |
+| Library versions | FastAPI 0.168.3 is one day old, its Starlette came out today | Pin the newest versions that are at least a week old |
+
+### 4. Design
+
+**The service** (`serve.py`):
+
+| Endpoint | Does |
+|---|---|
+| `POST /predict` | `{"schema_version": "1", "rows": [[37 numbers], ...]}` → `{"model": "lab-fastai-v3", "threshold": 0.234, "p_attack": [...]}` |
+| `GET /model` | name, schema version, the ordered feature names, the threshold. The tailer compares the names with its own at startup (D6) |
+| `GET /healthz` | 200 once the model is loaded **and** gives the expected scores for a few known requests; until then 503 |
+
+- **Refuses instead of guessing:** another schema version → 409. A wrong number of features, NaN or infinity, or more than
+  1,000 rows → 422. A model fed with shifted columns would still answer, only wrongly.
+- **One prediction at a time** (a lock): a fastai Learner keeps state while it predicts, and FastAPI runs requests in
+  parallel threads. At 3 ms a batch nobody waits.
+- **The known requests:** about eight invented ones (`/`, a search, an SQL injection, `/.env`, ...). Go writes their feature
+  vectors to a small file, and a Go test fails if the features ever change. The same file checks the service in the unit
+  tests, in the image build and at every start.
+
+**The image** (`images/model-service/`): Python slim with the CPU build, non-root, read-only file system. The model is
+fetched from the GitHub release while building, with its SHA-256 in the Dockerfile. That matters because the file is a
+Python pickle: **loading it runs code from it**, so only the exact file we built may get in. Built by the existing
+"Lab images" workflow, pushed to ghcr.io, referenced by digest (D42).
+
+**In the cluster** (`deploy/detector/`, synced by Argo CD): one Deployment and one Service. No internet access, no
+Kubernetes token, and only the tailer may connect (NetworkPolicy).
+
+### 5. Steps
+
+| # | Step | Who | Done when |
+|---|---|---|---|
+| 0 | Measure, write this plan | Claude | done |
+| 1 | Known requests from Go, `serve.py`, tests | Claude | the tests pass, and the service gives the offline scores for all 11,426 requests of run G in ml-lab |
+| 2 | The model release `model-lab-fastai-v3` | Claude packs it, **Ivan** uploads it | the download's checksum matches |
+| 3 | Image, smoke test, workflow run | Claude; **Ivan** presses "Run workflow" | the image answers the known requests and is on ghcr.io |
+| 4 | Manifests, Argo CD Application | Claude; **Ivan** opens the `homelab-k8s` pull request | dry run passes, Argo CD shows Healthy |
+| 5 | Check in the cluster, then `curl` with Ivan | together | run G again gives the offline scores, through the cluster this time |
+
+### 6. Checks
+
+- Wrong schema version, 36 features, NaN and 1,001 rows are each refused, in the tests and in the cluster.
+- From a pod in another namespace, the service can't be reached.
+- Memory after the run G check is under the limit; no restarts.
+
+### 7. Decisions for Ivan
+
+| # | Question | Options | Recommendation | Needed before |
+|---|---|---|---|---|
+| 7.1 | How does the model get into the cluster? | **public GitHub release, built into the image** / downloaded at every start / copied by hand to a volume | **Release and built in.** The running image then says exactly which model it is, and needs no internet. It makes the model public, which P10 plans anyway | step 2 |
+| 7.2 | Where does the detector run? | in `attack-lab`, next to Juice Shop / **in its own namespace `attack-detector`** | **Its own.** P8's tailer gets a token that can read Traefik's logs; that shouldn't live beside an app that is vulnerable on purpose, and lab runs restart things there. Costs one `homelab-k8s` pull request | step 4 |
+
+### 8. Risks and cuts
+
+| Risk | Mitigation |
+|---|---|
+| The cluster step gets stuck | Cut 2 of `docs/plan.md`: run the service in ml-lab |
+| A library update changes the scores | Versions locked in `uv.lock`; the known requests are checked at every start |
+| P7 takes longer than one session | Stop and use cut 2 |
+
+## P8 plan (step level, 2026-12-18)
+
+### 1. What P8 delivers, and why
+
+P(under attack) for the last minute, live in Grafana, from a Go program (`cmd/tailer`) that is mostly Ivan's. It is also the
+only place where the login brute force can be caught.
+
+### 2. Facts that already change the design (measured 2026-12-18 on the lab runs)
+
+| Fact | Value | Consequence |
+|---|---|---|
+| **Normal traffic never varies** | exactly 300 requests in every full minute of every run (`-rate=5` is always the limit) | **A window model would learn "not 300 means attack"** and look perfect. A busy Monday would be an alarm. Decision 3.1 |
+| Each tool has its own address; all 10 normal users share one | by design: labels come from the pod address (D10) | Scores per client would be too easy in the lab. The result that counts is per app; per client is only for looking |
+| The login attack is visible in a minute | 44–59 login attempts a minute, against at most 6 from normal users | Count failed logins per minute |
+| Attacks are short | sqlmap 2 minutes, XSS 2–3, login 3–4, ffuf 4–5, nikto 10–11 | Few independent windows. Report per attack: was it noticed, and after how long? |
+| v3 trained on half of the lab's attacks | D46 | Report P8 with v3 (the result) and v2 (unknown tools) |
+
+### 3. Decisions for Ivan (before P8 step 4)
+
+| # | Question | Options | Recommendation |
+|---|---|---|---|
+| 3.1 | Normal traffic with a changing load | leave it and drop the request rate from the model / **record two more benign runs (quiet, busy, sudden peaks): one to train, one to test** | **Two runs, about 30 minutes each, no attack tools.** Dropping the rate isn't enough, because other counts follow it. Ivan has to be there for the runs |
+
+### 4. Steps
+
+| # | Step | Who |
+|---|---|---|
+| 0 | Finish this plan with Ivan: window features, how a window is labelled, what counts as success | together |
+| 1 | Concept primer: goroutines, channels, context, fan-in; client-go and RBAC | Claude explains |
+| 2 | `internal/window`: one-minute windows every 10 seconds | **Ivan** (copy-writing), tests together |
+| 3 | `cmd/tailer --file`: the pipeline from a saved log, calling the model service | **Ivan**; glue by Claude |
+| 4 | Two benign runs with changing load (3.1) | together |
+| 5 | Window model: logistic regression in Python, coefficients to JSON, evaluated in Go; tested on run G and the second new run | together |
+| 6 | Live mode: stream both Traefik pods, survive pod restarts | **Ivan** |
+| 7 | Metrics, ServiceMonitor, Grafana panel | Claude |
+| 8 | Demo run and GIF, documentation | together |
+
+**Order on purpose:** the saved-log mode comes before the live mode. It gives the results even if live mode is cut (cut 3).
+
+**Known traps for later:** the first Go dependencies add a `go.sum`, which the trafficgen image and the CI cache setting
+don't expect yet. The tailer needs to reach the Kubernetes API; the NetworkPolicy has to allow it by port, because node
+addresses don't belong in this repo.
+
+## Progress
+
+| Step | Status | Date |
+|---|---|---|
+| P7.0 measurements and plan | ☑ (7.1 and 7.2 open) | 2026-12-18 |
+| P7.1 service and tests | ☐ | |
+| P7.2 model release | ☐ | |
+| P7.3 image | ☐ | |
+| P7.4 manifests and Argo CD | ☐ | |
+| P7.5 check in the cluster | ☐ | |
+| P8.0–P8.8 | ☐ | |
+
+## Running log
+
+### 2026-12-18
+
+**P7 step 0.** Built a CPU-only environment in a scratch folder and measured the exported `lab-fastai-v3` in it (section 3).
+Looked inside `export.pkl` before planning to publish it: 28 entries, the weights plus fastai's training recorder, and an
+empty table (0 rows). Cluster: all nodes Ready, all Argo CD apps Healthy, workers at 47% and 61% memory.
+
+While checking what P8 can build on: the benign generator's rate cap makes every full minute exactly 300 requests, in all
+runs. Found before any window model was trained, so it costs two extra benign runs instead of a wrong result.

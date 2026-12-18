@@ -495,7 +495,7 @@ Claude writes directly. Standard library only.
 
 ### P7: Model service (0.5 sessions; documented together with P8)
 
-**Goal:** the chosen model served over HTTP inside the cluster.
+**Goal:** the chosen model served over HTTP inside the cluster. Detailed plan: `docs/phases/P7-P8-live.md`.
 
 1. **[Claude] `ml/src/detector_ml/serve.py`** (FastAPI):
    - `POST /predict` takes a batch of feature vectors plus `schema_version` and returns `p_attack` per row.
@@ -676,5 +676,6 @@ per-phase docs.
 | Host RAM pressure (k3s + LLM container + ml-lab on 32 GB) | ml-lab at 8 GB; keep the LLM model unloaded while training; watch `free -h` on the host |
 | Pod IP labels break (source IP not preserved) | Verify in P4; fallback: run sources in separate time windows |
 | Traefik log values differ from the docs (query string, header names) | Verify in P4 before writing the parser |
+| The window model learns "not exactly 300 requests a minute" instead of attacks, because the lab's normal load never varies (found 2026-12-18) | Two more benign runs with a changing load before the window model is fitted (P8 plan, 3.1) |
 | Dataset mirrors change or disappear | Record the exact mirror and checksums in P0 |
 | Windows boot breaks k3s certificates | Known fix in the homelab-k8s gotchas |
