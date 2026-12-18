@@ -1,7 +1,7 @@
 # P7 + P8: the live detector (model service, then the Go tailer and P(under attack))
 
-**Status: planned** (2026-12-18). P7 is planned in full and waits for decisions 7.1 and 7.2. P8 is planned to step level;
-its design is finished with Ivan when P7 is done. One note for both phases, as in `docs/plan.md`.
+**Status: P7 in progress** (2026-12-18; 7.1, 7.2 and 3.1 answered: D47–D49). P8 is planned to step level; its design is
+finished with Ivan when P7 is done. One note for both phases, as in `docs/plan.md`.
 
 ## The big picture
 
@@ -43,7 +43,7 @@ No Go from Ivan in P7; his part is P8.
 |---|---|---|
 | The CPU build of PyTorch gives the same scores | 11,426 requests of run G: largest difference 0.0, no verdict changes, 1 or 2 threads | Serve on the CPU; no GPU node needed (D14) |
 | Speed | 2.4 ms for 1 request, 2.6 ms for 300, 3.2 ms for 1,000 | The time is overhead per call, not per request: send batches. One replica is plenty (ffuf's peak is 20 requests a second) |
-| Memory | 390 MB after loading, CPU build (the GPU build: 680 MB); start takes 3.3 s | Request 450 MiB, limit 768 MiB; fits on either worker |
+| Memory | 390 MB after loading, CPU build (the GPU build: 680 MB); 458 MB as a running service after 11,426 requests (step 1); start takes 3.3 s | Request 512 MiB, limit 768 MiB; fits on either worker |
 | Size | the Python environment is 1.3 GB, 744 MB of it PyTorch | Run on a worker (39 GB free), never on the control plane (9 GB free) |
 | The model file is safe to publish | 0.36 MB; 0 rows of data inside; no paths, names or addresses; trained on CSIC, SR-BH (CC0) and our lab, not on Biblio-US17 | Decision 7.1 |
 | ml-lab can't create a GitHub release | it has a deploy key for Git only, and no `gh` | Ivan uploads the file |
@@ -57,15 +57,15 @@ No Go from Ivan in P7; his part is P8.
 |---|---|
 | `POST /predict` | `{"schema_version": "1", "rows": [[37 numbers], ...]}` → `{"model": "lab-fastai-v3", "threshold": 0.234, "p_attack": [...]}` |
 | `GET /model` | name, schema version, the ordered feature names, the threshold. The tailer compares the names with its own at startup (D6) |
-| `GET /healthz` | 200 once the model is loaded **and** gives the expected scores for a few known requests; until then 503 |
+| `GET /healthz` | 200. The service starts listening only after the model gave the expected scores for a few known requests; if it doesn't, the program stops with an error |
 
-- **Refuses instead of guessing:** another schema version → 409. A wrong number of features, NaN or infinity, or more than
-  1,000 rows → 422. A model fed with shifted columns would still answer, only wrongly.
+- **Refuses instead of guessing:** another schema version → 409. A wrong number of features, negative numbers, NaN or
+  infinity, no rows or more than 1,000 → 422. A model fed with shifted columns would still answer, only wrongly.
 - **One prediction at a time** (a lock): a fastai Learner keeps state while it predicts, and FastAPI runs requests in
   parallel threads. At 3 ms a batch nobody waits.
-- **The known requests:** about eight invented ones (`/`, a search, an SQL injection, `/.env`, ...). Go writes their feature
-  vectors to a small file, and a Go test fails if the features ever change. The same file checks the service in the unit
-  tests, in the image build and at every start.
+- **The known requests:** the 11 invented ones of P2's golden test (a shop page, an SQL injection, `/.env`, ...). Go already
+  writes their feature vectors to a file, and a Go test fails if the features ever change. Packing the model adds its
+  scores for them; they are checked in the image build and at every start.
 
 **The image** (`images/model-service/`): Python slim with the CPU build, non-root, read-only file system. The model is
 fetched from the GitHub release while building, with its SHA-256 in the Dockerfile. That matters because the file is a
@@ -92,7 +92,7 @@ Kubernetes token, and only the tailer may connect (NetworkPolicy).
 - From a pod in another namespace, the service can't be reached.
 - Memory after the run G check is under the limit; no restarts.
 
-### 7. Decisions for Ivan
+### 7. Decisions for Ivan (both answered 2026-12-18, as recommended: D47, D48)
 
 | # | Question | Options | Recommendation | Needed before |
 |---|---|---|---|---|
@@ -124,7 +124,7 @@ only place where the login brute force can be caught.
 | Attacks are short | sqlmap 2 minutes, XSS 2–3, login 3–4, ffuf 4–5, nikto 10–11 | Few independent windows. Report per attack: was it noticed, and after how long? |
 | v3 trained on half of the lab's attacks | D46 | Report P8 with v3 (the result) and v2 (unknown tools) |
 
-### 3. Decisions for Ivan (before P8 step 4)
+### 3. Decisions for Ivan (answered 2026-12-18, as recommended: D49)
 
 | # | Question | Options | Recommendation |
 |---|---|---|---|
@@ -154,8 +154,8 @@ addresses don't belong in this repo.
 
 | Step | Status | Date |
 |---|---|---|
-| P7.0 measurements and plan | ☑ (7.1 and 7.2 open) | 2026-12-18 |
-| P7.1 service and tests | ☐ | |
+| P7.0 measurements and plan | ☑ | 2026-12-18 |
+| P7.1 service and tests | ☑ | 2026-12-18 |
 | P7.2 model release | ☐ | |
 | P7.3 image | ☐ | |
 | P7.4 manifests and Argo CD | ☐ | |
@@ -172,3 +172,18 @@ empty table (0 rows). Cluster: all nodes Ready, all Argo CD apps Healthy, worker
 
 While checking what P8 can build on: the benign generator's rate cap makes every full minute exactly 300 requests, in all
 runs. Found before any window model was trained, so it costs two extra benign runs instead of a wrong result.
+
+**P7 step 1, the service.** `serve.py`, `release.py` (packs the model with its known requests; packing twice gives the same
+bytes) and `check_service.py` (compares a running service with the model file), 19 tests. Run in the CPU-only environment,
+as in the image: all 11,426 requests of run G get the offline scores (largest difference 4e-07, no verdict changes), 5.6 ms
+per batch of 300 over HTTP, and ten kinds of wrong input are refused.
+
+```bash
+cd ml
+uv run python -m detector_ml.release ../models/lab-fastai-v3 --out ../models/release
+MODEL_DIR=../models/lab-fastai-v3 uv run python -m detector_ml.serve          # http://localhost:8000/docs
+uv run python -m detector_ml.check_service --url http://localhost:8000 --model ../models/lab-fastai-v3
+```
+
+The comment at the top of `lab-fastai-v3.toml` named the wrong model as its base. The file goes public with the release, so it
+was corrected and the model exported again (see step 2).

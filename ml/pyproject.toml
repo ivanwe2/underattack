@@ -14,8 +14,15 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29", # FastAPI's test client needs it
     "ipykernel>=7.4",
     "pytest>=9.2",
+]
+# The model service (P7). Exact versions at least a week old when pinned (2026-12-18): a release that broke or was
+# tampered with is usually noticed within days.
+serve = [
+    "fastapi==0.168.0",
+    "uvicorn==0.56.0",
 ]
 # The torch build: exactly one of these two groups is installed. cu132 is a default group, so a plain
 # `uv sync`, `uv run` or `uv add` on the GPU machine keeps the CUDA build. CI picks the CPU build with
@@ -38,7 +45,8 @@ conflicts = [
         { group = "cpu" },
     ],
 ]
-default-groups = ["dev", "cu132"]
+default-groups = ["dev", "serve", "cu132"]
+constraint-dependencies = ["starlette==1.10.0"] # FastAPI's own dependency, held back for the same reason
 
 [tool.uv.sources]
 torch = [

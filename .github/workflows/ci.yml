@@ -64,9 +64,9 @@ jobs:
           cache-dependency-glob: uv.lock
 
       # --locked: fail if uv.lock is out of date with pyproject.toml.
-      # The default groups are dev + cu132 (the GPU build); CI swaps cu132 for the cpu group.
+      # The default groups are dev + serve + cu132 (the GPU build); CI swaps cu132 for the cpu group.
       - name: uv sync
-        run: uv sync --locked --no-default-groups --group dev --group cpu
+        run: uv sync --locked --no-default-groups --group dev --group serve --group cpu
 
       # --no-sync: run in the environment synced above, without re-syncing to the default groups.
       - name: pytest

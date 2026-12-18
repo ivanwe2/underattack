@@ -1,4 +1,4 @@
-# The model the project uses (D46): lab-fastai-v3's training data plus the training half of the lab attacks.
+# The model the project uses (D46): lab-fastai-v2's training data plus the training half of the lab attacks.
 # The other half of the attack vectors is never trained on, so the model can still be tested on them.
 # Train: cd ml && uv run python -m detector_ml.train --config configs/lab-fastai-v3.toml
 name = "lab-fastai-v3"
