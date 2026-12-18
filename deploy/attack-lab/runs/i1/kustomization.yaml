@@ -1,0 +1,7 @@
+# Run I (id i1): normal traffic with another changing load, 30 minutes, no attack tool (D49). For TESTING the window
+# model: other seeds, other numbers of users, and the peak comes first.
+# Every other run was capped at exactly 300 requests a minute. Started and ended by commits to ../../kustomization.yaml.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - trafficgen.yaml

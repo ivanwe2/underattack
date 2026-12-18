@@ -1,0 +1,174 @@
+# One user for the whole run: about 110 requests a minute, very uneven.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: trafficgen-quiet-h1
+  labels:
+    run: h1
+    source: trafficgen
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"  # created only once Juice Shop (wave 0) is healthy again
+spec:
+  backoffLimit: 0                      # never retried: a retry would send the traffic twice
+  activeDeadlineSeconds: 2100
+  template:
+    metadata:
+      labels:
+        run: h1
+        source: trafficgen
+        role: traffic-source
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: trafficgen
+          image: ghcr.io/ivanwe2/underattack-trafficgen:2afdc781b21d206e99aa2c21848c9af2eab67a50@sha256:29516f5ae536d7ad89b1695ae56243f631fa2da64a2388ac291f125cef89e24c
+          args:
+            - -target=http://traefik-lab.kube-system.svc.cluster.local:8100
+            - -users=1
+            - -rate=20                       # a ceiling that protects Juice Shop, no longer the usual speed
+            - -think=3s
+            - -duration=30m
+            - -seed=11
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+---
+# Minutes 8-16: four more users, about 550 more requests a minute.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: trafficgen-busy-h1
+  labels:
+    run: h1
+    source: trafficgen
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"  # created only once Juice Shop (wave 0) is healthy again
+spec:
+  backoffLimit: 0                      # never retried: a retry would send the traffic twice
+  activeDeadlineSeconds: 2100
+  template:
+    metadata:
+      labels:
+        run: h1
+        source: trafficgen
+        role: traffic-source
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: wait                         # trafficgen has no start delay, and its image has no shell to sleep in
+          image: busybox:1.38.0-musl@sha256:d08c8fa1bd2ff48a2e28bab531d5076edf66eed42730a526557206210ebe529c
+          command: [sleep, "480"]
+          securityContext: &locked
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 5m
+              memory: 8Mi
+            limits:
+              memory: 16Mi
+      containers:
+        - name: trafficgen
+          image: ghcr.io/ivanwe2/underattack-trafficgen:2afdc781b21d206e99aa2c21848c9af2eab67a50@sha256:29516f5ae536d7ad89b1695ae56243f631fa2da64a2388ac291f125cef89e24c
+          args:
+            - -target=http://traefik-lab.kube-system.svc.cluster.local:8100
+            - -users=4
+            - -rate=20                       # a ceiling that protects Juice Shop, no longer the usual speed
+            - -think=3s
+            - -duration=8m
+            - -seed=12
+          securityContext: *locked
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+---
+# Minutes 20-24: ten more users at once, up to 1,200 requests a minute, as many as ffuf sends.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: trafficgen-peak-h1
+  labels:
+    run: h1
+    source: trafficgen
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"  # created only once Juice Shop (wave 0) is healthy again
+spec:
+  backoffLimit: 0                      # never retried: a retry would send the traffic twice
+  activeDeadlineSeconds: 2100
+  template:
+    metadata:
+      labels:
+        run: h1
+        source: trafficgen
+        role: traffic-source
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: wait                         # trafficgen has no start delay, and its image has no shell to sleep in
+          image: busybox:1.38.0-musl@sha256:d08c8fa1bd2ff48a2e28bab531d5076edf66eed42730a526557206210ebe529c
+          command: [sleep, "1200"]
+          securityContext: &locked
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 5m
+              memory: 8Mi
+            limits:
+              memory: 16Mi
+      containers:
+        - name: trafficgen
+          image: ghcr.io/ivanwe2/underattack-trafficgen:2afdc781b21d206e99aa2c21848c9af2eab67a50@sha256:29516f5ae536d7ad89b1695ae56243f631fa2da64a2388ac291f125cef89e24c
+          args:
+            - -target=http://traefik-lab.kube-system.svc.cluster.local:8100
+            - -users=10
+            - -rate=20                       # a ceiling that protects Juice Shop, no longer the usual speed
+            - -think=3s
+            - -duration=4m
+            - -seed=13
+          securityContext: *locked
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              memory: 128Mi

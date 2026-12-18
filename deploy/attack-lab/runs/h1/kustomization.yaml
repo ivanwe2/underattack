@@ -1,0 +1,6 @@
+# Run H (id h1): normal traffic with a changing load, 30 minutes, no attack tool (D49). For TRAINING the window model.
+# Every other run was capped at exactly 300 requests a minute. Started and ended by commits to ../../kustomization.yaml.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - trafficgen.yaml
