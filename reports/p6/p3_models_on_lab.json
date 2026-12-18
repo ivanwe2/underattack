@@ -3,40 +3,40 @@
     "forest": {
       "n": 48923.0,
       "n_attack": 10868.0,
-      "precision": 0.30020214674145146,
-      "recall": 0.9701877070298123,
-      "f1": 0.458524493922724,
-      "fpr": 0.6458809617658652,
-      "pr_auc": 0.4184551063634611,
-      "fpr_at_recall_0.95": 0.6164498751806595,
+      "precision": 0.3002,
+      "recall": 0.9702,
+      "f1": 0.4585,
+      "fpr": 0.6459,
+      "pr_auc": 0.4185,
+      "fpr_at_recall_0.95": 0.6164,
       "threshold_at_recall_0.95": 0.55
     },
     "fastai": {
       "n": 48923.0,
       "n_attack": 10868.0,
-      "precision": 0.2609577922077922,
-      "recall": 0.9466323150533676,
-      "f1": 0.40913067684721227,
-      "fpr": 0.7656286953094206,
-      "pr_auc": 0.3891137664623152,
-      "fpr_at_recall_0.95": 0.8311128629615031,
-      "threshold_at_recall_0.95": 0.43760013580322266
+      "precision": 0.261,
+      "recall": 0.9466,
+      "f1": 0.4091,
+      "fpr": 0.7656,
+      "pr_auc": 0.3891,
+      "fpr_at_recall_0.95": 0.8311,
+      "threshold_at_recall_0.95": 0.4376
     }
   },
   "recall_by_tool_at_0.5": {
     "forest": {
-      "ffuf": 0.9675857714165439,
+      "ffuf": 0.9676,
       "hydra": 1.0,
-      "nikto": 0.9774647887323944,
-      "sqlmap": 0.9888888888888889,
+      "nikto": 0.9775,
+      "sqlmap": 0.9889,
       "xss-replay": 1.0
     },
     "fastai": {
-      "ffuf": 0.9751631235529362,
+      "ffuf": 0.9752,
       "hydra": 0.0,
-      "nikto": 0.9492957746478873,
-      "sqlmap": 0.9833333333333333,
-      "xss-replay": 0.9811320754716981
+      "nikto": 0.9493,
+      "sqlmap": 0.9833,
+      "xss-replay": 0.9811
     }
   },
   "recall_by_tool_at_benign_rate": {
@@ -58,38 +58,38 @@
         "mean of tools": 0.0
       },
       "10% of benign flagged": {
-        "ffuf": 0.2816249210692486,
+        "ffuf": 0.2816,
         "hydra": 0.0,
-        "nikto": 0.4056338028169014,
-        "sqlmap": 0.03333333333333333,
+        "nikto": 0.4056,
+        "sqlmap": 0.0333,
         "xss-replay": 0.0,
-        "mean of tools": 0.14411841144389667
+        "mean of tools": 0.1441
       }
     },
     "fastai": {
       "1% of benign flagged": {
-        "ffuf": 0.025889286466007157,
+        "ffuf": 0.0259,
         "hydra": 0.0,
-        "nikto": 0.11549295774647887,
-        "sqlmap": 0.4777777777777778,
-        "xss-replay": 0.8679245283018868,
-        "mean of tools": 0.29741691005843013
+        "nikto": 0.1155,
+        "sqlmap": 0.4778,
+        "xss-replay": 0.8679,
+        "mean of tools": 0.2974
       },
       "5% of benign flagged": {
-        "ffuf": 0.03851820669332772,
+        "ffuf": 0.0385,
         "hydra": 0.0,
-        "nikto": 0.2056338028169014,
-        "sqlmap": 0.9111111111111111,
-        "xss-replay": 0.8962264150943396,
-        "mean of tools": 0.41029790714313596
+        "nikto": 0.2056,
+        "sqlmap": 0.9111,
+        "xss-replay": 0.8962,
+        "mean of tools": 0.4103
       },
       "10% of benign flagged": {
-        "ffuf": 0.04609555882972006,
+        "ffuf": 0.0461,
         "hydra": 0.0,
-        "nikto": 0.23098591549295774,
+        "nikto": 0.231,
         "sqlmap": 0.95,
-        "xss-replay": 0.9056603773584906,
-        "mean of tools": 0.4265483703362337
+        "xss-replay": 0.9057,
+        "mean of tools": 0.4265
       }
     }
   }

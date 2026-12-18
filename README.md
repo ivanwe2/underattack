@@ -5,12 +5,19 @@
 A web-app attack detector that reads HTTP access logs and answers one question: **what is the probability
 that this app is under attack right now?**
 
-> Work in progress. Results, figures and the architecture write-up arrive with the phases below.
+**Result so far:** trained on public datasets, the classifier caught 97% of attacks on held-out public data at a 1%
+false-alarm budget, but only 36% on traffic from my own lab. Ninety minutes of the lab's *normal* traffic, without a
+single attack example, brought it back to 84%. On pages it had never seen it stayed at 55%. A login brute force is
+invisible to it: each request looks like a normal login.
+
+![Attacks caught at a 1% false-alarm budget, from public data to the lab](reports/p6/headline.png)
+
+> Work in progress: the window level and the live demo are next. All numbers: [`reports/results.md`](reports/results.md).
 
 ## How it works
 
 1. **Per-request classifier.** A tabular model scores each request (method, path and query only) as attack
-   or benign. Two candidates go to the lab: a fastai network and a random forest (D32).
+   or benign. A fastai network and a random forest were compared; the network generalizes better (D46).
 2. **Window scorer.** A small model turns one minute of request scores and traffic signals (request rate,
    4xx ratio) into **P(under attack)** per minute.
 3. **Training data.** Public labeled HTTP datasets: CSIC 2010 and SR-BH 2020 (its benign labels audited, D28),
@@ -35,7 +42,7 @@ Details: [`docs/plan.md`](docs/plan.md), decisions: [`docs/decisions.md`](docs/d
 | P3 | Train and evaluate on public data | done |
 | P4 | Lab target on k3s (Juice Shop, JSON access logs) | done |
 | P5 | Go traffic generator and attack jobs, lab dataset | done |
-| P6 | Evaluate on lab data, retrain | not started |
+| P6 | Evaluate on lab data, retrain | done |
 | P7 | Model service | not started |
 | P8 | Go tailer, windows, Prometheus, Grafana | not started |
 | P9 | Wrap-up: README, results, report | not started |
@@ -73,7 +80,7 @@ Data and models (both gitignored):
 ```bash
 scripts/download_datasets.sh                       # datasets, with checksums
 go run ./cmd/featurize csic                         # and srbh, modsec: feature files in data/processed/
-cd ml && uv run python -m detector_ml.train --config configs/lab-forest.toml   # -> models/lab-forest-v1/
+cd ml && uv run python -m detector_ml.train --config configs/lab-forest.toml   # -> models/lab-forest-v1/ (public data only)
 ```
 
 ## Scope and safety

@@ -258,7 +258,7 @@ def plot_bars(panels: dict[str, pd.DataFrame], path: Path, title: str, xlabel: s
             at = y + (i - (len(d.columns) - 1) / 2) * (height + 0.03)
             ax.barh(at, d[column], height=height, color=color, label=column, zorder=3)
             for yy, v in zip(at, d[column]):
-                ax.text(v + 0.012, yy, f"{v:.1%}" if 0 < v < 0.0995 else f"{v:.0%}", va="center", fontsize=8, color=TEXT_2)
+                ax.text(v + 0.012, yy, f"{v:.1%}" if 0 < v < 0.0995 or 0.995 <= v < 1 else f"{v:.0%}", va="center", fontsize=8, color=TEXT_2)
         ax.set_yticks(y, d.index, fontsize=9, color=TEXT)
         ax.set_ylim(len(d) - 0.5, -0.5)  # the first entry on top
         ax.set_title(MODEL_NAMES[model], color=TEXT, fontsize=10, loc="left")

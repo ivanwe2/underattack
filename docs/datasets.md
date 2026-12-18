@@ -111,7 +111,7 @@ Counts marked "verify" come from papers or mirrors and must be re-counted after 
 | Hard benign cases | Searches with apostrophes (`q=O'Neil`, `q=kids'%20smoothie`), which make Juice Shop answer 500; percent-encoded spaces and `&`. |
 | Blind spots | POST bodies are not logged, so a body never reaches the features. Traefik normalizes `..` in paths before logging. Requests that match no Ingress router (nikto's Host-less probes) are not logged at all. One app only. |
 | Files | `data/lab/<run>/` (raw capture, `sources.csv`, `run.json`), `data/processed/lab-<run>.features.csv.gz`; gitignored. |
-| Publish? | Decide in P9. It contains no personal data (synthetic traffic). If published: the feature CSVs + sources files + generator configs. |
+| Publish? | Decide in P9. It contains no personal data (synthetic traffic), but some nikto requests carry an in-cluster IP address in the path (`/<ip>.zip`): mask them before publishing (found in P6). If published: the feature CSVs + sources files + generator configs. |
 
 ## Considered, not used
 

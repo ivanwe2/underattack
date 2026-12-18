@@ -91,7 +91,7 @@ Total: about 14 sessions.
 | P3 | Train and evaluate on public data | 2.5 (was 1.75; D22, D28) | Must | ☑ | 3 (14–15 Dec) |
 | P4 | Lab target on k3s (Juice Shop, Traefik JSON logs) | 0.75 | Must | ☑ | 1 (15–16 Dec) |
 | P5 | Go traffic generator + attack Jobs → lab dataset | 2.25 | Must | ☑ | 2.5 (16–17 Dec) |
-| P6 | Evaluate on lab data, retrain | 1.25 | Must | ☐ | |
+| P6 | Evaluate on lab data, retrain | 1.25 | Must | ☑ | 1 (18 Dec) |
 | P7 | Model service | 0.5 | Should (cut 2) | ☐ | |
 | P8 | Go tailer, windows, Prometheus, Grafana | 2.25 | Should (cuts 1, 3) | ☐ | |
 | P9 | Wrap-up: README, results, report outline | 0.75 | Must | ☐ | |
@@ -477,7 +477,8 @@ Claude writes directly. Standard library only.
    benign queries flagged?).
 3. **[Together] Retraining experiments:**
    - **Learning curve:** add 10%, 25% and 50% of lab runs to the training data. Test on held-out runs.
-     **Split by run, never by row.**
+     **Split by run, never by row.** *(Changed by D45: run G repeats runs B–F, so attacks are split by feature
+     vector.)*
    - **Leave-one-tool-out:** train without tool X, test on run X. Answers "does it generalize to an
      unseen attack tool?"
 4. **[Claude]** Figures (learning curve, per-tool recall) and an updated `reports/results.md`.
@@ -655,6 +656,7 @@ per-phase docs.
 - **Relabel the audited SR-BH probes as attacks** instead of removing them (D28). 87% of the network's E7 misses at
   5% false alarms are restricted-file probes (`/.git/...`, `/.env.save`), which the training data hardly shows as
   attacks. E7's labels come from ModSecurity, so it stays a fair test. **First experiment for P6** (Ivan, 2026-12-15).
+  **Done in P6 (R1): it didn't help.** No better on the lab, and E7 recall fell (forest 50% → 37%; network 61% → 49%, within its seed spread).
 - **A combined model** (average of the forest's and the network's ranks). On E7: 36% / 62% / 86% recall at 1% / 5% /
   10% of ordinary pages flagged, against 22 / 50 / 79 (forest) and 30 / 70 / 77 (network). Modest and mixed (P3).
 - **Text-aware features** (for example hashed character n-grams computed in Go, feature schema v2), so the model sees
