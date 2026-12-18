@@ -156,11 +156,12 @@ addresses don't belong in this repo.
 |---|---|---|
 | P7.0 measurements and plan | ☑ | 2026-12-18 |
 | P7.1 service and tests | ☑ | 2026-12-18 |
-| P7.2 model release | ☐ | |
-| P7.3 image | ☐ | |
-| P7.4 manifests and Argo CD | ☐ | |
+| P7.2 model release | packed and sent to Ivan; he publishes it | |
+| P7.3 image | written; waits for the release, then Ivan starts the build | |
+| P7.4 manifests and Argo CD | namespace rules and Service written; waits for the image and Ivan's `homelab-k8s` pull request | |
 | P7.5 check in the cluster | ☐ | |
-| P8.0–P8.8 | ☐ | |
+| P8.4 two benign runs with a changing load | H ☑, I running | 2026-12-18 |
+| P8, the other steps | ☐ | |
 
 ## Running log
 
@@ -187,3 +188,22 @@ uv run python -m detector_ml.check_service --url http://localhost:8000 --model .
 
 The comment at the top of `lab-fastai-v3.toml` named the wrong model as its base. The file goes public with the release, so it
 was corrected and the model exported again (see step 2).
+
+**P7 step 2, the release file.** Exported again from commit `11c74cf` with the corrected comment: identical scores on all
+48,923 lab requests, identical threshold. `lab-fastai-v3.tar.gz`, 0.22 MB, SHA-256
+`af4be1a511a02869e52a86e6548f38bf012b5734a4e49ffae56f7dd514571a1f`. Sent to Ivan for the release `model-lab-fastai-v3`.
+
+**P7 steps 3 and 4, prepared.** `images/model-service/` (Dockerfile and a smoke test that runs the container without any
+network), the "Lab images" workflow builds one chosen image per run, `deploy/detector/` with the network rules and the
+Service. The Deployment follows once the image has a digest. Server dry runs pass, the Argo CD Application included.
+
+**P8 step 4, brought forward: run H** (id `h1`, 30 minutes, normal traffic only, D49). The rate cap of 5 requests a second
+was what made every minute the same; with a ceiling of 20 the simulated users set the pace themselves. One user all the
+time, four more in minutes 8–16, ten more in minutes 20–24. Complete: 17,935 requests reported and captured. Full minutes
+range from 159 to 1,425 requests, so the peak is as high as ffuf's. Run I (`i1`, for testing: other seeds, other numbers of
+users, the peak first) started right after it.
+
+First look at run H with the exported models: `lab-fastai-v3` flags 17 of the 17,935 normal requests (0.09%; run G: 0.13%),
+`v2` 11. All are the hard cases (`O'Neil`, `kids' smoothie`, passwords in the URL), never more than 3 in a minute. So a
+busier day doesn't raise the false alarms per request. New for P8: normal users also get errors, 37 answers with status 500
+in run H (a full basket item, an apostrophe in the search), so "an error appeared" can't mean attack by itself.
