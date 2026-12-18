@@ -102,7 +102,7 @@ def evaluate_scores(valid_benign, test_benign, test_attacks, tools: pd.Series, s
     row = {"pr_auc": average_precision_score(y, np.r_[test_benign, test_attacks]),
            "fpr_at_0.5": float((test_benign >= 0.5).mean())}
     for budget in BUDGETS:
-        threshold = float(np.quantile(valid_benign, 1 - budget))
+        threshold = evaluate.alarm_threshold(valid_benign, budget)
         flagged = test_attacks > threshold
         name = f"{budget:.0%}"
         recall = {t: float(flagged[tools == t].mean()) for t in np.unique(tools)}
@@ -211,7 +211,7 @@ def new_pages(fit: Callable, score: Callable, public: pd.DataFrame, rows: pd.Dat
                 scores = score(model, data.xy(test, names)[0])
                 benign_parts.append(pd.DataFrame({
                     "path": test["path"], "kind": lab.page_kind(test), "score": scores,
-                    **{f"flagged@{b:.0%}": scores > np.quantile(valid, 1 - b) for b in BUDGETS}}))
+                    **{f"flagged@{b:.0%}": scores > evaluate.alarm_threshold(valid, b) for b in BUDGETS}}))
                 attack_scores.append(score(model, X_attacks))
                 log(f"{training}, new {level}s, fold {fold}: {benign_parts[-1]['flagged@1%'].mean():.1%} of "
                     f"{len(test)} flagged", flush=True)

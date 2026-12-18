@@ -186,6 +186,18 @@ def recall_at_flag_rate(attacks, ordinary, flag_rate: float) -> tuple[float, flo
     return float((np.asarray(attacks) > threshold).mean()), threshold
 
 
+def alarm_threshold(quiet, budget: float) -> float:
+    """The alarm threshold (flag when score > threshold) that flags at most `budget` of the `quiet` requests' scores.
+
+    It sits halfway between the highest score that must stay quiet and the next higher one, never on a score. A page
+    that is requested often has one score, and a network's scores differ in the 7th decimal with the batch they are
+    computed in: a threshold exactly on that score would flag the page or not by chance (P6, L21)."""
+    quiet = np.sort(np.asarray(quiet, dtype=float))
+    keep = quiet[int(np.ceil((1 - budget) * len(quiet))) - 1]
+    above = quiet[quiet > keep + 1e-6]  # closer than that is the same score
+    return float((keep + (above[0] if len(above) else 1.0)) / 2)
+
+
 def plot_tradeoff(curves: dict[str, tuple], path: Path, title: str, xlabel: str, ylabel: str, marks=(0.5, 0.9)):
     """For each model, (scores on attacks, scores on ordinary requests): the share of attacks caught against the
     share of ordinary requests flagged, over every threshold; the `marks` thresholds are labelled on each line."""

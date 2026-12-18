@@ -1,6 +1,7 @@
 """Tests for evaluate.py on synthetic scores with a known answer."""
 
 import numpy as np
+import pytest
 
 from detector_ml import evaluate, train
 
@@ -70,3 +71,18 @@ def test_tradeoff_figure_is_written(tmp_path):
     evaluate.plot_tradeoff({"a": (rng.random(200) ** 0.3, rng.random(500))}, tmp_path / "t.png", "test", "x", "y")
     assert (tmp_path / "t.png").stat().st_size > 10_000
 
+
+
+def test_alarm_threshold_stays_clear_of_a_popular_page():
+    """98 quiet requests, one page requested 4 times whose score wobbles in the 7th decimal, one loud request."""
+    page = [0.21080676, 0.21080680, 0.21080686, 0.21080670]
+    quiet = np.r_[np.linspace(0, 0.1, 95), page, 0.4]
+    t = evaluate.alarm_threshold(quiet, 0.01)
+    assert t == pytest.approx((0.2108 + 0.4) / 2, abs=1e-3)
+    assert (quiet > t).mean() == 0.01  # only the loud one
+    t5 = evaluate.alarm_threshold(quiet, 0.05)
+    assert 0.1 < t5 < 0.21 and (quiet > t5).mean() == 0.05
+
+
+def test_alarm_threshold_when_the_top_scores_are_all_the_same():
+    assert evaluate.alarm_threshold([0.1, 1.0, 1.0, 1.0], 0.01) == 1.0  # nothing can be above it: no alarm, not all alarms

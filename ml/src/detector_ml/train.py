@@ -164,7 +164,7 @@ def train_bundle(config_path, out_dir=None, processed=None):
 
     from sklearn.model_selection import train_test_split
 
-    from detector_ml import bundle, data, experiments, lab, metrics
+    from detector_ml import bundle, data, evaluate, experiments, lab, metrics
 
     config_path = Path(config_path)
     cfg = tomllib.loads(config_path.read_text())
@@ -220,7 +220,7 @@ def train_bundle(config_path, out_dir=None, processed=None):
     threshold = None
     if lab_cfg:
         quiet = score(final, data.xy(runs[runs["run"] == lab_cfg["threshold_run"]], names)[0])
-        threshold = {"value": float(np.quantile(quiet, 1 - lab_cfg["false_alarm_budget"])), "flag_when": "score > value",
+        threshold = {"value": evaluate.alarm_threshold(quiet, lab_cfg["false_alarm_budget"]), "flag_when": "score > value",
                      "set_on": f"benign traffic of lab run {lab_cfg['threshold_run']}",
                      "false_alarm_budget": lab_cfg["false_alarm_budget"],
                      "valid_for": "pages that were in the lab traffic; on new pages it raises false alarms (P6)"}
