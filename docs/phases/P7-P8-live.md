@@ -262,3 +262,22 @@ H; G and I are the test and were not read). 652 normal windows, 109 with at leas
 - **Limits seen:** attacks five times slower get lost in a busy minute (all but ffuf and the login), nikto even in a quiet one.
   The normal users never mistype a password, so the training data can't teach how many failed logins are normal; the trial model
   gives 3 failed logins P = 0.06 and 10 of them P = 0.63. The login attack is in one training run only (E).
+
+Ivan agreed to the three numbers (D50) and asked for a way to catch **slow attacks**. Measured with the recorded attacks
+stretched in time (the same requests, 5, 10 or 20 times slower) laid over run H's normal traffic; trained on runs A–F only.
+Share of the attack's windows with the alarm on, `v3`, sqlmap / XSS / nikto / login:
+
+| | 1 minute only (the plan) | 1 minute, also trained on slow attacks | **1 + 5 minutes** | 1 + 10 minutes |
+|---|---|---|---|---|
+| 5× slower, busy | 100 / 100 / 73 / 100% | 100 / 100 / 100 / 100% | 100 / 100 / 100 / 100% | 100 / 100 / 95 / 100% |
+| 5× slower, peak | 56 / 69 / 25 / 100% | 100 / 100 / 100 / 100% | 100 / 100 / 81 / 100% | 94 / 100 / 69 / 100% |
+| 10× slower, busy | 3 / 3 / 3 / 100% | 100 / 100 / 89 / 100% | 92 / 100 / 89 / 100% | 84 / 92 / 70 / 100% |
+| 10× slower, peak | 0 / 0 / 0 / 100% | 100 / 100 / 56 / 100% | 56 / 75 / 25 / 100% | 31 / 50 / 12 / 100% |
+| 20× slower, busy | 0 / 0 / 0 / 46% | 30 / 32 / 22 / 100% | 73 / 89 / 30 / 100% | 30 / 59 / 22 / 100% |
+| 20× slower, peak | 0 / 0 / 0 / 6% | 6 / 6 / 6 / 100% | 0 / 12 / 0 / 88% | 0 / 0 / 0 / 100% |
+| Normal windows with an alarm, run H / run A | 0 / 0% | **1.7 / 3.4%** | 0 / 0% | 0 / 0% |
+| The alarm stays on after an attack ends | 0.8 min | 4.5 min | 4.8 min | 9.6 min |
+
+"1 + 5" is two small models, one per window length, and the higher of the two probabilities counts. ffuf is noticed at once in
+every setting. The one-minute model trained on slow attacks is as good or better up to 10×, but pays with false alarms: one or
+two flagged requests in a quiet minute are enough for it.
