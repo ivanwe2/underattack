@@ -25,3 +25,34 @@ spec:
       ports:
         - protocol: TCP
           port: 8000
+---
+# The tailer (P8) may reach the model service, and DNS to find it. P8 adds the Kubernetes API here.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: tailer-to-model-service
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: tailer
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: model-service
+      ports:
+        - protocol: TCP
+          port: 8000
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
