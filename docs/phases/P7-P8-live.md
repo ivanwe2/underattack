@@ -294,3 +294,17 @@ different definitions (windows with fewer attack requests than that left out):
 | sqlmap 10× slower in busy traffic, share of windows noticed | 89% | 92% | 92% | 92% |
 | P(under attack) after **3 failed logins** in a minute | **0.80** | 0.20 | 0.20 | 0.19 |
 | ... after 5 / 10 failed logins | 0.95 / 0.99 | 0.48 / 0.87 | 0.48 / 0.87 | 0.48 / 0.87 |
+
+Ivan asked whether 5 isn't arbitrary. The data gives a reason: **a window counts as an attack when it holds more attack requests
+than the network ever flagged by mistake in a normal window of that length.** With fewer, an attack can look exactly like a normal
+window with a few false flags, so the numbers can't tell them apart.
+
+| Training runs A–F and H, `v3` | 1 minute | 5 minutes |
+|---|---|---|
+| Normal windows | 768 | 768 |
+| Most requests flagged by mistake in one of them | 4 (3 windows) | 6 (13 windows) |
+| So: an attack from | **5** | **7** |
+
+The result doesn't hang on it. With cut-offs from 4 to 10 the false alarms stay at 0%, attacks 5 and 10 times slower are noticed
+equally well, and the failed-login answers stay the same. From 1 (3 failed logins raise an alarm) and from 15 up (slow attacks
+are missed more often, 10 failed logins drop to 0.71) it gets worse.
