@@ -281,3 +281,16 @@ Share of the attack's windows with the alarm on, `v3`, sqlmap / XSS / nikto / lo
 "1 + 5" is two small models, one per window length, and the higher of the two probabilities counts. ffuf is noticed at once in
 every setting. The one-minute model trained on slow attacks is as good or better up to 10×, but pays with false alarms: one or
 two flagged requests in a quiet minute are enough for it.
+
+Ivan chose 1 + 5 minutes (D51).
+
+**P8 step 0, question 2: when is a window "under attack"?** Only windows at the start and end of an attack are unclear: in the
+recorded runs B–F, 8 of 420 one-minute windows and 6 of 420 five-minute windows hold 1–9 attack requests. Trained with
+different definitions (windows with fewer attack requests than that left out):
+
+| A window is an attack from ... attack requests | 1 | 3 | 5 | 10 |
+|---|---|---|---|---|
+| False alarms, runs A and H | 0% | 0% | 0% | 0% |
+| sqlmap 10× slower in busy traffic, share of windows noticed | 89% | 92% | 92% | 92% |
+| P(under attack) after **3 failed logins** in a minute | **0.80** | 0.20 | 0.20 | 0.19 |
+| ... after 5 / 10 failed logins | 0.95 / 0.99 | 0.48 / 0.87 | 0.48 / 0.87 | 0.48 / 0.87 |
