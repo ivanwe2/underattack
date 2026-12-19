@@ -650,6 +650,10 @@ per-phase docs.
   live path.
 - Rust (not aligned with the Go-engineer goal).
 - A raw-request text model (course lesson 4 / book chapter 10).
+- **Counters per attack type and per client** (Ivan, 2026-12-19): "3 failed logins or 2 injection attempts from one visitor
+  within a rolling window", as fail2ban does. Per type it would also explain an alarm (the keyword features `kw_sql`, `kw_xss`,
+  ... hint at the type). Not usable as an alarm in our lab: 6% of the normal minutes hold 2 or more flagged requests
+  (`O'Neil`), and all simulated users share one address, so per-client numbers would look better than they are.
 - Alertmanager routing (for example a "P(attack) > 0.8 for 2 min" alert to Telegram).
 - An off-site copy of models and datasets in RustFS.
 - SR-BH CAPEC multi-label classification.

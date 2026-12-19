@@ -135,9 +135,9 @@ only place where the login brute force can be caught.
 |---|---|---|
 | 0 | Finish this plan with Ivan: window features, how a window is labelled, what counts as success | together |
 | 1 | Concept primer: goroutines, channels, context, fan-in; client-go and RBAC | Claude explains |
-| 2 | `internal/window`: one-minute windows every 10 seconds | **Ivan** (copy-writing), tests together |
+| 2 | `internal/window`: one-minute and five-minute windows every 10 seconds (D51) | **Ivan** (copy-writing), tests together |
 | 3 | `cmd/tailer --file`: the pipeline from a saved log, calling the model service | **Ivan**; glue by Claude |
-| 4 | Two benign runs with changing load (3.1) | together |
+| 4 | Two benign runs with changing load (3.1); done 2026-12-18 by Claude | together |
 | 5 | Window model: logistic regression in Python, coefficients to JSON, evaluated in Go; tested on run G and the second new run | together |
 | 6 | Live mode: stream both Traefik pods, survive pod restarts | **Ivan** |
 | 7 | Metrics, ServiceMonitor, Grafana panel | Claude |
@@ -148,6 +148,34 @@ only place where the login brute force can be caught.
 **Known traps for later:** the first Go dependencies add a `go.sum`, which the trafficgen image and the CI cache setting
 don't expect yet. The tailer needs to reach the Kubernetes API; the NetworkPolicy has to allow it by port, because node
 addresses don't belong in this repo.
+
+### 5. Design (2026-12-19, after D50–D53)
+
+```
+log line ─> parse ─> 37 features ─> model service ─> Event ─> 10-second buckets ─> last 1 min ─┐
+            (exists)  (exists)        (P7)          flagged?   (internal/window)     last 5 min ─┴─> the higher P
+                                                    failed login?                                    ─> Prometheus
+```
+
+**`internal/window` (Ivan), no goroutines in it:**
+
+| Piece | What | Why this way |
+|---|---|---|
+| W1 | `Event` (one scored request) and `Counts` (requests, flagged, failed logins, attacks) | Everything later is adding up `Counts` |
+| W2 | `Buckets`: one `Counts` per 10 seconds; add an event, sum the last n buckets, forget old ones | Both windows are sums of the same buckets (6 and 30), so nothing is stored per request. Events from two Traefik pods may arrive out of order; each lands in its bucket by its own time |
+| W3 | `Counts.Features()` and `Model` (weights from JSON, sigmoid); P is the higher of the two windows | The three numbers are computed in Go only, for training too (as D6) |
+
+**`cmd/tailer`:**
+
+| Piece | What | Who |
+|---|---|---|
+| T1 | Client for the model service: batches of feature vectors, checks name order and schema version at the start | Ivan |
+| T2 | Replay: a saved run through the whole pipeline into a CSV with counts and labels per window; `-stretch` slows attacks down | Ivan the pipeline; Claude flags, labels (moved out of `cmd/featurize`), CSV |
+| T3 | Live: one goroutine per Traefik pod, fan-in to one channel, one goroutine that owns the buckets | Ivan |
+| T4 | Metrics and dashboard: both probabilities, the counts, model latency | Claude |
+
+Decided when we get there: what live mode does while the model service is down (discussion topic), and how long a bucket waits
+for late lines.
 
 ## Progress
 
@@ -160,8 +188,14 @@ addresses don't belong in this repo.
 | P7.4 manifests and Argo CD | ☑ | 2026-12-19 |
 | P7.5 check in the cluster | ☑ (Ivan's own `curl` test open) | 2026-12-19 |
 | P8.4 two benign runs with a changing load | ☑ | 2026-12-18 |
-| P8.0 finish the plan with Ivan | in progress: what to measure (question 1 of 3) | |
-| P8, the other steps | ☐ | |
+| P8.0 finish the plan with Ivan | ☑ (D50–D53) | 2026-12-19 |
+| P8.2 `internal/window`: W1 | in progress | |
+| P8.2 W2, W3 | ☐ | |
+| P8.3 replay: T1, T2 | ☐ | |
+| P8.5 window model and the test on runs G and I | ☐ | |
+| P8.6 live mode: T3 | ☐ | |
+| P8.7 metrics and dashboard: T4 | ☐ | |
+| P8.8 demo and documentation | ☐ | |
 
 ## Running log
 
