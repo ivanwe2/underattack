@@ -13,3 +13,78 @@ spec:
     - name: http
       port: 8000
       targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: model-service
+  labels:
+    app.kubernetes.io/name: model-service
+spec:
+  replicas: 1                 # 3 ms for 1,000 requests: one is plenty
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: model-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: model-service  # the NetworkPolicy selects on this
+    spec:
+      automountServiceAccountToken: false      # it never calls the Kubernetes API
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      affinity:
+        nodeAffinity:                          # workers only: the control plane has little free disk and memory
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: DoesNotExist
+      containers:
+        - name: model-service
+          # Built from commit 2cf502b by lab-images.yml; lab-fastai-v3 is inside (D47).
+          image: ghcr.io/ivanwe2/underattack-model-service:2cf502b3d80a4aa3a90dd7ba7e9815700df4fafb@sha256:be391316aa10118b502e037f309fa3ab122090df9a8fa09afc7983698a57e318
+          ports:
+            - name: http
+              containerPort: 8000
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          startupProbe:                        # it listens only after the model passed its self-check (seconds)
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          livenessProbe:                       # restarted only after two minutes without an answer
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 4
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi                    # measured: 458 MB after scoring all of run G
+            limits:
+              memory: 768Mi                    # memory limit, no CPU limit (homelab-k8s decision 12)
+          volumeMounts:
+            - name: tmp                        # matplotlib, which fastai imports, wants one writable folder
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

@@ -156,9 +156,9 @@ addresses don't belong in this repo.
 |---|---|---|
 | P7.0 measurements and plan | ☑ | 2026-12-18 |
 | P7.1 service and tests | ☑ | 2026-12-18 |
-| P7.2 model release | packed and sent to Ivan; he publishes it | |
-| P7.3 image | written; waits for the release, then Ivan starts the build | |
-| P7.4 manifests and Argo CD | namespace rules and Service written; waits for the image and Ivan's `homelab-k8s` pull request | |
+| P7.2 model release | ☑ | 2026-12-19 |
+| P7.3 image | ☑ | 2026-12-19 |
+| P7.4 manifests and Argo CD | manifests ☑; waits for Ivan's `homelab-k8s` pull request | |
 | P7.5 check in the cluster | ☐ | |
 | P8.4 two benign runs with a changing load | ☑ | 2026-12-18 |
 | P8, the other steps | ☐ | |
@@ -210,3 +210,10 @@ in run H (23 when adding to the basket, cause not checked; 14 searches with an a
 
 **Run I** (`i1`): complete, 23,646 requests, full minutes from 395 to 1,572. Juice Shop didn't restart in either run. This is the
 window model's test run: only its load and completeness were looked at, no model was scored on it. Ended by commit.
+
+### 2026-12-19
+
+**P7 steps 2 and 3.** Ivan published the release `model-lab-fastai-v3`; the downloaded file has the expected checksum. He
+started the image build from commit `2cf502b`: the build took 88 seconds, and the smoke test passed on GitHub's machine, with
+no network, a read-only file system and 768 MB of memory. 498 MB compressed; pulls without credentials.
+`underattack-model-service@sha256:be391316aa10118b502e037f309fa3ab122090df9a8fa09afc7983698a57e318`.
