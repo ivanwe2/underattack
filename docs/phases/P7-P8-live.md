@@ -160,6 +160,7 @@ addresses don't belong in this repo.
 | P7.4 manifests and Argo CD | ☑ | 2026-12-19 |
 | P7.5 check in the cluster | ☑ (Ivan's own `curl` test open) | 2026-12-19 |
 | P8.4 two benign runs with a changing load | ☑ | 2026-12-18 |
+| P8.0 finish the plan with Ivan | in progress: what to measure (question 1 of 3) | |
 | P8, the other steps | ☐ | |
 
 ## Running log
@@ -240,3 +241,24 @@ it with the Kubernetes API.
 kubectl port-forward -n attack-detector svc/model-service 8000:8000     # leave it open; http://localhost:8000/docs
 uv run python -m detector_ml.check_service --url http://localhost:8000 --model ../models/lab-fastai-v3    # in ml/
 ```
+
+**P8 step 0, question 1: what to measure in each minute.** One-minute windows every 10 seconds over the training runs (A–F and
+H; G and I are the test and were not read). 652 normal windows, 109 with at least 10 attack requests.
+
+| Per minute (median, highest) | Normal, 300/min | Normal, run H | sqlmap | XSS | nikto | ffuf | Login |
+|---|---|---|---|---|---|---|---|
+| Requests | 300, 300 | 290, 1,440 | 353 | 355 | 330 | 1,500 | 359 |
+| Flagged by v3 | 0, 3 | 0, 4 | 53 | 59 | 29 | 1,170 | 0 |
+| Share flagged | 0%, 1.0% | 0%, 1.3% | 15% | 16% | 9% | 78% | 0% |
+| Failed logins | 0, 0 | 0, 0 | 0 | 0 | 0 | 0 | 59 |
+| Share of 4xx answers | 0%, 1.0% | 0%, 0.6% | 0% | 0% | 0% | 0% | 16% |
+
+- **The trap is real:** a model that sees only the number of requests is 98% right on runs A–F and calls 47% of run H's normal
+  minutes an attack.
+- **The planned 4xx ratio doesn't work here:** Juice Shop answers 200 to almost every path ffuf invents.
+- **Share or count of flagged requests?** Each fails alone (trial model, logistic regression): with the share, nikto
+  disappears in a busy minute (0–5% noticed). With the count, a site ten times bigger raises false alarms in 40% of its
+  normal minutes. With both, neither happens.
+- **Limits seen:** attacks five times slower get lost in a busy minute (all but ffuf and the login), nikto even in a quiet one.
+  The normal users never mistype a password, so the training data can't teach how many failed logins are normal; the trial model
+  gives 3 failed logins P = 0.06 and 10 of them P = 0.63. The login attack is in one training run only (E).
