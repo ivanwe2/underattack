@@ -92,7 +92,7 @@ Total: about 14 sessions.
 | P4 | Lab target on k3s (Juice Shop, Traefik JSON logs) | 0.75 | Must | ☑ | 1 (15–16 Dec) |
 | P5 | Go traffic generator + attack Jobs → lab dataset | 2.25 | Must | ☑ | 2.5 (16–17 Dec) |
 | P6 | Evaluate on lab data, retrain | 1.25 | Must | ☑ | 1 (18 Dec) |
-| P7 | Model service | 0.5 | Should (cut 2) | ☐ | |
+| P7 | Model service | 0.5 | Should (cut 2) | ☑ | 0.5 (18–19 Dec) |
 | P8 | Go tailer, windows, Prometheus, Grafana | 2.25 | Should (cuts 1, 3) | ☐ | |
 | P9 | Wrap-up: README, results, report outline | 0.75 | Must | ☐ | |
 | P10 | Teardown after the presentation: archive, then remove the lab and retire ml-lab | 0.5 (outside the December budget) | Must | ☐ | |

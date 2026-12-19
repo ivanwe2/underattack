@@ -81,7 +81,7 @@ Working agreements (follow them strictly):
 │   ├── src/detector_ml/        # train.py, evaluate.py, serve.py
 │   └── tests/
 ├── deploy/                     # k8s manifests for the lab (synced by Argo CD from homelab-k8s)
-├── images/                     # Dockerfiles for the lab images: trafficgen, attack-tools (D42)
+├── images/                     # Dockerfiles: trafficgen, attack-tools (D42), model-service (D47)
 ├── docs/
 │   ├── plan.md                 # phases, tasks, estimates, cut order, parking lot
 │   ├── decisions.md            # numbered decisions (D1, D2, ...)

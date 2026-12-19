@@ -1,7 +1,6 @@
 # P7 + P8: the live detector (model service, then the Go tailer and P(under attack))
 
-**Status: P7 in progress** (2026-12-18; 7.1, 7.2 and 3.1 answered: D47–D49). P8 is planned to step level; its design is
-finished with Ivan when P7 is done. One note for both phases, as in `docs/plan.md`.
+**Status: P7 done** (18–19 Dec; D47–D49). P8 is planned to step level; its design is finished with Ivan before any code. One note for both phases, as in `docs/plan.md`.
 
 ## The big picture
 
@@ -158,8 +157,8 @@ addresses don't belong in this repo.
 | P7.1 service and tests | ☑ | 2026-12-18 |
 | P7.2 model release | ☑ | 2026-12-19 |
 | P7.3 image | ☑ | 2026-12-19 |
-| P7.4 manifests and Argo CD | manifests ☑; waits for Ivan's `homelab-k8s` pull request | |
-| P7.5 check in the cluster | ☐ | |
+| P7.4 manifests and Argo CD | ☑ | 2026-12-19 |
+| P7.5 check in the cluster | ☑ (Ivan's own `curl` test open) | 2026-12-19 |
 | P8.4 two benign runs with a changing load | ☑ | 2026-12-18 |
 | P8, the other steps | ☐ | |
 
@@ -217,3 +216,27 @@ window model's test run: only its load and completeness were looked at, no model
 started the image build from commit `2cf502b`: the build took 88 seconds, and the smoke test passed on GitHub's machine, with
 no network, a read-only file system and 768 MB of memory. 498 MB compressed; pulls without credentials.
 `underattack-model-service@sha256:be391316aa10118b502e037f309fa3ab122090df9a8fa09afc7983698a57e318`.
+
+**P7 step 4.** Ivan added `apps/attack-detector.yaml` to `homelab-k8s`; Argo CD created the namespace and the service was ready
+in under a minute, 35 seconds of it the image download. It runs on a worker node. The one failed startup probe in its events is
+the probe asking while the model was still loading.
+
+**P7 step 5, in the cluster** (through `kubectl port-forward`):
+
+| Check | Result |
+|---|---|
+| Run G, 11,426 requests, against the model file on disk | largest difference 4e-07, **0 verdicts changed** |
+| Time for a batch of 300, port-forward included | median 9.1 ms, slowest 14 ms |
+| Ten kinds of wrong input | all refused (409 or 422), healthy afterwards |
+| Memory after that | 471 MiB of 768 MiB, no restarts |
+| A pod labelled as the tailer | reaches the service by name; can't reach Juice Shop |
+| A pod without that label, same namespace | blocked |
+| A pod in another namespace (with a working network) | blocked |
+
+The last three were short-lived test pods, deleted afterwards. The tailer's own network rule was added for this test; P8 extends
+it with the Kubernetes API.
+
+```bash
+kubectl port-forward -n attack-detector svc/model-service 8000:8000     # leave it open; http://localhost:8000/docs
+uv run python -m detector_ml.check_service --url http://localhost:8000 --model ../models/lab-fastai-v3    # in ml/
+```
