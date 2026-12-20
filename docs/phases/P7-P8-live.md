@@ -190,8 +190,8 @@ for late lines.
 | P8.4 two benign runs with a changing load | ☑ | 2026-12-18 |
 | P8.0 finish the plan with Ivan | ☑ (D50–D53) | 2026-12-19 |
 | P8.2 `internal/window`: W1, `Event` and `Counts` | ☑ | 2026-12-20 |
-| P8.2 W2, the buckets | in progress | |
-| P8.2 W3, the model | ☐ | |
+| P8.2 W2, the buckets | ☑ | 2026-12-20 |
+| P8.2 W3, the model | in progress | |
 | P8.3 replay: T1, T2 | ☐ | |
 | P8.5 window model and the test on runs G and I | ☐ | |
 | P8.6 live mode: T3 | ☐ | |
@@ -348,3 +348,8 @@ are missed more often, 10 failed logins drop to 0.71) it gets worse.
 
 **P8 step 2, W1.** Ivan typed `internal/window/window.go` (`Event`, `Counts`, `Add`, `Plus`); two tests added. Concepts: zero
 values instead of constructors, pointer and value receivers.
+
+**W2.** Ivan typed `internal/window/buckets.go` (`Step`, `Buckets`, `Add`, `Sum`, `Forget`); tests for window edges,
+out-of-order events and forgetting. Concepts: a map's zero value is `nil` (hence `make`), a missing key gives the zero value,
+map values can't be changed in place (`cannot call pointer method Add on Counts`), deleting during `range` is allowed.
+ml-lab and the cluster restarted around 21:30 UTC (pods show one restart); nodes Ready, Argo CD apps Synced and Healthy.
