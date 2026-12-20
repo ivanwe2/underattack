@@ -192,9 +192,9 @@ for late lines.
 | P8.2 `internal/window`: W1, `Event` and `Counts` | ☑ | 2026-12-20 |
 | P8.2 W2, the buckets | ☑ | 2026-12-20 |
 | P8.2 W3, the model | ☑ | 2026-12-20 |
-| P8.3 replay: T1, T2 (Claude, D54) | in progress | |
-| P8.5 window model and the test on runs G and I | ☐ | |
-| P8.6 live mode: T3 (Claude, D54) | ☐ | |
+| P8.3 replay: T1, T2 (Claude, D54) | ☑ | 2026-12-20 |
+| P8.5 window model and the test on runs G and I | ☑ all four D53 criteria met with `v3` | 2026-12-20 |
+| P8.6 live mode: T3 (Claude, D54) | in progress | |
 | P8.7 metrics and dashboard: T4 | ☐ | |
 | P8.8 demo and documentation | ☐ | |
 
@@ -373,3 +373,33 @@ mistypes (D55); then 3 give 0.09 and 10 give 0.53 with `v3`, 10 give 0.48 with `
 **Frozen before runs G and I were read** (sha256 of the files in `models/`):
 - `windows-lab-fastai-v3.json`: `91d158d0cab5e15290bfeb28c3c57fad5e01fc14aeb446ae92174abea5a786e2`
 - `windows-lab-fastai-v2.json`: `4ecf8c6ed91adc0fe396c19068e5376dce40d03abcdb26e7c27f63b0651aba97`
+
+**Final test (D53), once, with the frozen window models.** Runs G and I scored with `v3` (cluster) and `v2` (local), then
+replayed through `tailer windows`; Go's P agrees with the formula on Go's inputs to 1e-12 in every window.
+Results in `reports/p8/windows-<model>.json`, figure `reports/p8/test-runs-<model>.png`.
+
+| | `v3` | `v2` |
+|---|---|---|
+| Run G: each attack noticed after (sqlmap, nikto, ffuf, login, XSS) | 8, 9, 9, 9, 9 s | 8, 9, 9, 9, 9 s |
+| Run G: windows with the attack in the last minute, alarm on | 100% for each | 100% for each |
+| Run I: windows with an alarm | **0 of 181** (highest P 0.07) | 0 of 181 (0.08) |
+| 3 / 10 failed logins in a minute | 0.09 / **0.53** | 0.09 / **0.48** (misses the criterion) |
+| **D53 criteria met** | **4 of 4** | 3 of 4 (reported only) |
+
+- The alarm falls back about 5 minutes after the last attack (XSS: 4.8 minutes); the one-minute line after 1 minute. Earlier
+  attacks are followed by the next one, so their "stays on" times (sqlmap 17 minutes) measure the next attack.
+- Run G has only 8 windows without an attack in the last 5 minutes: the false-alarm result rests on run I.
+- `v2` flags half as many ffuf requests (2,481 against 5,130) but the window counts are still far above the cut-offs: at full
+  speed the window layer hides the difference between the two networks.
+- Slowed down over run I's traffic (G's attacks, never trained on), share of windows with the attack in the last minute
+  that had the alarm on, `v3`:
+
+| | 5× slower | 10× slower | 20× slower |
+|---|---|---|---|
+| sqlmap | 69–88% | 52–81% | 0% |
+| XSS | 75–92% | 56–84% | 0% |
+| nikto | 70–77% | 39–48% | 0% |
+| login | 94–98% | 89–94% | 52–83% |
+| ffuf | 98–99% | 98–99% | 97–99% |
+
+(range over three start times: 2, 9 and 20 minutes into run I). `v2`, with lower cut-offs (4 and 6), catches 12–34% at 20×.

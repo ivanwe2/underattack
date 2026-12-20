@@ -59,31 +59,14 @@ func (p Parser) Parse(r io.Reader) iter.Seq2[schema.Request, error] {
 		n := 0
 		for sc.Scan() {
 			n++
-			line := stripKubectl(sc.Bytes())
-			if len(line) == 0 || line[0] != '{' {
-				continue // empty, or Traefik's own text log
-			}
-			var e entry
-			if err := json.Unmarshal(line, &e); err != nil {
+			req, ok, err := p.ParseLine(sc.Bytes())
+			if err != nil {
 				yield(schema.Request{}, fmt.Errorf("line %d: %w", n, err))
 				return
 			}
-			if e.RequestMethod == "" || e.RequestPath == "" {
-				yield(schema.Request{}, fmt.Errorf("line %d: %w", n, errNotAccessLog))
-				return
-			}
-			if p.Host != "" && e.RequestHost != p.Host {
+			if !ok {
 				continue
 			}
-			req := schema.Request{
-				Time:    e.StartUTC,
-				Client:  e.ClientHost,
-				Method:  e.RequestMethod,
-				Status:  e.DownstreamStatus,
-				HasBody: e.RequestContentSize > 0,
-				Source:  Source,
-			}
-			req.Path, req.Query, _ = strings.Cut(e.RequestPath, "?")
 			if !yield(req, nil) {
 				return
 			}
@@ -92,6 +75,35 @@ func (p Parser) Parse(r io.Reader) iter.Seq2[schema.Request, error] {
 			yield(schema.Request{}, fmt.Errorf("line %d: %w", n+1, err))
 		}
 	}
+}
+
+// ParseLine parses one line, as Parse does. ok is false for a line to skip: empty, Traefik's own text log, or a
+// request to another host. The live tailer (P8) reads its log streams line by line and calls this directly.
+func (p Parser) ParseLine(line []byte) (req schema.Request, ok bool, err error) {
+	line = stripKubectl(line)
+	if len(line) == 0 || line[0] != '{' {
+		return schema.Request{}, false, nil // empty, or Traefik's own text log
+	}
+	var e entry
+	if err := json.Unmarshal(line, &e); err != nil {
+		return schema.Request{}, false, err
+	}
+	if e.RequestMethod == "" || e.RequestPath == "" {
+		return schema.Request{}, false, errNotAccessLog
+	}
+	if p.Host != "" && e.RequestHost != p.Host {
+		return schema.Request{}, false, nil
+	}
+	req = schema.Request{
+		Time:    e.StartUTC,
+		Client:  e.ClientHost,
+		Method:  e.RequestMethod,
+		Status:  e.DownstreamStatus,
+		HasBody: e.RequestContentSize > 0,
+		Source:  Source,
+	}
+	req.Path, req.Query, _ = strings.Cut(e.RequestPath, "?")
+	return req, true, nil
 }
 
 var errNotAccessLog = errors.New("not an access log entry: RequestMethod or RequestPath is missing")

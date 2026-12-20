@@ -1,0 +1,290 @@
+{
+  "per_request_model": "lab-fastai-v2",
+  "window_models": {
+    "per_request_model": "lab-fastai-v2",
+    "runs": [
+      "a1",
+      "b1",
+      "c1",
+      "d1",
+      "e1",
+      "f1",
+      "h1"
+    ],
+    "slowed_down": [
+      5,
+      10
+    ],
+    "mistyped_logins": {
+      "failures": 3,
+      "seconds_apart": 8,
+      "every_minutes": 6,
+      "score": 0.008472827263176441,
+      "flagged": false
+    },
+    "label_cutoffs": {
+      "1m": 4,
+      "5m": 6
+    },
+    "windows": {
+      "one_minute": {
+        "normal": 672,
+        "attack": 142,
+        "undecided": 1
+      },
+      "five_minutes": {
+        "normal": 552,
+        "attack": 1009,
+        "undecided": 6
+      }
+    },
+    "sklearn": "1.10.0",
+    "date": "2026-12-20",
+    "note": "trained by detector_ml.windows (P8); Go reads features, one_minute and five_minutes and ignores the rest"
+  },
+  "run_g_attacks": {
+    "sqlmap": {
+      "start": "2026-12-17T23:06:22.428752007+00:00",
+      "end": "2026-12-17T23:07:54.114903382+00:00",
+      "requests": 92,
+      "seconds_to_alarm": 7.571247993,
+      "share_of_windows_on": 1.0,
+      "minutes_on_after_end": 17.26
+    },
+    "nikto": {
+      "start": "2026-12-17T23:09:20.928788478+00:00",
+      "end": "2026-12-17T23:18:23.391310481+00:00",
+      "requests": 331,
+      "seconds_to_alarm": 9.071211522,
+      "share_of_windows_on": 1.0,
+      "minutes_on_after_end": 6.78
+    },
+    "ffuf": {
+      "start": "2026-12-17T23:12:20.926359973+00:00",
+      "end": "2026-12-17T23:16:18.455860831+00:00",
+      "requests": 4752,
+      "seconds_to_alarm": 9.073640027,
+      "share_of_windows_on": 1.0,
+      "minutes_on_after_end": 8.86
+    },
+    "hydra": {
+      "start": "2026-12-17T23:15:20.831292791+00:00",
+      "end": "2026-12-17T23:17:51.484451371+00:00",
+      "requests": 150,
+      "seconds_to_alarm": 9.168707209,
+      "share_of_windows_on": 1.0,
+      "minutes_on_after_end": 7.31
+    },
+    "xss-replay": {
+      "start": "2026-12-17T23:18:20.977507105+00:00",
+      "end": "2026-12-17T23:20:10.152167338+00:00",
+      "requests": 109,
+      "seconds_to_alarm": 9.022492895,
+      "share_of_windows_on": 1.0,
+      "minutes_on_after_end": 5.0
+    }
+  },
+  "false_alarms": {
+    "run_i": {
+      "windows": 181,
+      "alarms": 0,
+      "highest_p": 0.08069929722437305
+    },
+    "run_g_without_attack_in_5m": {
+      "windows": 8,
+      "alarms": 0
+    }
+  },
+  "failed_logins_in_a_minute": {
+    "3": 0.08653075516430708,
+    "10": 0.47953656592263344
+  },
+  "criteria": {
+    "every_attack_in_run_g_noticed_within_2_minutes": true,
+    "no_alarm_in_run_i": true,
+    "3_failed_logins_stay_quiet": true,
+    "10_failed_logins_raise_the_alarm": false
+  },
+  "slowed_down_over_run_i": {
+    "ffuf x5 from 2m": {
+      "share_of_windows_on": 0.992,
+      "seconds_to_alarm": 20.0
+    },
+    "ffuf x5 from 9m": {
+      "share_of_windows_on": 0.992,
+      "seconds_to_alarm": 20.0
+    },
+    "ffuf x5 from 20m": {
+      "share_of_windows_on": 0.9836065573770492,
+      "seconds_to_alarm": 20.0
+    },
+    "ffuf x10 from 2m": {
+      "share_of_windows_on": 0.9940828402366864,
+      "seconds_to_alarm": 20.0
+    },
+    "ffuf x10 from 9m": {
+      "share_of_windows_on": 0.9921259842519685,
+      "seconds_to_alarm": 20.0
+    },
+    "ffuf x10 from 20m": {
+      "share_of_windows_on": 0.9836065573770492,
+      "seconds_to_alarm": 20.0
+    },
+    "ffuf x20 from 2m": {
+      "share_of_windows_on": 0.9940828402366864,
+      "seconds_to_alarm": 20.0
+    },
+    "ffuf x20 from 9m": {
+      "share_of_windows_on": 0.9921259842519685,
+      "seconds_to_alarm": 20.0
+    },
+    "ffuf x20 from 20m": {
+      "share_of_windows_on": 0.9672131147540983,
+      "seconds_to_alarm": 30.0
+    },
+    "hydra x5 from 2m": {
+      "share_of_windows_on": 0.926829268292683,
+      "seconds_to_alarm": 70.0
+    },
+    "hydra x5 from 9m": {
+      "share_of_windows_on": 0.9878048780487805,
+      "seconds_to_alarm": 20.0
+    },
+    "hydra x5 from 20m": {
+      "share_of_windows_on": 0.9180327868852459,
+      "seconds_to_alarm": 60.0
+    },
+    "hydra x10 from 2m": {
+      "share_of_windows_on": 0.8980891719745223,
+      "seconds_to_alarm": 170.0
+    },
+    "hydra x10 from 9m": {
+      "share_of_windows_on": 0.9763779527559056,
+      "seconds_to_alarm": 20.0
+    },
+    "hydra x10 from 20m": {
+      "share_of_windows_on": 0.7540983606557377,
+      "seconds_to_alarm": 140.0
+    },
+    "hydra x20 from 2m": {
+      "share_of_windows_on": 0.6627218934911243,
+      "seconds_to_alarm": 220.0
+    },
+    "hydra x20 from 9m": {
+      "share_of_windows_on": 0.6850393700787402,
+      "seconds_to_alarm": 40.0
+    },
+    "hydra x20 from 20m": {
+      "share_of_windows_on": 0.5081967213114754,
+      "seconds_to_alarm": 220.0
+    },
+    "nikto x5 from 2m": {
+      "share_of_windows_on": 0.8719512195121951,
+      "seconds_to_alarm": 100.0
+    },
+    "nikto x5 from 9m": {
+      "share_of_windows_on": 0.7950819672131147,
+      "seconds_to_alarm": 100.0
+    },
+    "nikto x5 from 20m": {
+      "share_of_windows_on": 0.7377049180327869,
+      "seconds_to_alarm": 170.0
+    },
+    "nikto x10 from 2m": {
+      "share_of_windows_on": 0.5094339622641509,
+      "seconds_to_alarm": 250.0
+    },
+    "nikto x10 from 9m": {
+      "share_of_windows_on": 0.7295081967213115,
+      "seconds_to_alarm": 230.0
+    },
+    "nikto x10 from 20m": {
+      "share_of_windows_on": 0.5245901639344263,
+      "seconds_to_alarm": 300.0
+    },
+    "nikto x20 from 2m": {
+      "share_of_windows_on": 0.10059171597633136,
+      "seconds_to_alarm": 580.0
+    },
+    "nikto x20 from 9m": {
+      "share_of_windows_on": 0.0,
+      "seconds_to_alarm": null
+    },
+    "nikto x20 from 20m": {
+      "share_of_windows_on": 0.09836065573770492,
+      "seconds_to_alarm": 560.0
+    },
+    "sqlmap x5 from 2m": {
+      "share_of_windows_on": 0.8846153846153846,
+      "seconds_to_alarm": 70.0
+    },
+    "sqlmap x5 from 9m": {
+      "share_of_windows_on": 0.8846153846153846,
+      "seconds_to_alarm": 70.0
+    },
+    "sqlmap x5 from 20m": {
+      "share_of_windows_on": 0.75,
+      "seconds_to_alarm": 140.0
+    },
+    "sqlmap x10 from 2m": {
+      "share_of_windows_on": 0.826530612244898,
+      "seconds_to_alarm": 180.0
+    },
+    "sqlmap x10 from 9m": {
+      "share_of_windows_on": 0.8163265306122449,
+      "seconds_to_alarm": 190.0
+    },
+    "sqlmap x10 from 20m": {
+      "share_of_windows_on": 0.5901639344262295,
+      "seconds_to_alarm": 260.0
+    },
+    "sqlmap x20 from 2m": {
+      "share_of_windows_on": 0.3136094674556213,
+      "seconds_to_alarm": 360.0
+    },
+    "sqlmap x20 from 9m": {
+      "share_of_windows_on": 0.11811023622047244,
+      "seconds_to_alarm": 1110.0
+    },
+    "sqlmap x20 from 20m": {
+      "share_of_windows_on": 0.26229508196721313,
+      "seconds_to_alarm": 450.0
+    },
+    "xss-replay x5 from 2m": {
+      "share_of_windows_on": 0.9344262295081968,
+      "seconds_to_alarm": 50.0
+    },
+    "xss-replay x5 from 9m": {
+      "share_of_windows_on": 0.9344262295081968,
+      "seconds_to_alarm": 50.0
+    },
+    "xss-replay x5 from 20m": {
+      "share_of_windows_on": 0.8032786885245902,
+      "seconds_to_alarm": 130.0
+    },
+    "xss-replay x10 from 2m": {
+      "share_of_windows_on": 0.8793103448275862,
+      "seconds_to_alarm": 150.0
+    },
+    "xss-replay x10 from 9m": {
+      "share_of_windows_on": 0.8706896551724138,
+      "seconds_to_alarm": 160.0
+    },
+    "xss-replay x10 from 20m": {
+      "share_of_windows_on": 0.639344262295082,
+      "seconds_to_alarm": 230.0
+    },
+    "xss-replay x20 from 2m": {
+      "share_of_windows_on": 0.33727810650887574,
+      "seconds_to_alarm": 300.0
+    },
+    "xss-replay x20 from 9m": {
+      "share_of_windows_on": 0.15748031496062992,
+      "seconds_to_alarm": 280.0
+    },
+    "xss-replay x20 from 20m": {
+      "share_of_windows_on": 0.26229508196721313,
+      "seconds_to_alarm": 450.0
+    }
+  }
+}

@@ -1,0 +1,290 @@
+{
+  "per_request_model": "lab-fastai-v3",
+  "window_models": {
+    "per_request_model": "lab-fastai-v3",
+    "runs": [
+      "a1",
+      "b1",
+      "c1",
+      "d1",
+      "e1",
+      "f1",
+      "h1"
+    ],
+    "slowed_down": [
+      5,
+      10
+    ],
+    "mistyped_logins": {
+      "failures": 3,
+      "seconds_apart": 8,
+      "every_minutes": 6,
+      "score": 0.0030099069699645042,
+      "flagged": false
+    },
+    "label_cutoffs": {
+      "1m": 5,
+      "5m": 7
+    },
+    "windows": {
+      "one_minute": {
+        "normal": 672,
+        "attack": 141,
+        "undecided": 2
+      },
+      "five_minutes": {
+        "normal": 552,
+        "attack": 1002,
+        "undecided": 7
+      }
+    },
+    "sklearn": "1.10.0",
+    "date": "2026-12-20",
+    "note": "trained by detector_ml.windows (P8); Go reads features, one_minute and five_minutes and ignores the rest"
+  },
+  "run_g_attacks": {
+    "sqlmap": {
+      "start": "2026-12-17T23:06:22.428752007+00:00",
+      "end": "2026-12-17T23:07:54.114903382+00:00",
+      "requests": 92,
+      "seconds_to_alarm": 7.571247993,
+      "share_of_windows_on": 1.0,
+      "minutes_on_after_end": 17.1
+    },
+    "nikto": {
+      "start": "2026-12-17T23:09:20.928788478+00:00",
+      "end": "2026-12-17T23:18:23.391310481+00:00",
+      "requests": 331,
+      "seconds_to_alarm": 9.071211522,
+      "share_of_windows_on": 1.0,
+      "minutes_on_after_end": 6.61
+    },
+    "ffuf": {
+      "start": "2026-12-17T23:12:20.926359973+00:00",
+      "end": "2026-12-17T23:16:18.455860831+00:00",
+      "requests": 4752,
+      "seconds_to_alarm": 9.073640027,
+      "share_of_windows_on": 1.0,
+      "minutes_on_after_end": 8.69
+    },
+    "hydra": {
+      "start": "2026-12-17T23:15:20.831292791+00:00",
+      "end": "2026-12-17T23:17:51.484451371+00:00",
+      "requests": 150,
+      "seconds_to_alarm": 9.168707209,
+      "share_of_windows_on": 1.0,
+      "minutes_on_after_end": 7.14
+    },
+    "xss-replay": {
+      "start": "2026-12-17T23:18:20.977507105+00:00",
+      "end": "2026-12-17T23:20:10.152167338+00:00",
+      "requests": 109,
+      "seconds_to_alarm": 9.022492895,
+      "share_of_windows_on": 1.0,
+      "minutes_on_after_end": 4.83
+    }
+  },
+  "false_alarms": {
+    "run_i": {
+      "windows": 181,
+      "alarms": 0,
+      "highest_p": 0.06983102524469767
+    },
+    "run_g_without_attack_in_5m": {
+      "windows": 8,
+      "alarms": 0
+    }
+  },
+  "failed_logins_in_a_minute": {
+    "3": 0.09033620535604328,
+    "10": 0.5293659716095818
+  },
+  "criteria": {
+    "every_attack_in_run_g_noticed_within_2_minutes": true,
+    "no_alarm_in_run_i": true,
+    "3_failed_logins_stay_quiet": true,
+    "10_failed_logins_raise_the_alarm": true
+  },
+  "slowed_down_over_run_i": {
+    "ffuf x5 from 2m": {
+      "share_of_windows_on": 0.992,
+      "seconds_to_alarm": 20.0
+    },
+    "ffuf x5 from 9m": {
+      "share_of_windows_on": 0.992,
+      "seconds_to_alarm": 20.0
+    },
+    "ffuf x5 from 20m": {
+      "share_of_windows_on": 0.9836065573770492,
+      "seconds_to_alarm": 20.0
+    },
+    "ffuf x10 from 2m": {
+      "share_of_windows_on": 0.9940828402366864,
+      "seconds_to_alarm": 20.0
+    },
+    "ffuf x10 from 9m": {
+      "share_of_windows_on": 0.9921259842519685,
+      "seconds_to_alarm": 20.0
+    },
+    "ffuf x10 from 20m": {
+      "share_of_windows_on": 0.9836065573770492,
+      "seconds_to_alarm": 20.0
+    },
+    "ffuf x20 from 2m": {
+      "share_of_windows_on": 0.9940828402366864,
+      "seconds_to_alarm": 20.0
+    },
+    "ffuf x20 from 9m": {
+      "share_of_windows_on": 0.9921259842519685,
+      "seconds_to_alarm": 20.0
+    },
+    "ffuf x20 from 20m": {
+      "share_of_windows_on": 0.9672131147540983,
+      "seconds_to_alarm": 30.0
+    },
+    "hydra x5 from 2m": {
+      "share_of_windows_on": 0.9390243902439024,
+      "seconds_to_alarm": 60.0
+    },
+    "hydra x5 from 9m": {
+      "share_of_windows_on": 0.975609756097561,
+      "seconds_to_alarm": 30.0
+    },
+    "hydra x5 from 20m": {
+      "share_of_windows_on": 0.9508196721311475,
+      "seconds_to_alarm": 40.0
+    },
+    "hydra x10 from 2m": {
+      "share_of_windows_on": 0.8980891719745223,
+      "seconds_to_alarm": 170.0
+    },
+    "hydra x10 from 9m": {
+      "share_of_windows_on": 0.9448818897637795,
+      "seconds_to_alarm": 60.0
+    },
+    "hydra x10 from 20m": {
+      "share_of_windows_on": 0.8852459016393442,
+      "seconds_to_alarm": 60.0
+    },
+    "hydra x20 from 2m": {
+      "share_of_windows_on": 0.7988165680473372,
+      "seconds_to_alarm": 190.0
+    },
+    "hydra x20 from 9m": {
+      "share_of_windows_on": 0.8267716535433071,
+      "seconds_to_alarm": 110.0
+    },
+    "hydra x20 from 20m": {
+      "share_of_windows_on": 0.5245901639344263,
+      "seconds_to_alarm": 180.0
+    },
+    "nikto x5 from 2m": {
+      "share_of_windows_on": 0.774390243902439,
+      "seconds_to_alarm": 90.0
+    },
+    "nikto x5 from 9m": {
+      "share_of_windows_on": 0.7704918032786885,
+      "seconds_to_alarm": 90.0
+    },
+    "nikto x5 from 20m": {
+      "share_of_windows_on": 0.7049180327868853,
+      "seconds_to_alarm": 190.0
+    },
+    "nikto x10 from 2m": {
+      "share_of_windows_on": 0.4276729559748428,
+      "seconds_to_alarm": 320.0
+    },
+    "nikto x10 from 9m": {
+      "share_of_windows_on": 0.38524590163934425,
+      "seconds_to_alarm": 250.0
+    },
+    "nikto x10 from 20m": {
+      "share_of_windows_on": 0.47540983606557374,
+      "seconds_to_alarm": 330.0
+    },
+    "nikto x20 from 2m": {
+      "share_of_windows_on": 0.0,
+      "seconds_to_alarm": null
+    },
+    "nikto x20 from 9m": {
+      "share_of_windows_on": 0.0,
+      "seconds_to_alarm": null
+    },
+    "nikto x20 from 20m": {
+      "share_of_windows_on": 0.0,
+      "seconds_to_alarm": null
+    },
+    "sqlmap x5 from 2m": {
+      "share_of_windows_on": 0.8846153846153846,
+      "seconds_to_alarm": 70.0
+    },
+    "sqlmap x5 from 9m": {
+      "share_of_windows_on": 0.8846153846153846,
+      "seconds_to_alarm": 70.0
+    },
+    "sqlmap x5 from 20m": {
+      "share_of_windows_on": 0.6923076923076923,
+      "seconds_to_alarm": 170.0
+    },
+    "sqlmap x10 from 2m": {
+      "share_of_windows_on": 0.8061224489795918,
+      "seconds_to_alarm": 190.0
+    },
+    "sqlmap x10 from 9m": {
+      "share_of_windows_on": 0.8061224489795918,
+      "seconds_to_alarm": 200.0
+    },
+    "sqlmap x10 from 20m": {
+      "share_of_windows_on": 0.5245901639344263,
+      "seconds_to_alarm": 300.0
+    },
+    "sqlmap x20 from 2m": {
+      "share_of_windows_on": 0.0,
+      "seconds_to_alarm": null
+    },
+    "sqlmap x20 from 9m": {
+      "share_of_windows_on": 0.0,
+      "seconds_to_alarm": null
+    },
+    "sqlmap x20 from 20m": {
+      "share_of_windows_on": 0.0,
+      "seconds_to_alarm": null
+    },
+    "xss-replay x5 from 2m": {
+      "share_of_windows_on": 0.9180327868852459,
+      "seconds_to_alarm": 60.0
+    },
+    "xss-replay x5 from 9m": {
+      "share_of_windows_on": 0.9180327868852459,
+      "seconds_to_alarm": 60.0
+    },
+    "xss-replay x5 from 20m": {
+      "share_of_windows_on": 0.7540983606557377,
+      "seconds_to_alarm": 160.0
+    },
+    "xss-replay x10 from 2m": {
+      "share_of_windows_on": 0.7327586206896551,
+      "seconds_to_alarm": 170.0
+    },
+    "xss-replay x10 from 9m": {
+      "share_of_windows_on": 0.8448275862068966,
+      "seconds_to_alarm": 190.0
+    },
+    "xss-replay x10 from 20m": {
+      "share_of_windows_on": 0.5573770491803278,
+      "seconds_to_alarm": 280.0
+    },
+    "xss-replay x20 from 2m": {
+      "share_of_windows_on": 0.0,
+      "seconds_to_alarm": null
+    },
+    "xss-replay x20 from 9m": {
+      "share_of_windows_on": 0.0,
+      "seconds_to_alarm": null
+    },
+    "xss-replay x20 from 20m": {
+      "share_of_windows_on": 0.0,
+      "seconds_to_alarm": null
+    }
+  }
+}

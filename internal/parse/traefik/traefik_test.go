@@ -135,3 +135,25 @@ func TestStripKubectl(t *testing.T) {
 		}
 	}
 }
+
+func TestParseLine(t *testing.T) {
+	p := Parser{Host: "juice-shop.homelab.internal"}
+	line := `{"StartUTC":"2026-12-20T12:00:00.5Z","ClientHost":"10.0.0.1","RequestHost":"juice-shop.homelab.internal",` +
+		`"RequestMethod":"POST","RequestPath":"/rest/user/login","DownstreamStatus":401,"RequestContentSize":40}`
+	req, ok, err := p.ParseLine([]byte("2026-12-20T12:00:00.600000000Z " + line))
+	if err != nil || !ok {
+		t.Fatalf("got ok=%v, err=%v", ok, err)
+	}
+	if req.Method != "POST" || req.Path != "/rest/user/login" || req.Status != 401 || !req.HasBody ||
+		!req.Time.Equal(time.Date(2026, 12, 20, 12, 0, 0, 5e8, time.UTC)) {
+		t.Errorf("got %+v", req)
+	}
+	for _, skip := range []string{"", "time=... level=info msg=started", strings.Replace(line, "juice-shop", "grafana", 1)} {
+		if _, ok, err := p.ParseLine([]byte(skip)); ok || err != nil {
+			t.Errorf("%q: got ok=%v, err=%v, want it skipped", skip, ok, err)
+		}
+	}
+	if _, _, err := p.ParseLine([]byte(`{"level":"info"}`)); err == nil {
+		t.Error("JSON that isn't an access log: got no error")
+	}
+}
