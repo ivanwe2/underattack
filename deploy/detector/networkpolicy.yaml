@@ -26,7 +26,7 @@ spec:
         - protocol: TCP
           port: 8000
 ---
-# The tailer (P8) may reach the model service, and DNS to find it. P8 adds the Kubernetes API here.
+# The tailer (P8) may reach the model service, DNS to find it, and the Kubernetes API to read Traefik's logs.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -56,3 +56,33 @@ spec:
           port: 53
         - protocol: TCP
           port: 53
+    # The Kubernetes API, by port only: node addresses don't belong in this repo. The Service kubernetes.default
+    # listens on 443 and forwards to the API servers on 6443; which of the two the policy sees depends on whether it
+    # is checked before or after that forwarding, so both are allowed.
+    - ports:
+        - protocol: TCP
+          port: 443
+        - protocol: TCP
+          port: 6443
+---
+# Prometheus scrapes the tailer's metrics.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: tailer-from-prometheus
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: tailer
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - protocol: TCP
+          port: 9090

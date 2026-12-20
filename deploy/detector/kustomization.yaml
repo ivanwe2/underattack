@@ -4,3 +4,21 @@ kind: Kustomization
 resources:                       # only these files are deployed
   - networkpolicy.yaml
   - model-service.yaml
+  - tailer.yaml
+configMapGenerator:
+  # The window models (D12, D56): 8 numbers, written by detector_ml.windows train. The name gets a content hash, so a
+  # new file restarts the tailer with it.
+  - name: window-models
+    files:
+      - windows-lab-fastai-v3.json
+    options:
+      labels:
+        app.kubernetes.io/name: tailer
+  # The Grafana dashboard. Grafana's sidecar loads every ConfigMap labelled grafana_dashboard=1, in any namespace.
+  - name: underattack-dashboard
+    files:
+      - underattack-dashboard.json
+    options:
+      disableNameSuffixHash: true  # the sidecar follows the ConfigMap by name
+      labels:
+        grafana_dashboard: "1"

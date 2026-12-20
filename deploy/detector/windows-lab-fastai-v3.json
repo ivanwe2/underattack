@@ -1,0 +1,65 @@
+{
+  "features": [
+    "log_flagged",
+    "log_flagged_pct",
+    "log_failed_logins"
+  ],
+  "one_minute": {
+    "weights": [
+      1.2483310820044597,
+      2.7492578260364113,
+      2.399301888445576
+    ],
+    "bias": -5.635675428070726
+  },
+  "five_minutes": {
+    "weights": [
+      1.5027161520476857,
+      7.260369087248635,
+      2.4509375575009527
+    ],
+    "bias": -8.480197434541228
+  },
+  "trained": {
+    "per_request_model": "lab-fastai-v3",
+    "runs": [
+      "a1",
+      "b1",
+      "c1",
+      "d1",
+      "e1",
+      "f1",
+      "h1"
+    ],
+    "slowed_down": [
+      5,
+      10
+    ],
+    "mistyped_logins": {
+      "failures": 3,
+      "seconds_apart": 8,
+      "every_minutes": 6,
+      "score": 0.0030099069699645042,
+      "flagged": false
+    },
+    "label_cutoffs": {
+      "1m": 5,
+      "5m": 7
+    },
+    "windows": {
+      "one_minute": {
+        "normal": 672,
+        "attack": 141,
+        "undecided": 2
+      },
+      "five_minutes": {
+        "normal": 552,
+        "attack": 1002,
+        "undecided": 7
+      }
+    },
+    "sklearn": "1.10.0",
+    "date": "2026-12-20",
+    "note": "trained by detector_ml.windows (P8); Go reads features, one_minute and five_minutes and ignores the rest"
+  }
+}
