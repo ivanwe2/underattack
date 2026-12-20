@@ -189,8 +189,9 @@ for late lines.
 | P7.5 check in the cluster | ☑ (Ivan's own `curl` test open) | 2026-12-19 |
 | P8.4 two benign runs with a changing load | ☑ | 2026-12-18 |
 | P8.0 finish the plan with Ivan | ☑ (D50–D53) | 2026-12-19 |
-| P8.2 `internal/window`: W1 | in progress | |
-| P8.2 W2, W3 | ☐ | |
+| P8.2 `internal/window`: W1, `Event` and `Counts` | ☑ | 2026-12-20 |
+| P8.2 W2, the buckets | in progress | |
+| P8.2 W3, the model | ☐ | |
 | P8.3 replay: T1, T2 | ☐ | |
 | P8.5 window model and the test on runs G and I | ☐ | |
 | P8.6 live mode: T3 | ☐ | |
@@ -342,3 +343,8 @@ window with a few false flags, so the numbers can't tell them apart.
 The result doesn't hang on it. With cut-offs from 4 to 10 the false alarms stay at 0%, attacks 5 and 10 times slower are noticed
 equally well, and the failed-login answers stay the same. From 1 (3 failed logins raise an alarm) and from 15 up (slow attacks
 are missed more often, 10 failed logins drop to 0.71) it gets worse.
+
+### 2026-12-20
+
+**P8 step 2, W1.** Ivan typed `internal/window/window.go` (`Event`, `Counts`, `Add`, `Plus`); two tests added. Concepts: zero
+values instead of constructors, pointer and value receivers.
