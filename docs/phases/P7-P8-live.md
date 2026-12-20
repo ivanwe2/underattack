@@ -360,3 +360,16 @@ two windows. Concepts: no implicit int to float conversion, struct tags, errors 
 ignoring unknown and missing fields (so `Load` checks them), the built-in `max`. `internal/window` is done.
 
 Ivan decided to finish P8 tonight (D54): Claude writes the tailer, Ivan reviews.
+
+**Replay and window models (T1, T2, step 5).** `tailer score` sends a captured run through the parser, the features and the
+model service; `tailer windows` cuts the scored requests into windows (and lays slowed-down attacks over other traffic);
+`detector_ml.windows train` labels and fits. The lab labelling moved from `cmd/featurize` to `internal/parse/lab` (runs B and E
+re-featurized byte for byte the same). Training runs scored with `v3` through the cluster's service (port-forward) and with
+`v2` through a local service. Label cut-offs by D52: 5 and 7 (`v3`), 4 and 6 (`v2`), the same as derived in step 0.
+
+D53's failed-login check failed on the trained model alone (3 failed logins: P = 0.55). Ivan chose to add a user who
+mistypes (D55); then 3 give 0.09 and 10 give 0.53 with `v3`, 10 give 0.48 with `v2`.
+
+**Frozen before runs G and I were read** (sha256 of the files in `models/`):
+- `windows-lab-fastai-v3.json`: `91d158d0cab5e15290bfeb28c3c57fad5e01fc14aeb446ae92174abea5a786e2`
+- `windows-lab-fastai-v2.json`: `4ecf8c6ed91adc0fe396c19068e5376dce40d03abcdb26e7c27f63b0651aba97`
