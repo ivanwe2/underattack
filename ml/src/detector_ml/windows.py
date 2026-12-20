@@ -3,6 +3,7 @@
     uv run python -m detector_ml.windows train --model lab-fastai-v3
     uv run python -m detector_ml.windows test --model lab-fastai-v3     # runs G and I: once, at the end (D53)
     uv run python -m detector_ml.windows plot --model lab-fastai-v3     # the figure, from what test wrote
+    uv run python -m detector_ml.windows demo --model lab-fastai-v3     # demo run J: live (Prometheus) against replay
 
 Both read the scored requests that `tailer score` wrote (data/processed/lab-<run>.<model>.events.csv) and let
 `tailer windows` (Go) cut them into windows, so the window numbers have one implementation, as the features do (D6).
@@ -298,14 +299,118 @@ def plot(model: str, tailer: Path, work: Path) -> Path:
     return path
 
 
+DEMO_RUN = "j1"
+LIVE_SERIES = "p_under_attack|window_requests|window_flagged|window_failed_logins|last_score_timestamp_seconds"
+PROMETHEUS = "/api/v1/namespaces/monitoring/services/monitoring-kube-prometheus-prometheus:9090/proxy/api/v1/"
+
+
+def prometheus(path: str, **params) -> list:
+    """A Prometheus API call through the Kubernetes API's service proxy (kubectl's credentials)."""
+    from urllib.parse import urlencode
+
+    out = subprocess.run(["kubectl", "get", "--raw", PROMETHEUS + path + "?" + urlencode(params)], capture_output=True,
+                         text=True, check=True).stdout
+    return json.loads(out)["data"]["result"]
+
+
+def live_windows(start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
+    """What the live tailer exported, one row per scored window. All series come from one query: Prometheus runs two
+    replicas that scrape at different moments, and the proxy may pick either for each call (L22). A window ends at
+    the scoring time minus the tailer's 5-second lag, rounded down to a bucket edge, as Buckets.Sum does."""
+    result = prometheus("query_range", query=f'{{__name__=~"underattack_({LIVE_SERIES})"}}', start=start.isoformat(),
+                        end=end.isoformat(), step="10s")
+    cols = {}
+    for r in result:
+        name = r["metric"]["__name__"].removeprefix("underattack_").removeprefix("window_").replace("_under_attack", "")
+        key = name + ("_" + r["metric"]["window"] if "window" in r["metric"] else "")
+        cols[key] = pd.Series({pd.Timestamp(t, unit="s", tz="UTC"): float(v) for t, v in r["values"]})
+    live = pd.DataFrame(cols).dropna()
+    live["end"] = pd.to_datetime(((live.last_score_timestamp_seconds - 5) // 10 * 10).astype("int64"), unit="s", utc=True)
+    return live.drop_duplicates("end")
+
+
+def demo(model: str, tailer: Path, work: Path) -> Path:
+    """Demo run J: replays its capture through `tailer windows` and compares every window with what the live tailer
+    exported to Prometheus while the run went on (P8's last criterion: replay reproduces the live scores)."""
+    import matplotlib.pyplot as plt
+
+    from detector_ml.evaluate import GRID, SERIES, TEXT, TEXT_2
+
+    work.mkdir(parents=True, exist_ok=True)
+    models_path = REPO / "deploy" / "detector" / f"windows-{model}.json"  # what the cluster runs (D56)
+    replay = go_windows(tailer, work / f"demo-{DEMO_RUN}.csv", events_path(DEMO_RUN, model), models=models_path)
+    events = pd.read_csv(events_path(DEMO_RUN, model), parse_dates=["time"])
+    live = live_windows(events.time.min() - pd.Timedelta(minutes=1), events.time.max() + pd.Timedelta(minutes=2))
+    m = live.merge(replay, on="end", suffixes=("_live", "_replay"))
+    counts = ["requests", "flagged", "failed_logins"]
+    report = {"run": DEMO_RUN, "per_request_model": model, "windows_compared": len(m),
+              "identical_counts": {f"{c}_{w}": float((m[f"{c}_{w}_live"] == m[f"{c}_{w}_replay"]).mean())
+                                   for c in counts for w in ("1m", "5m")},
+              "largest_p_difference": float(max((m[f"p_{w}_live"] - m[f"p_{w}_replay"]).abs().max() for w in ("1m", "5m"))),
+              "attacks": {}}
+    live_p = m[["p_1m_live", "p_5m_live"]].max(axis=1)
+    spans = attack_spans(events)
+    for tool, (s, e) in spans.items():
+        report["attacks"][tool] = {
+            "start": s.isoformat(), "end": e.isoformat(),
+            # the alarm may still be on from an earlier attack: the five-minute window remembers it
+            "alarm_already_on": bool((live_p[m.end <= s].tail(1) > ALARM).any()),
+            "seconds_to_live_alarm": (m[(live_p > ALARM) & (m.end > s)].end.min() - s).total_seconds(),
+            "seconds_to_one_minute_alarm": (m[(m.p_1m_live > ALARM) & (m.end > s)].end.min() - s).total_seconds()}
+    on = m[live_p > ALARM]
+    report["live_alarm"] = {"from": on.end.min().isoformat(), "to": on.end.max().isoformat()}
+
+    t0 = events.time.min().floor("10s")
+    minutes = lambda t: (t - t0).total_seconds() / 60
+    x = (m.end - t0).dt.total_seconds() / 60
+    fig, axes = plt.subplots(2, 1, figsize=(9, 5.6), sharex=True, gridspec_kw={"height_ratios": [3, 2]})
+    for ax in axes:
+        for s, e in spans.values():
+            ax.axvspan(minutes(s), minutes(e), color=GRID, zorder=1)
+        for side in ("top", "right"):
+            ax.spines[side].set_visible(False)
+        for side in ("left", "bottom"):
+            ax.spines[side].set_color(GRID)
+        ax.tick_params(colors=TEXT_2, labelsize=8)
+        ax.grid(axis="y", color=GRID, linewidth=0.8)
+        ax.set_axisbelow(True)
+    for tool, (s, e) in spans.items():
+        axes[0].text(minutes(s) + 0.1, 1.02, {"hydra": "login attack"}.get(tool, tool), color=TEXT_2, fontsize=8,
+                     va="bottom", transform=axes[0].get_xaxis_transform())
+    axes[0].plot(x, m.p_1m_live, color=SERIES[0], linewidth=2, label="last minute", zorder=3)
+    axes[0].plot(x, m.p_5m_live, color=SERIES[1], linewidth=2, label="last 5 minutes", zorder=3)
+    axes[0].axhline(ALARM, color=TEXT_2, linewidth=1, linestyle=(0, (4, 3)), zorder=2)
+    axes[0].text(x.max(), ALARM + 0.02, "alarm", color=TEXT_2, fontsize=8, ha="right", va="bottom")
+    axes[0].set_ylim(0, 1)
+    axes[0].set_ylabel("P(under attack)", color=TEXT_2, fontsize=9)
+    axes[0].legend(frameon=False, loc="center right", bbox_to_anchor=(1, 0.72), fontsize=8, labelcolor=TEXT)
+    axes[0].set_title("P(under attack), as the live tailer exported it to Prometheus", color=TEXT, fontsize=10,
+                      loc="left", pad=14)
+    axes[1].plot(x, m.flagged_1m_live, color=SERIES[0], linewidth=2, label="flagged by the per-request model", zorder=3)
+    axes[1].plot(x, m.failed_logins_1m_live, color=SERIES[1], linewidth=2, label="failed logins", zorder=3)
+    axes[1].set_ylabel("in the last minute", color=TEXT_2, fontsize=9)
+    axes[1].set_ylim(0, None)
+    axes[1].legend(frameon=False, loc="upper right", fontsize=8, labelcolor=TEXT)
+    axes[1].set_xlabel("minutes since the run started", color=TEXT_2, fontsize=9)
+    axes[1].set_xlim(0, x.max())
+    fig.suptitle("Demo run J in the cluster: sqlmap, then the login attack, over normal traffic", color=TEXT,
+                 fontsize=11, x=0.01, ha="left")
+    fig.tight_layout()
+    fig.savefig(REPO / "reports" / "p8" / "demo-run-j.png", dpi=150, facecolor="white")
+    plt.close(fig)
+    path = REPO / "reports" / "p8" / "demo-run-j.json"
+    path.write_text(json.dumps(report, indent=2) + "\n")
+    return path
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("command", choices=["train", "test", "plot"])
+    parser.add_argument("command", choices=["train", "test", "plot", "demo"])
     parser.add_argument("--model", required=True, help="the per-request model whose scores to use, e.g. lab-fastai-v3")
     parser.add_argument("--tailer", type=Path, default=REPO / "bin" / "tailer", help="the tailer binary (go build)")
     args = parser.parse_args(argv)
     work = PROCESSED / "windows" / args.model
-    path = {"train": train, "test": test, "plot": plot}[args.command](args.model, args.tailer, work)
+    path = {"train": train, "test": test, "plot": plot, "demo": demo}[args.command](args.model, args.tailer, work)
     print(path.relative_to(REPO))
 
 
