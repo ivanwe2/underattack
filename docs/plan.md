@@ -93,7 +93,7 @@ Total: about 14 sessions.
 | P5 | Go traffic generator + attack Jobs → lab dataset | 2.25 | Must | ☑ | 2.5 (16–17 Dec) |
 | P6 | Evaluate on lab data, retrain | 1.25 | Must | ☑ | 1 (18 Dec) |
 | P7 | Model service | 0.5 | Should (cut 2) | ☑ | 0.5 (18–19 Dec) |
-| P8 | Go tailer, windows, Prometheus, Grafana | 2.25 | Should (cuts 1, 3) | ☐ | |
+| P8 | Go tailer, windows, Prometheus, Grafana | 2.25 | Should (cuts 1, 3) | ☑ | 2 (19–20 Dec) |
 | P9 | Wrap-up: README, results, report outline | 0.75 | Must | ☐ | |
 | P10 | Teardown after the presentation: archive, then remove the lab and retire ml-lab | 0.5 (outside the December budget) | Must | ☐ | |
 
@@ -512,6 +512,11 @@ predictions for the same rows.
 ### P8: Go tailer, windows, Prometheus, Grafana (2.25 sessions)
 
 **Goal:** a live P(under attack) in Grafana during an attack run.
+
+**As built (2026-12-20), where it differs from the steps below:** three numbers per window instead of the list in step 3
+(D50), a one-minute and a five-minute window (D51), per app only; Claude wrote `cmd/tailer`, Ivan `internal/window` (D54);
+Traefik's pods are found through EndpointSlices, so the Role has no access to pod specs; metrics are named `underattack_*`.
+Both "done when" items met: `docs/phases/P7-P8-live.md`.
 
 1. **[Claude] Concept primer:**
    - client-go (in-cluster config, `Pods().GetLogs(...).Stream` with Follow)

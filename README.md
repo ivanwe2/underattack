@@ -45,7 +45,7 @@ Details: [`docs/plan.md`](docs/plan.md), decisions: [`docs/decisions.md`](docs/d
 | P5 | Go traffic generator and attack jobs, lab dataset | done |
 | P6 | Evaluate on lab data, retrain | done |
 | P7 | Model service | done |
-| P8 | Go tailer, windows, Prometheus, Grafana | not started |
+| P8 | Go tailer, windows, Prometheus, Grafana | done |
 | P9 | Wrap-up: README, results, report | not started |
 
 Each finished phase has a note in [`docs/phases/`](docs/phases/); measured results are in

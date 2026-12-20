@@ -1,6 +1,6 @@
 # P7 + P8: the live detector (model service, then the Go tailer and P(under attack))
 
-**Status: P7 done** (18–19 Dec; D47–D49). P8 is planned to step level; its design is finished with Ivan before any code. One note for both phases, as in `docs/plan.md`.
+**Status: P7 done** (18–19 Dec; D47–D49). **P8 done** (19–20 Dec; D50–D57). One note for both phases, as in `docs/plan.md`.
 
 ## The big picture
 
@@ -18,6 +18,125 @@ someone opens Juice Shop ─> Traefik writes a log line
 
 **Why two levels?** The model judges one request. A login brute force is 60 perfectly normal logins a minute: no single
 one is suspicious, the minute is. And one false alarm among 300 normal requests shouldn't alarm anybody.
+
+## Goal and outcome
+
+Goal: the detector running, not only scoring saved files: a model service in the cluster (P7), and a Go program that turns
+Traefik's log into P(under attack) for the last minute and the last five minutes, live in Grafana (P8).
+
+Outcome: both run in the cluster. On the test runs never used for training, the window models met all four success criteria
+fixed beforehand (D53): every attack in run G noticed within 9 seconds, no alarm in 30 minutes of normal traffic with a changing
+load (run I), 3 failed logins in a minute quiet and 10 an alarm. In a live demo run in the cluster, sqlmap raised the alarm
+10 seconds after its first request, and the live scores matched the replay of the same run in every window.
+
+## What was built
+
+| What | Where | Who |
+|---|---|---|
+| Model service (FastAPI, `lab-fastai-v3` inside, refuses another feature schema) | `ml/src/detector_ml/serve.py`, `images/model-service/` | Claude |
+| Window counting and the window models in Go | `internal/window/` (`window.go`, `buckets.go`, `model.go`) | **Ivan** |
+| The tailer: `score` and `windows` (replay), `live` | `cmd/tailer/` | Claude, reviewed by Ivan (D54) |
+| Lab labelling, shared by `featurize` and the tailer | `internal/parse/lab/` | Claude (moved from `cmd/featurize`) |
+| Window-model training, the final test, the demo check | `ml/src/detector_ml/windows.py` | Claude |
+| Manifests: model service, tailer, RBAC, NetworkPolicies, ServiceMonitor, dashboard | `deploy/detector/` | Claude; Argo CD Application in `homelab-k8s` by Ivan |
+| Demo run J | `deploy/attack-lab/runs/j1/` | Claude, run with Ivan present |
+
+```bash
+# replay a captured run (ml-lab, repo root; the model service through kubectl port-forward on :8000)
+go build -o bin/tailer ./cmd/tailer
+bin/tailer score -run g1 -service http://localhost:8000          # -> data/processed/lab-g1.lab-fastai-v3.events.csv
+bin/tailer windows -events data/processed/lab-g1.lab-fastai-v3.events.csv \
+    -models deploy/detector/windows-lab-fastai-v3.json -out /tmp/g1-windows.csv
+# the window models (ml/)
+uv run python -m detector_ml.windows train --model lab-fastai-v3 --tailer ../bin/tailer
+uv run python -m detector_ml.windows test  --model lab-fastai-v3 --tailer ../bin/tailer   # runs G and I: once (D53)
+uv run python -m detector_ml.windows demo  --model lab-fastai-v3 --tailer ../bin/tailer   # live (Prometheus) vs replay
+# live mode outside the cluster, for debugging
+bin/tailer live -kubeconfig ~/.kube/config -models deploy/detector/windows-lab-fastai-v3.json \
+    -service http://localhost:8000 -listen 127.0.0.1:9091
+```
+
+In the cluster: Grafana dashboard "underattack: is the lab under attack?" (`/d/underattack`); metrics `underattack_*`.
+
+## Decisions
+
+D46–D49 (P7: the network as the result, the release, the namespace, two benign runs), D50 (three numbers per window),
+D51 (a one-minute and a five-minute window), D52 (labels from the most mistakes in normal traffic), D53 (success criteria
+fixed before the test), D54 (Claude writes the tailer), D55 (mistyped logins in the training traffic), D56 (the window models
+in Git), D57 (the tailer's API access by port).
+
+## Results
+
+**P7.** In the cluster, all 11,426 requests of run G get the offline scores (largest difference 4e-07, no verdict changed),
+9 ms for a batch of 300, ten kinds of wrong input refused, 471 MiB of memory; only pods labelled as the tailer get in.
+
+**P8, final test** (`reports/p8/windows-<model>.json`, `reports/p8/test-runs-<model>.png`):
+
+| | `lab-fastai-v3` (the result) | `lab-fastai-v2` (never saw a lab attack) |
+|---|---|---|
+| Run G: each attack noticed after (sqlmap, nikto, ffuf, login, XSS) | 8, 9, 9, 9, 9 s | 8, 9, 9, 9, 9 s |
+| Run I (30 min, changing load): windows with an alarm | **0 of 181** (highest P 0.07) | 0 of 181 (0.08) |
+| 3 / 10 failed logins in a minute | 0.09 / 0.53 | 0.09 / 0.48 |
+| D53 criteria met | **4 of 4** | 3 of 4 |
+| Alarm falls back after the last attack | 1 min (one-minute window), 4.8 min (five-minute) | same |
+
+Slowed-down attacks (run G's attacks laid over run I's traffic), share of the attack's windows with the alarm on, `v3`:
+5× slower 69–99%, 10× slower 39–99%, 20× slower: sqlmap, XSS and nikto 0%, the login attack 52–83%, ffuf 97–99%.
+
+**P8, demo run J in the cluster** (`reports/p8/demo-run-j.json`, `reports/p8/demo-run-j.png`): sqlmap raised the alarm 10 s
+after its first request; the login attack moved the one-minute line over 0.5 after 12 s (the five-minute window still held
+sqlmap, so the alarm was already on). All 121 windows: live counts and P identical to the replay of the capture. The tailer
+peaked at 21 MiB and 0.002 CPU cores; a model call took 8 ms (p95); nothing dropped, no unreadable line.
+
+## What broke and why
+
+- **A success criterion failed on the model alone** (3 failed logins: P = 0.55), before the test runs were read. The
+  training traffic had no failed logins at all, so the line between 0 and 59 a minute was left to chance. D55, L23.
+- **Live and replay seemed 10 seconds apart** for some counts. They weren't: Prometheus runs two replicas that scrape at
+  different moments, and each separate query could reach either. One query for all series: identical. L22.
+- **My own slips, caught before they counted:** the window numbers were about to be recomputed in Python (against D6; Go
+  now writes them); "login attack noticed after 2 s" in the demo was the earlier alarm still on (now reported separately).
+- The tailer's first call to the model service was refused for a few seconds after it started, as k3s set up its new pod's
+  network rules; the retry in `connect` covers it.
+- ml-lab restarted at 21:45 UTC and emptied the scratch folder (tests waiting to be added); rewritten from the session.
+
+## Concepts learned
+
+*Ivan writes this section in his own words.* Prompts, from P7 and P8:
+1. Why does the model service refuse another schema version, and where does the tailer check the same thing?
+2. Why does `var c Counts` work without a constructor, while `Buckets` needs `NewBuckets`?
+3. What would go wrong, silently, if `Add` had the receiver `(c Counts)` instead of `(c *Counts)`?
+4. Why doesn't `b.counts[n].Add(e)` compile, and what is the same rule in C#?
+5. In live mode, why do the buckets need no lock?
+6. Why does the five-minute window catch slow attacks, and what does it cost on the dashboard?
+7. Where does "5 attack requests" come from, and why not just pick a round number?
+8. Why were the success criteria fixed before runs G and I were read? D55 changed the training after a criterion failed:
+   why is that still a fair test, and what would have made it unfair?
+9. At full speed v2 does almost as well as v3. Why, and where does the difference show?
+10. Why EndpointSlices instead of listing the Traefik pods? What can the tailer's token do, and what not?
+11. What did comparing live with replay prove, and what caused the 10-second shift?
+
+## Open questions and parked ideas
+
+- **Slow attacks get through:** at a twentieth of the speed, sqlmap, XSS and nikto aren't noticed. An honest limit for the
+  report, and the evasion topic for ПАКП: going slowly works, at 20 times the attacker's time.
+- **The mistyped-login rate is an assumption** (D55). A real site would measure how often its users fail to log in.
+- **While the model service is down,** batches are dropped and counted, so P underestimates; the dashboard shows it. Holding
+  them back would delay every window instead. Discussion topic.
+- **Discussion slot not held yet** (P6 and P8): domain shift; per-request against behavioural detection; evasion; channel
+  pipelines and backpressure; why metrics are not labelled by client IP (cardinality).
+- **A demo GIF** for the README: Ivan's recording of the dashboard, if he made one; `reports/p8/demo-run-j.png` otherwise.
+- Parked (`docs/plan.md`): counters per attack type and per client (Ivan's fail2ban idea); an alert rule.
+
+## Handoff
+
+- **P9:** the headline results are in `reports/results.md` (P6 per request, P8 per window) and the figures in `reports/p8/`.
+  The README needs the two-level picture, the dashboard and the limits (login only through the window level, slow attacks).
+- **Running in the cluster:** `attack-detector` (model service, tailer) and `attack-lab` (Juice Shop, no run). The tailer
+  holds a Role in `kube-system`, deployed by the same Argo CD Application, so P10's deletion of the Application removes it.
+- **Not in Git:** the scored requests and windows (`data/processed/`), the frozen window models' copies in `models/`.
+  `deploy/detector/windows-lab-fastai-v3.json` is the one the cluster uses (sha256 `91d158d0...`).
+- **A new per-request model** means: score the training runs with it, `windows train` (new cut-offs by D52), test once.
 
 ## P7 plan (2026-12-18)
 
@@ -194,9 +313,9 @@ for late lines.
 | P8.2 W3, the model | ☑ | 2026-12-20 |
 | P8.3 replay: T1, T2 (Claude, D54) | ☑ | 2026-12-20 |
 | P8.5 window model and the test on runs G and I | ☑ all four D53 criteria met with `v3` | 2026-12-20 |
-| P8.6 live mode: T3 (Claude, D54) | in progress | |
-| P8.7 metrics and dashboard: T4 | ☐ | |
-| P8.8 demo and documentation | ☐ | |
+| P8.6 live mode: T3 (Claude, D54) | ☑ | 2026-12-20 |
+| P8.7 metrics and dashboard: T4 | ☑ | 2026-12-20 |
+| P8.8 demo run J and documentation | ☑ (Concepts learned: Ivan) | 2026-12-20 |
 
 ## Running log
 
@@ -412,3 +531,11 @@ a fake Kubernetes, and run from ml-lab against the cluster (kubeconfig, port-for
 clean stop on SIGTERM. First Go dependencies: `k8s.io/client-go` v0.36.8 (the cluster's 1.36), `client_golang` v1.25.0;
 `go.sum` now goes into the trafficgen image too, CI caches on it and runs the race detector (ml-lab has no C compiler).
 Image `images/tailer` (static, 28 MB).
+
+**Deployed (T4).** Tailer image `underattack-tailer@sha256:8f77bcfc...` (built from `ca05072`, pulls without credentials),
+manifests in `deploy/detector/` (D56, D57). Argo CD synced it; Prometheus scrapes it every 10 s; Grafana's sidecar loaded the
+dashboard. 9 MiB of memory with no traffic.
+
+**Demo run J** (`j1`, Ivan present): 20 minutes of normal traffic, sqlmap from minute 4, the login attack from minute 10.
+Complete: sqlmap 92, login 150, trafficgen 5,992 captured. Ended by commit. Live against replay: identical in all 121 windows
+(after L22). The tailer peaked at 21 MiB.

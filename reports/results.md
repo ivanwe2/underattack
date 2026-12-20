@@ -363,3 +363,43 @@ query (`/styles.css`), 98% are attacks. Features that lift the scores: `digit_ra
   probing (ffuf) only after examples of it; the login brute force never. That part is the window level's job (P8).
 - **One app, one traffic generator:** `trafficgen` replays the same journeys, so every lab number on known pages is a best
   case.
+
+## P8: P(under attack) per window, live in the cluster
+
+Two logistic regressions on three numbers per window: requests the per-request model flagged, their share, failed logins
+(D50), over the last minute and the last five minutes (D51); P is the higher of the two. Trained on runs A–F and H with
+slowed-down copies of their attacks and a user who mistypes (D55); tested once on runs G and I (D53). Details:
+`docs/phases/P7-P8-live.md`; numbers: `reports/p8/windows-<model>.json`.
+
+| Final test | `lab-fastai-v3` | `lab-fastai-v2` (no lab attack in training) |
+|---|---|---|
+| Run G: each of the five attacks noticed after | 8–9 s | 8–9 s |
+| Run I (30 min, normal, changing load): windows with an alarm | 0 of 181 | 0 of 181 |
+| 3 / 10 failed logins in a minute | 0.09 / 0.53 | 0.09 / 0.48 |
+| Success criteria met (fixed before the test) | 4 of 4 | 3 of 4 |
+
+| Slowed down, over run I's traffic (`v3`) | 5× | 10× | 20× |
+|---|---|---|---|
+| sqlmap | 69–88% | 52–81% | 0% |
+| XSS | 75–92% | 56–84% | 0% |
+| nikto | 70–77% | 39–48% | 0% |
+| login | 94–98% | 89–94% | 52–83% |
+| ffuf | 98–99% | 98–99% | 97–99% |
+
+Share of the windows with the attack in their last minute that had the alarm on; range over three start times.
+
+![P(under attack) on the test runs](p8/test-runs-lab-fastai-v3.png)
+
+**Live, demo run J:** sqlmap raised the alarm in the cluster 10 s after its first request; live and replay identical in all
+121 windows.
+
+![Demo run J](p8/demo-run-j.png)
+
+### Findings
+
+- **The window level catches what one request can't:** the login brute force, invisible to every per-request model (P6),
+  is noticed in seconds through the failed logins.
+- **At full speed it hides the difference between the networks:** v2 flags half as many ffuf requests as v3 and still
+  notices everything. The difference shows in slow attacks and in the failed-login check.
+- **Slow enough, an attack gets through:** at a twentieth of the speed, sqlmap, XSS and nikto stay below the alarm.
+- **One assumption carries the login result:** how many failed logins are normal (D55). The lab has no real users.
