@@ -5,7 +5,7 @@
 //	    a captured lab run -> one row per request: time, source, label, score, flagged, failed login (CSV)
 //	tailer windows -events <file> [-models file] -out <file> [-benign-only] [-overlay <file> -tool <name> -stretch k -start d]
 //	    scored requests -> one row every 10 seconds: the counts of both windows, and P if -models is given (CSV)
-//	tailer live    -models <file> [-service URL] [-listen :9090] [-namespace kube-system] [-selector ...]
+//	tailer live    -models <file> [-service URL] [-listen :9090] [-namespace kube-system] [-traefik-service traefik-lab]
 //	    Traefik's pods -> Prometheus metrics
 //
 // Replay (score, then windows) and live share everything after reading a line: the parser, the features, the model
@@ -25,7 +25,7 @@ import (
 const usage = `usage:
   tailer score   -run <id> [-lab data/lab] [-service URL] [-out file]
   tailer windows -events <file> -out <file> [-models file] [-benign-only] [-overlay <file> -tool <name> [-stretch k] [-start d]]
-  tailer live    -models <file> [-service URL] [-listen :9090] [-namespace kube-system] [-selector label=value]
+  tailer live    -models <file> [-service URL] [-listen :9090] [-namespace kube-system] [-traefik-service traefik-lab]
 Run a subcommand with -h for its flags.
 `
 

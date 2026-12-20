@@ -52,17 +52,23 @@ func newService(ctx context.Context, base string) (*service, error) {
 	}
 	switch {
 	case info.SchemaVersion != features.SchemaVersion:
-		return nil, fmt.Errorf("model service: feature schema %q, this tailer computes %q", info.SchemaVersion, features.SchemaVersion)
+		return nil, &mismatchError{fmt.Sprintf("feature schema %q, this tailer computes %q", info.SchemaVersion, features.SchemaVersion)}
 	case !slices.Equal(info.FeatureNames, features.Names()):
-		return nil, fmt.Errorf("model service: its %d feature names differ from this tailer's", len(info.FeatureNames))
+		return nil, &mismatchError{fmt.Sprintf("its %d feature names differ from this tailer's", len(info.FeatureNames))}
 	case info.Threshold == nil:
-		return nil, fmt.Errorf("model service: %s has no alarm threshold", info.Model)
+		return nil, &mismatchError{fmt.Sprintf("%s has no alarm threshold", info.Model)}
 	case info.MaxRows < 1:
-		return nil, fmt.Errorf("model service: max_rows is %d", info.MaxRows)
+		return nil, &mismatchError{fmt.Sprintf("max_rows is %d", info.MaxRows)}
 	}
 	s.model, s.threshold, s.maxRows = info.Model, *info.Threshold, info.MaxRows
 	return s, nil
 }
+
+// mismatchError: the model service answers, but doesn't fit this tailer. Waiting won't fix that, unlike a service
+// that isn't up yet.
+type mismatchError struct{ msg string }
+
+func (e *mismatchError) Error() string { return "model service: " + e.msg }
 
 // predict scores the feature vectors, in calls of at most maxRows, and returns one score per row in the same order.
 func (s *service) predict(ctx context.Context, rows [][]float64) ([]float64, error) {

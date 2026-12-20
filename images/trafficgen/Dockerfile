@@ -5,8 +5,9 @@
 
 FROM golang:1.27.5-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c AS build
 WORKDIR /src
-# Standard library only, so there is no go.sum to copy yet.
-COPY go.mod ./
+# trafficgen uses the standard library only, but go.mod lists the tailer's dependencies (P8), and the go command
+# wants their checksums to load the module.
+COPY go.mod go.sum ./
 COPY cmd/trafficgen/ ./cmd/trafficgen/
 # CGO_ENABLED=0: a static binary that needs no C library, so it runs on distroless/static.
 # -trimpath keeps local paths out of the binary; -s -w drop the debug symbols.

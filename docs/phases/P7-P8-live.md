@@ -403,3 +403,12 @@ Results in `reports/p8/windows-<model>.json`, figure `reports/p8/test-runs-<mode
 | ffuf | 98–99% | 98–99% | 97–99% |
 
 (range over three start times: 2, 9 and 20 minutes into run I). `v2`, with lower cut-offs (4 and 6), catches 12–34% at 20×.
+
+**Live mode (T3).** `tailer live`: one goroutine per Traefik pod (found through the `traefik-lab` Service's EndpointSlices,
+so the tailer never sees pod specs), fan-in to one channel, one goroutine that batches to the model service, one that owns
+the buckets and scores every 10 seconds, 5 seconds behind (late lines). A restarted Traefik pod is read on from the last
+line seen; a failing model service drops and counts the batch after retries; a bad line is counted and skipped. Tested with
+a fake Kubernetes, and run from ml-lab against the cluster (kubeconfig, port-forward): both pods followed, windows scored,
+clean stop on SIGTERM. First Go dependencies: `k8s.io/client-go` v0.36.8 (the cluster's 1.36), `client_golang` v1.25.0;
+`go.sum` now goes into the trafficgen image too, CI caches on it and runs the race detector (ml-lab has no C compiler).
+Image `images/tailer` (static, 28 MB).

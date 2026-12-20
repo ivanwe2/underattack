@@ -29,7 +29,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod # one place for the Go version
-          cache: false # keyed on go.sum, which doesn't exist until the first dependency
+          cache-dependency-path: go.sum # the module cache, keyed on go.sum (P8 added the first dependencies)
 
       - name: gofmt
         run: |
@@ -44,7 +44,7 @@ jobs:
         run: go vet ./...
 
       - name: go test
-        run: go test ./...
+        run: go test -race ./... # the race detector needs cgo, which the runner has (ml-lab has no C compiler)
 
   python:
     runs-on: ubuntu-latest
