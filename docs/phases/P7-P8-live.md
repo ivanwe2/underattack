@@ -191,10 +191,10 @@ for late lines.
 | P8.0 finish the plan with Ivan | ☑ (D50–D53) | 2026-12-19 |
 | P8.2 `internal/window`: W1, `Event` and `Counts` | ☑ | 2026-12-20 |
 | P8.2 W2, the buckets | ☑ | 2026-12-20 |
-| P8.2 W3, the model | in progress | |
-| P8.3 replay: T1, T2 | ☐ | |
+| P8.2 W3, the model | ☑ | 2026-12-20 |
+| P8.3 replay: T1, T2 (Claude, D54) | in progress | |
 | P8.5 window model and the test on runs G and I | ☐ | |
-| P8.6 live mode: T3 | ☐ | |
+| P8.6 live mode: T3 (Claude, D54) | ☐ | |
 | P8.7 metrics and dashboard: T4 | ☐ | |
 | P8.8 demo and documentation | ☐ | |
 
@@ -353,3 +353,10 @@ values instead of constructors, pointer and value receivers.
 out-of-order events and forgetting. Concepts: a map's zero value is `nil` (hence `make`), a missing key gives the zero value,
 map values can't be changed in place (`cannot call pointer method Add on Counts`), deleting during `range` is allowed.
 ml-lab and the cluster restarted around 21:30 UTC (pods show one restart); nodes Ready, Argo CD apps Synced and Healthy.
+
+**W3.** Ivan typed `internal/window/model.go` (`FeatureNames`, `Counts.Features`, `Model.P`, `Models`, `Load`, `Score`);
+tests for the features of an empty window (0, not NaN), the logistic function, five broken model files and the higher of the
+two windows. Concepts: no implicit int to float conversion, struct tags, errors as return values and `%w`, Go's JSON reader
+ignoring unknown and missing fields (so `Load` checks them), the built-in `max`. `internal/window` is done.
+
+Ivan decided to finish P8 tonight (D54): Claude writes the tailer, Ivan reviews.
