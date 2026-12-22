@@ -112,7 +112,7 @@ Counts marked "verify" come from papers or mirrors and must be re-counted after 
 | Hard benign cases | Searches with apostrophes (`q=O'Neil`, `q=kids'%20smoothie`), which make Juice Shop answer 500; percent-encoded spaces and `&`. |
 | Blind spots | POST bodies are not logged, so a body never reaches the features. Traefik normalizes `..` in paths before logging. Requests that match no Ingress router (nikto's Host-less probes) are not logged at all. One app only. |
 | Files | `data/lab/<run>/` (raw capture, `sources.csv`, `run.json`), `data/processed/lab-<run>.features.csv.gz`; gitignored. |
-| Publish? | Decide in P9. It contains no personal data (synthetic traffic), but some nikto requests carry an in-cluster IP address in the path (`/<ip>.zip`): mask them before publishing (found in P6). If published: the feature CSVs + sources files + generator configs. |
+| Publish? | **Published (D58, 2026-12-22)** as `underattack-lab-dataset-v1.tar.gz` (8 MB, 95 files, SHA-256 `12166c98535289cbbbf221fc16c27dba3223988b97b1f93bcb32f06e384ffbf9`), an asset of the `v1.0` release: every run's raw capture, features and per-request scores, a datasheet, CC BY 4.0. Rebuild it with `scripts/pack-lab-dataset.sh` (same bytes). The in-cluster IP in nikto's paths is kept: it reaches nothing outside the cluster and is already in `deploy/attack-lab/runs/c1/nikto.yaml`. The browser recording (`data/lab/recordings/`) is left out. |
 
 ## Considered, not used
 
