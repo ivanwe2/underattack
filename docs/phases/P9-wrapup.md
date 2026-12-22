@@ -50,8 +50,9 @@ recording is checked for the same things before any frame of it is committed.
 | P9.0 plan | ☑ (English, the GIF, the short reproduction check) | 2026-12-21 |
 | P9.1 README | ☑ (Ivan read it all, no edits) | 2026-12-22 |
 | P9.2 demo GIF | ☑ (frames checked; Ivan approved the GIF) | 2026-12-22 |
-| P9.3 reproduction check | in progress | |
-| P9.4–P9.6 | ☐ | |
+| P9.3 reproduction check | ☑ (P2–P3 identical; P1 within the seed spread on the CPU) | 2026-12-22 |
+| P9.4 report outline | drafted (`docs/report-outline.md`): structure for Ivan | 2026-12-22 |
+| P9.5–P9.6 | ☐ | |
 
 ## Running log
 
@@ -95,3 +96,24 @@ ffmpeg -i Recording-underattack.mp4 -vf "$VF,palettegen=stats_mode=diff:max_colo
 ffmpeg -i Recording-underattack.mp4 -i palette.png \
   -lavfi "$VF[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" -loop 0 demo-run-j.gif
 ```
+
+**Reproduction check (step 3, decision 9.3).** A fresh clone from GitHub in a folder outside the repo, only the README's
+"Run it yourself" commands, on ml-lab's CPU (the package caches were warm, so installs took seconds; the 1 GB dataset
+download did not use any local copy). Every command ran as written:
+
+| Step | Time |
+|---|---|
+| `go vet`, `go test`; `uv sync` (CPU), `pytest`: 144 passed | 18 s |
+| `scripts/download_datasets.sh`: all checksums match | 82 s |
+| `featurize csic`, `srbh`, `modsec` | 5 s |
+| `train` forest and fastai | 31 s |
+| `02_public_training.ipynb` (the P3 experiments) | 13 min |
+
+The rerun's result tables against the committed ones: all 39 network rows identical except the training time; the forest's
+rows identical except the training time and PR-AUC in 8 rows, by at most 0.000003 (the order in which threads add up the
+trees' votes); nothing that is reported changes.
+
+P1, `01_warmup.ipynb` through section 5b on the CPU (66 s): loading, cleaning, dedupe, splits and the forest give identical
+output. The network differs, as expected across devices (other random numbers): recall 0.917 (committed GPU run 0.917),
+PR-AUC 0.950 (0.951), FPR at 95% recall 0.57 (0.33); the notebook's own seeds 1–3 range 0.915–0.917, 0.943–0.950 and
+0.59–0.90. lr_find suggested 6.9e-04 instead of 1.0e-03. The README now says which sections run on the CPU.

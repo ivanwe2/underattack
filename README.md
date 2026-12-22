@@ -107,7 +107,10 @@ The lab dataset (every run's raw Traefik log, features and per-request scores, C
 [`v1.0` release](https://github.com/ivanwe2/underattack/releases/tag/v1.0): `tar xzf underattack-lab-dataset-v1.tar.gz`
 at the repo root puts it where the programs expect it.
 
-The fastai warm-up on network flows (CIC-IDS2017, phase 1) is `ml/notebooks/01_warmup.ipynb`; it expects a GPU.
+The fastai warm-up on network flows (CIC-IDS2017, phase 1) is `ml/notebooks/01_warmup.ipynb`. Up to its first network
+(section 5b) it runs on the CPU in about a minute; the bigger network (5d) and the CPU-against-GPU timing (8) want a GPU.
+On the CPU the network's numbers differ slightly from the committed GPU run (the two draw different random numbers), within
+the spread over seeds the notebook itself reports.
 The lab and the live detector need a Kubernetes cluster with Traefik and kube-prometheus-stack: the manifests are in
 [`deploy/`](deploy/), and how they were used is in the phase notes for [P4–P5](docs/phases/P4-P5-lab.md) and
 [P7–P8](docs/phases/P7-P8-live.md). The served model is the release
