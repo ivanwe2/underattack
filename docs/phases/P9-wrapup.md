@@ -1,6 +1,6 @@
 # P9: wrap-up (README, demo GIF, report outline, v1.0)
 
-**Status: done** (21–22 Dec; D58). Estimate 0.75 sessions, used about 1. `v1.0` is tagged by Ivan with the release.
+**Status: done** (21–22 Dec; D58). Estimate 0.75 sessions, used about 1. `v1.0` released by Ivan on 2026-12-22.
 
 ## The big picture
 
@@ -117,7 +117,7 @@ recording is checked for the same things before any frame of it is committed.
 | P9.2 demo GIF | ☑ (frames checked; Ivan approved the GIF) | 2026-12-22 |
 | P9.3 reproduction check | ☑ (P2–P3 identical; P1 within the seed spread on the CPU) | 2026-12-22 |
 | P9.4 report outline and threat model | ☑ (structure: Ivan, "let's finish this") | 2026-12-22 |
-| P9.5 `v1.0` | release prepared; Ivan tags and publishes | 2026-12-22 |
+| P9.5 `v1.0` | ☑ (Ivan published it; assets verified) | 2026-12-22 |
 | P9.6 phase note | ☑ (Concepts learned: Ivan) | 2026-12-22 |
 
 ## Running log
@@ -183,3 +183,7 @@ P1, `01_warmup.ipynb` through section 5b on the CPU (66 s): loading, cleaning, d
 output. The network differs, as expected across devices (other random numbers): recall 0.917 (committed GPU run 0.917),
 PR-AUC 0.950 (0.951), FPR at 95% recall 0.57 (0.33); the notebook's own seeds 1–3 range 0.915–0.917, 0.943–0.950 and
 0.59–0.90. lr_find suggested 6.9e-04 instead of 1.0e-03. The README now says which sections run on the CPU.
+
+**`v1.0` released** (Ivan, 2026-12-22 00:42 UTC): tag `v1.0` on `bad220d`. Both assets downloaded again from GitHub: SHA-256
+identical to the packed files (`underattack-lab-dataset-v1.tar.gz` `12166c98…`, `lab-fastai-v2.tar.gz` `dea20f3b…`),
+and GitHub's own digests agree. This is also P10 step 1's check for the dataset and the models, done early.
