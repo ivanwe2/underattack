@@ -48,8 +48,10 @@ recording is checked for the same things before any frame of it is committed.
 | Step | Status | Date |
 |---|---|---|
 | P9.0 plan | ☑ (English, the GIF, the short reproduction check) | 2026-12-21 |
-| P9.1 README | in progress | |
-| P9.2–P9.6 | ☐ | |
+| P9.1 README | ☑ (Ivan read it all, no edits) | 2026-12-22 |
+| P9.2 demo GIF | ☑ (frames checked; Ivan approved the GIF) | 2026-12-22 |
+| P9.3 reproduction check | in progress | |
+| P9.4–P9.6 | ☐ | |
 
 ## Running log
 
@@ -78,3 +80,18 @@ the unpacked raw log gives a feature file identical to the one the results were 
 `lab-fastai-v2.tar.gz` (the comparison model, packed by `detector_ml.release`): 0.22 MB, SHA-256
 `dea20f3bae73c7bb8f0059f8128135fbed28861c65eb277903b759217aba7a9d`; no local path, user name or address in its files.
 Both are in `data/release/` for the `v1.0` release (step 5).
+
+**Demo GIF (step 2).** Ivan's screen recording of the dashboard during run J (19 min, 2238×1142, 30 fps; it starts about
+50 s after sqlmap's first request, so the alarm's rise is visible only in the graph's history) was copied to ml-lab outside
+the repo. A contact sheet of one frame a minute and a full-size frame were checked: only the dashboard, no browser bar or
+tabs; the Grafana avatar in the top right corner is painted over. The audio track is not used.
+`reports/p8/demo-run-j.gif`: 1000×371, 30 s, 0.26 MB. Made with ffmpeg 7.1 (palette first, then the GIF):
+
+```bash
+VF="fps=0.25,crop=2238:830:0:0,drawbox=x=2190:y=0:w=48:h=40:color=0x18191e:t=fill,scale=1000:-1:flags=lanczos,\
+drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:text='Demo run J, live, at 40× speed':fontcolor=0xccccdc:\
+fontsize=15:x=(w-tw)/2:y=4,setpts=N/10/TB,fps=10,tpad=stop_mode=clone:stop_duration=2"
+ffmpeg -i Recording-underattack.mp4 -vf "$VF,palettegen=stats_mode=diff:max_colors=128" palette.png
+ffmpeg -i Recording-underattack.mp4 -i palette.png \
+  -lavfi "$VF[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" -loop 0 demo-run-j.gif
+```
