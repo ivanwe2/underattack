@@ -128,9 +128,10 @@ generator, and it is not a replacement for a WAF.
 | | |
 |---|---|
 | [`docs/plan.md`](docs/plan.md) | phases, estimates, what was cut, the parking lot |
-| [`docs/decisions.md`](docs/decisions.md) | every design decision (D1–D57), with its reason |
+| [`docs/decisions.md`](docs/decisions.md) | every design decision (D1–D58), with its reason |
 | [`docs/lessons-learned.md`](docs/lessons-learned.md) | what broke, why, and how to prevent it |
 | [`docs/datasets.md`](docs/datasets.md) | sources, licenses, label audits, citations |
+| [`docs/threat-model.md`](docs/threat-model.md) | the attacks mapped to OWASP Top 10:2025 and CAPEC, and how the detector itself can be attacked |
 | [`docs/features.md`](docs/features.md) | the 37 features and the schema version |
 | [`docs/phases/`](docs/phases/) | one note per phase: what was built, results, what broke, handoff |
 
@@ -145,7 +146,7 @@ generator, and it is not a replacement for a WAF.
 | P6 | Evaluate on lab data, retrain | done |
 | P7 | Model service | done |
 | P8 | Go tailer, windows, Prometheus, Grafana | done |
-| P9 | Wrap-up: README, results, report | in progress |
+| P9 | Wrap-up: README, results, report outline, `v1.0` | done |
 
 ## Repository layout
 

@@ -94,7 +94,7 @@ Total: about 14 sessions.
 | P6 | Evaluate on lab data, retrain | 1.25 | Must | ☑ | 1 (18 Dec) |
 | P7 | Model service | 0.5 | Should (cut 2) | ☑ | 0.5 (18–19 Dec) |
 | P8 | Go tailer, windows, Prometheus, Grafana | 2.25 | Should (cuts 1, 3) | ☑ | 2 (19–20 Dec) |
-| P9 | Wrap-up: README, results, report outline | 0.75 | Must | ☐ | |
+| P9 | Wrap-up: README, results, report outline | 0.75 | Must | ☑ | 1 (21–22 Dec) |
 | P10 | Teardown after the presentation: archive, then remove the lab and retire ml-lab | 0.5 (outside the December budget) | Must | ☐ | |
 
 ---

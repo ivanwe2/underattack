@@ -1,6 +1,6 @@
 # P9: wrap-up (README, demo GIF, report outline, v1.0)
 
-**Status: planned** (2026-12-21). Estimate 0.75 sessions (`docs/plan.md`).
+**Status: done** (21–22 Dec; D58). Estimate 0.75 sessions, used about 1. `v1.0` is tagged by Ivan with the release.
 
 ## The big picture
 
@@ -9,6 +9,71 @@ The project works; P9 makes it readable for three audiences:
   let them run it;
 - **the two professors** (АГДИН, ПАКП): a report outline that maps each course's questions to what was done and measured;
 - **Ivan in a year:** a tagged version, `v1.0`, that matches the report.
+
+## Goal and outcome
+
+Goal: make the finished project readable for a stranger, the two professors and Ivan later, and freeze it as `v1.0`.
+Outcome: a new README with the live demo GIF; a stranger can reproduce P1–P3 from it alone (checked in a fresh clone); the
+lab dataset and the comparison model are packed for publication; the report has an outline and the ПАКП threat model it
+lacked.
+
+## What was built
+
+| What | Where |
+|---|---|
+| README: pitch, results, architecture diagram, demo GIF, run it yourself, responsible use, documentation map | `README.md` |
+| Demo GIF from Ivan's recording of run J (40×, 0.26 MB) | `reports/p8/demo-run-j.gif` |
+| Lab dataset archive, byte for byte reproducible, with datasheet and CC BY 4.0 | `scripts/pack-lab-dataset.sh` -> `data/release/` |
+| `lab-fastai-v2` release archive | `detector_ml.release` -> `data/release/` |
+| Threat model: OWASP Top 10:2025, CAPEC 3.9, threats to the detector itself | `docs/threat-model.md` |
+| Report outline for both courses, mapped to the phase notes | `docs/report-outline.md` |
+
+```bash
+scripts/pack-lab-dataset.sh                                                      # the dataset archive and its SHA-256
+cd ml && uv run python -m detector_ml.release ../models/lab-fastai-v2 --out ../data/release
+```
+
+## Decisions
+
+9.1–9.3 (English, the GIF, the short reproduction check), D58 (the lab dataset is published).
+
+## Results
+
+- **Reproduction:** every README command ran as written in a fresh clone; P2–P3 gave identical numbers (only training times
+  differ, and the forest's PR-AUC by at most 0.000003); P1 on the CPU matches its data steps exactly and its network within
+  P1's own spread over seeds.
+- **Release assets:** `underattack-lab-dataset-v1.tar.gz` 8.0 MB, 95 files (SHA-256 `12166c98…`); `lab-fastai-v2.tar.gz`
+  0.22 MB (`dea20f3b…`). Full checksums in the running log below.
+
+## What broke and why
+
+Nothing broke. Two things the plan assumed turned out differently: P1's network trains in seconds on the CPU, so a better
+check than "one epoch" was possible; and the recording started after sqlmap's alarm, so the README keeps the static figure
+next to the GIF.
+
+## Concepts learned
+
+*Ivan writes this section in his own words.* Prompts:
+1. Why did the reproduction check use a fresh clone and the README only, and not the working copy?
+2. The network gave slightly different numbers on the CPU. Why is that not a failed reproduction, and what would be?
+3. Why can packing the dataset twice give the same bytes, and why does that matter for a checksum?
+4. What could a published log leak, and how was that checked? Why was one cluster address kept?
+5. Pick one row of the threat model's section 5 and explain how you would test it.
+
+## Open questions and parked ideas
+
+- **The courses' formal requirements** (page limit, template, one report or two, dates): the outline's page counts are guesses.
+- **The discussion slot** (evasion, domain shift, backpressure, metric cardinality), then report section 8.3.
+- *Concepts learned* for P3–P9, and the report's prose: Ivan.
+- Parked, unchanged: text-aware features, per-client counters, an alert rule (`docs/plan.md`, section 9).
+
+## Handoff
+
+- **Release `v1.0`** (Ivan): tag `main`, attach the two archives from `data/release/`, paste the notes from
+  `data/release/v1.0-release-notes.md`. The README's dataset link works from then on.
+- **The report** follows `docs/report-outline.md`; section 3 is `docs/threat-model.md`.
+- **P10** after the presentation: the cluster still runs the detector and Juice Shop (`docs/plan.md`, P10). The lab dataset
+  archive is the preserved copy that P10's step 1 asks for, once the release is downloaded and checked.
 
 ## Plan
 
@@ -51,8 +116,9 @@ recording is checked for the same things before any frame of it is committed.
 | P9.1 README | ☑ (Ivan read it all, no edits) | 2026-12-22 |
 | P9.2 demo GIF | ☑ (frames checked; Ivan approved the GIF) | 2026-12-22 |
 | P9.3 reproduction check | ☑ (P2–P3 identical; P1 within the seed spread on the CPU) | 2026-12-22 |
-| P9.4 report outline | drafted (`docs/report-outline.md`): structure for Ivan | 2026-12-22 |
-| P9.5–P9.6 | ☐ | |
+| P9.4 report outline and threat model | ☑ (structure: Ivan, "let's finish this") | 2026-12-22 |
+| P9.5 `v1.0` | release prepared; Ivan tags and publishes | 2026-12-22 |
+| P9.6 phase note | ☑ (Concepts learned: Ivan) | 2026-12-22 |
 
 ## Running log
 
